@@ -183,6 +183,17 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
+- **Counsel has not reviewed the moderation retention and erasure rules (msg-moderation, owner
+  question Q5).** Staff may read a chat while it has an open report (every read audited,
+  ADR-0069), reports and their text snapshots are kept 12 months after resolution, a reported
+  chat is held from the messaging purge for as long, and erasing an account is refused while an
+  open report names it as the reported person. The legal basis for each is for counsel to
+  confirm together with the privacy texts (`msg-privacy-docs`, `hg-counsel-review`). Legal work
+  is deferred by the owner, so the unit ships without it; **before real users**, counsel's answer
+  is recorded here. If counsel rejects the erasure refusal, the contained change is
+  `messaging/personal_data_reports.py::erase_reports`: keep the reports and blank only the
+  person's notes.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
@@ -1168,6 +1179,14 @@ proves; all are robustness of an unattended job.
   service worker unit measured +1,934 bytes against `main`, of which the bundler's extra shared
   chunks were about two thirds. The next unit that adds to the entry graph should expect to pay for
   it by moving something out, not by raising the budget.
+
+- **msg-moderation's two cleanup tasks have no beat entry yet.** `messaging.blank_unsent_messages`
+  (unsent bodies, 30 days) and `messaging.purge_moderation_records` (reports and suspensions,
+  12 months) ship in the unit's release; their `CELERY_BEAT_SCHEDULE` entries follow in the next
+  release (branch `feat/msg-moderation-beat`), because a new task name must be deployed one
+  release before anything enqueues it (ADR-0069's blue-green rule). Until the entries land,
+  unsent bodies stay in the table past 30 days (hidden from members either way) and nothing is
+  purged.
 
 ## Known-good gotchas (not bugs — read before panicking)
 

@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-msg-moderation-design.md
-status: draft
+status: approved (owner approved the spec, 2026-11-22)
 ---
 
 Size L. Repos: backend, dashboard; meta for docs. Worktrees per runbook section 1:

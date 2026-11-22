@@ -2,7 +2,7 @@
 name: msg-moderation
 phase: v1 (wave 4, msg stream)
 modules: [messaging, platform (StaffRead, read only), dashboard messaging + staff]
-status: draft (needs owner approval: children's data, new product behaviour)
+status: approved (owner, 2026-11-22)
 created: 2026-11-22
 closed: null
 ---
@@ -247,8 +247,11 @@ every other spec. It is covered by backend and vitest tests.
 
 ## Owner questions
 
-Each one has a recommended answer, and the flows above are written to it. Approving the spec
-approves the recommendations unless you say otherwise.
+Each one has a recommended answer, and the flows above are written to it. **Answered
+2026-11-22: the owner approved the spec and Q1 to Q7 as recommended** (this settles
+`dec-msg-moderation`). One condition on Q5: counsel's review of the legal basis is owed
+but legal work is deferred, so the merge does not wait for `msg-privacy-docs`. The owed
+review is recorded in `ISSUES.md` and on the setup-and-deployment checklist.
 
 - **Q1. What may staff read?** Recommended: the whole reported chat, only while it has an
   open report, every read audit-logged. Alternatives: only the reported message with the 20
