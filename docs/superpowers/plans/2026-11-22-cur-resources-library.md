@@ -16,7 +16,7 @@ mutation-checked (revert the fix and see red).
 
 ### Backend (`kaleem/content/`)
 
-1. [ ] **Models and migrations.** Tests first, in `tests/test_resource_models.py`:
+1. [x] **Models and migrations.** Tests first, in `tests/test_resource_models.py`:
    - The `CheckConstraint`: a file row with a URL, a link row with an upload, and a link row
      with neither are each refused.
    - `PROTECT` on `category` and on `upload`.
@@ -25,7 +25,7 @@ mutation-checked (revert the fix and see red).
    Then add `ResourceCategory` and `Resource` to `models.py`, and the migrations
    `0002_resourcecategory_resource` and `0003_seed_resource_categories`. `makemigrations
    --check` must be clean.
-2. [ ] **Services.** Tests first, in `tests/test_resource_services.py`:
+2. [x] **Services.** Tests first, in `tests/test_resource_services.py`:
    - List: own rows only, newest first.
    - File create, with the title derived from the cleaned name, and link create.
    - Update, including clearing the category with `None`.
@@ -41,7 +41,7 @@ mutation-checked (revert the fix and see red).
    `create_file_resource`, `create_link_resource`, `update_resource`, `delete_resource`,
    `resource_download_url` and `category_display_name`. They return frozen dataclasses, never
    models, and are mypy-clean.
-3. [ ] **API.** Tests first, in `tests/test_resource_api.py`:
+3. [x] **API.** Tests first, in `tests/test_resource_api.py`:
    - Every route: 403 for no teacher profile and for anonymous, 404 for another teacher's id.
    - The request and response shapes, and the status codes 201/200/204.
    - The download is absolute (`http://testserver/media/...`), and a link's download is 404.
@@ -52,16 +52,16 @@ mutation-checked (revert the fix and see red).
    Then add `api/serializers.py`, `api/views.py` and `api/urls.py`, following curriculum's
    `APIView` and `_teacher_id` pattern. The versioning test
    (`tests/test_api_versioning_is_enforced.py`) stays green.
-4. [ ] **Admin.** Test first: `ResourceCategory` is registered and `Resource` is not. Then add
+4. [x] **Admin.** Test first: `ResourceCategory` is registered and `Resource` is not. Then add
    `admin.py`.
-5. [ ] **Personal data.** Tests first, extending `tests/test_personal_data.py`:
+5. [x] **Personal data.** Tests first, extending `tests/test_personal_data.py`:
    - The export shape, in id order.
    - `erase_user` removes the resources, the uploads and, on commit, the objects, with no
      `ProtectedError`.
    - The order is 800, below 900.
 
    Then add the `content.resources` hook pair to `personal_data.py`.
-6. [ ] **e2e seed.**
+6. [x] **e2e seed.**
    - Identity: add `RESOURCES_TEACHER_EMAIL = "e2e.resources.teacher@kaleem.test"` and one
      `_account(..., TeacherProfile, verified=True)` line to
      `identity/management/commands/seed_e2e.py`. Extend the identity seed test.
@@ -69,22 +69,22 @@ mutation-checked (revert the fix and see red).
      only that teacher's resources through the services. Test it in
      `tests/test_seed_e2e_resources.py` (the guard, idempotency, and other teachers left
      untouched). Append `seed_e2e_resources` to `config/e2e_seeds.txt`.
-7. [ ] **i18n.** Test first: each new message (the limit, the "Resource" noun, the
+7. [x] **i18n.** Test first: each new message (the limit, the "Resource" noun, the
    permission action) and each seeded category name renders in Arabic. Then add them with
    `pgettext_lazy` and the right context, and fill `locale/ar/LC_MESSAGES/django.po`.
-8. [ ] **Full backend gate.** Run `backend-gate.sh <wt>`: migrate, `makemigrations --check`,
+8. [x] **Full backend gate.** Run `backend-gate.sh <wt>`: migrate, `makemigrations --check`,
    pytest with coverage, ruff, format, `lint-imports` (no contract changes), and mypy. Never
    edit the floor.
 
 ### Dashboard
 
-9. [ ] **Schemas and API.** Tests first, in `features/resources/api.test.ts`: both kinds
+9. [x] **Schemas and API.** Tests first, in `features/resources/api.test.ts`: both kinds
    parse, and a bad shape fails. Then write `schemas.ts` (zod) and `api.ts`, which calls the
    relative paths through `src/lib/api.ts`. The file upload is multipart with
    `onUploadProgress` and `signal`.
-10. [ ] **Queries.** Tests first, in `queries.test.tsx`: create, update and delete invalidate
+10. [x] **Queries.** Tests first, in `queries.test.tsx`: create, update and delete invalidate
     the list. Then write `queries.ts`.
-11. [ ] **Components.** Write tests first for each one:
+11. [x] **Components.** Write tests first for each one:
     - `ResourceUpload`: each `upload_*`, `throttled` and `storage_not_configured` shows the
       server's `detail`, and anything else shows the generic text.
     - `LinkFormDialog`: field errors from a 400, and submit is disabled while pending.
@@ -94,7 +94,7 @@ mutation-checked (revert the fix and see red).
       accessible names that include the title, and a link opening with
       `rel="noopener noreferrer"`.
     - A jsdom axe pass on each, and an RTL render.
-12. [ ] **Route, page, nav and copy.**
+12. [x] **Route, page, nav and copy.**
     - Tests first: `routes/_authed/resources.test.tsx` covers teacher and non-teacher, and the
       nav test checks `visibleNavItems` both ways.
     - Then add `routes/_authed/resources.tsx` with a `loadNamespace("resources")` loader,
@@ -102,7 +102,7 @@ mutation-checked (revert the fix and see red).
       `locales/{en,ar}/resources.json` and `nav.resources` in both `common.json` files.
     - Add the nav entry to `features/shell/nav.ts` and regenerate `routeTree.gen.ts`.
     - The parity, key-usage and terminology tests stay green.
-13. [ ] **e2e.**
+13. [x] **e2e.**
     - Add the account file `e2e/accounts/content.ts` (`resourcesTeacher`) and spread it into
       `fixtures.ts`.
     - Add `e2e/routes/content.ts` and list it in `AUTHED_ROUTES`.
@@ -111,18 +111,18 @@ mutation-checked (revert the fix and see red).
       real minimal PDF, the HTML file as `notes.pdf`, and the oversize file as
       `20 * 1024 * 1024 + 1` bytes behind a `%PDF-` header.
     - Run it locally in an e2e slot if one is free. CI is the authority.
-14. [ ] **Full dashboard gate.** Run `dashboard-gate.sh <wt>`: tsc, lint, coverage, build,
+14. [x] **Full dashboard gate.** Run `dashboard-gate.sh <wt>`: tsc, lint, coverage, build,
     bundle budget and the built-CSS check. Record the initial-JS delta, which must be at most
     +3,000 bytes. Never edit a floor.
 
 ### Meta
 
-15. [ ] **Docs.**
+15. [x] **Docs.**
     - `docs/architecture/content.md`: the two tables, the routes, the access rule, the hooks
       at 800, and "Not here" updated.
     - The `CLAUDE.md` D3 table: a `content` resources row with the three flows, and what is
       not proven (the real bucket disposition, the phone picker).
-16. [ ] **Hand-back.** Merge `origin/main` into each submodule branch, and never rebase. Re-run
+16. [x] **Hand-back.** Merge `origin/main` into each submodule branch, and never rebase. Re-run
     both full gates. Run `gitleaks-range.sh` over `origin/main..feat/cur-resources-library` in
     each repo. Commit with explicit paths, `PIP_CONFIG_FILE=/dev/null`.
 
