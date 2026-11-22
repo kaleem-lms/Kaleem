@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-msg-group-chats-design.md
-status: draft (blocked on the spec's Q0 to Q3)
+status: approved (spec approved 2026-11-22, Q0 to Q3 answered)
 ---
 
 Backend paths are under `backend/kaleem/messaging/` and dashboard paths under
@@ -14,10 +14,10 @@ red.
 
 ### 0. Unblock (meta)
 
-1. [ ] The owner answers Q0 to Q3. If Q0 is "stay parked", mark the spec `abandoned` and stop.
-   If any answer differs from the proposal, update the spec's user flow and the tests below
-   before anything else.
-2. [ ] ADR amending ADR-0046 section 3, numbered by the conductor: group chats without a class
+1. [x] The owner answered Q0 to Q3 on 2026-11-22, all as proposed, and Q3 also binds
+   `group_access` (an adult member of a group with a current minor member reads only). Recorded
+   in the spec.
+2. [x] ADR-0072 (number allocated by the conductor) amending ADR-0046 section 3: group chats without a class
    entity, teacher-owned, and the Q2 and Q3 answers.
 
 ### Release 1: expand and read (one backend PR and one dashboard PR, landed together)
@@ -33,7 +33,8 @@ red.
    with these rows: the teacher with a taught member (post) and with none (read); a current
    student linked (post), with the link ended (read), a minor without a parent (read); a former
    member (none); a parent of a current minor member (read); a parent of an adult member
-   (none); a parent of a former member (none); an outsider (none). Then `policy.py`:
+   (none); an adult member of a group that has a current minor member (read); an adult member
+   of an all-adult group (post); a parent of a former member (none); an outsider (none). Then `policy.py`:
    a frozen `GroupFacts` and `group_access()`, still free of queries.
 5. [ ] **Read path in services.** In `tests/test_services.py`:
    `test_list_chats_includes_group_with_title_and_members`,
@@ -70,7 +71,7 @@ red.
     plus `gitleaks-range.sh`. Merge `origin/main` into each branch (never rebase) and hand back.
     Release 2 does not merge until release 1 is live on staging.
 
-### Release 2: create and manage
+### Release 2: create and manage (stacked branch `feat/msg-group-chats-manage`, branched from release 1)
 
 11. [ ] **Services.** In `tests/test_services.py`:
     `test_teacher_creates_group_of_taught_students`, `test_create_refuses_a_non_teacher`,
@@ -111,7 +112,7 @@ red.
     - `a student outside the group is told it isn't available`
     - `a removed student loses the group after a reload`
 
-    If Q2 stands, add `a parent of a minor member reads the group and cannot post`. Mutation-
+    Q2 stands, so add `a parent of a minor member reads the group and cannot post`. Mutation-
     check each flow by breaking the policy row it depends on. Then add its row to the CLAUDE.md
     D3 table.
 16. [ ] **Docs.** Update `docs/architecture/messaging.md` (the group kind, its endpoints, its

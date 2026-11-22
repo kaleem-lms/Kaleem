@@ -2,24 +2,21 @@
 name: msg-group-chats
 phase: v1 (msg stream)
 modules: [messaging]
-status: draft (parked, waiting on the owner: Q0 to Q3 below)
+status: approved (owner, 2026-11-22; Q0 to Q3 answered as proposed, see Owner answers)
 created: 2026-11-22
 closed: null
 ---
 
 ## Status first
 
-**This unit is parked by an accepted owner decision.** `dec-group-sessions-scope` was answered
-"Stay deferred, record the cut", and ADR-0046 section 3 records it: group chats stay parked,
-and if group sessions come back, ADR-0034's route (an SFU spike, a class entity, group booking)
-comes first. Nothing below may be built until the owner answers **Q0**. The spec exists so
-that answer can be given against a concrete, small design rather than the full group-sessions
-programme.
+**Approved by the owner on 2026-11-22.** Q0 to Q3 were answered as proposed (see "Owner answers"
+at the end). `dec-group-sessions-scope` stays as answered for group **sessions** (deferred, with
+ADR-0034's route: an SFU spike, a class entity and group booking); the owner reversed it for
+group **chats alone**, and ADR-0072 amends ADR-0046 section 3 to say so.
 
 The design keeps group chats separate from group sessions. A group is **owned by one teacher
 and holds students that teacher already teaches one-on-one**. It needs no class entity, no
-SFU and no group booking. If the owner wants classes first, this spec is abandoned rather than
-adapted.
+SFU and no group booking.
 
 ## Goal
 
@@ -32,8 +29,8 @@ membership end date, and three endpoints for the teacher to manage the group.
 
 Decisions applied: `dec-msg-visibility` and `dec-safeguarding-under-18` (option 1 each),
 `dec-msg-retention` (assignment plus 12 months), `lb-dec-erasure-semantics` (anonymize in
-place), `dec-spec-approval` (owner: children's data and new product behaviour). Needs reversing
-or narrowing: `dec-group-sessions-scope` (Q0).
+place), `dec-spec-approval` (owner: children's data and new product behaviour). Narrowed
+by the owner for group chats alone: `dec-group-sessions-scope` (Q0, ADR-0072).
 
 ## User flow
 
@@ -43,15 +40,20 @@ The rules marked **(Q1)**, **(Q2)** or **(Q3)** are the proposed answer to that 
    and pick 1 to 20 students they **actively** teach, in any subject. A student shown as
    `guardian_required` today (under 18, no linked parent) cannot be picked, and the reason is
    shown. The teacher is the group's only teacher.
-2. **Who may be in it with a child (Q3).** Under-18 and adult students are not mixed: a
-   group's students are all under 18 or all 18 and over when each is added. A member who turns
-   18 keeps their seat. Members see each other's full names, as a teacher sees them today.
+2. **Who may be in it with a child (Q3).** Under-18 and adult students are never in the same
+   group. Add enforces it: a student is refused unless every current student member is in the
+   same age group today (so a group already mixed by a birthday takes no new student, and the
+   teacher can still remove one). `group_access` enforces it for a member who turns 18 while
+   others are still under 18: that member keeps their seat and reads, but does not post while
+   the group has any current under-18 student member. Members see each other's full names, as a
+   teacher sees them today.
 3. **Manage.** The teacher adds a student under the same rules and removes any student. A
    removed student loses the group entirely, history included. Their past messages stay in the
    thread under their name. Adding them again restores their seat. A student cannot leave on
    their own in this unit.
 4. **Post and read.** A current student member posts while their link to the teacher is
-   active, and reads only after it ends. An under-18 member with no linked parent reads only.
+   active, and reads only after it ends. An under-18 member with no linked parent reads only,
+   and so does an adult member while the group has a current under-18 student member (Q3).
    The teacher posts while at least one current member is actively taught, and reads only
    after that. Bodies follow the direct-chat rules (plain text, 1 to 4,000 characters,
    throttled).
@@ -183,20 +185,21 @@ reactions; staff-created groups.
   Budget: 60 s. Seeds: a teacher who actively teaches two students in one age group, plus one
   outsider (new fixture accounts, allocated by the conductor).
 
-## Open questions (owner)
+## Owner answers (2026-11-22)
 
-- **Q0. Scope.** ADR-0046 parks group chats until a class entity exists. Do you reverse
-  `dec-group-sessions-scope` for **group chats alone**, in the teacher-owned shape above with no
-  class entity? If not, this unit stays parked and this spec is abandoned.
-- **Q1. Who creates groups?** Proposed: teachers only, from students they actively teach.
-  Alternatives: staff too; staff only.
-- **Q2. Do parents see group chats?** Proposed: a linked parent of an under-18 member reads the
-  whole group, other families' children included, and never posts. Alternatives: under-18
-  students cannot join groups at all; parents read only their own child's messages (a
-  filtered thread, which is more work); parents are not shown groups (this breaks
-  `dec-safeguarding-under-18` option 1 for groups).
-- **Q3. Who can be in a group with a child?** Proposed: only students of the same teacher, and
-  never adults with under-18s (no mixing at add time). Alternative: any mix.
+- **Q0. Scope.** Yes: `dec-group-sessions-scope` is reversed for **group chats alone**, in the
+  shape above (one teacher owns a group of 1 to 20 students that teacher actively teaches; no
+  class entity, no SFU, no group booking). Group sessions stay deferred. ADR-0072 amends
+  ADR-0046 section 3 and is written before any code.
+- **Q1. Who creates groups?** Teachers only, from students they actively teach.
+- **Q2. Do parents see group chats?** Yes: a linked parent of an under-18 member reads the
+  whole group, other families' children included, and never posts. The e2e suite includes the
+  parent flow.
+- **Q3. Who can be in a group with a child?** Under-18 and adult students are never in the
+  same group. `group_access` and the add path both enforce it.
 
-Once answered, the unit writes an ADR amending ADR-0046 section 3 (number allocated by the
-conductor) before any code.
+## Rollout of the work
+
+Two stacked branches per repo: `feat/msg-group-chats` is release 1 (migration and read path) and
+`feat/msg-group-chats-manage` is release 2 (create and manage), branched from release 1. The
+conductor lands release 1, waits for it to be live on staging, then lands release 2.
