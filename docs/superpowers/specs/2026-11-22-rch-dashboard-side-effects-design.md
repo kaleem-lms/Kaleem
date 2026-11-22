@@ -182,3 +182,11 @@ Mutation checks:
   restored all 3 pass.
 
 The CI `dashboard-build` `initial JS:` line is recorded by the conductor after the proof PR.
+
+Full e2e on the new build, run locally on ci.yml's topology (shipped nginx image, real Django,
+signaling, Celery worker and mailpit, fresh seeded database, retries off): **179 passed, 0
+failed**, including every flow in test-plan item 3 (44 tests in that subset). Local gate on
+the dashboard worktree: 211 files, 2,282 tests, coverage 97.72 lines / 95.45 branches / 93.31
+functions, `pnpm build` and the built-colour check clean. A first full run on a database that a
+partial run had already used showed `account-locale` (stateful, leaves Arabic set) and the
+known local `call.spec` 42 px flake; both passed on the fresh database.
