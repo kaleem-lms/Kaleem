@@ -377,3 +377,28 @@ The owner approved the spec (fbd6279) with every recommendation:
   subject's name in the recipient's language is the renderer's job.
 - **Migration number.** `scheduling/0015_teacherassignment_ended_by` is renumbered by the
   conductor at freshness if `sched-teacher-no-show` or `adm-manual-match` land first.
+- **"Sessions", not "Lessons", in the UI.** The dashboard's terminology guard
+  (`dec-cur-terminology`, `src/locales/terminology.test.ts`) keeps "lesson" for the
+  curriculum, so every visible string in the `staffLessons` catalogue and the staff home
+  link says "Sessions" (Arabic: الجلسات). The route stays `/staff/lessons`, as this spec
+  names it, and so do the feature folder and namespace.
+- **Route search params list every key.** The router layers `validateSearch`'s result over
+  the raw URL params, so a key it leaves out lets an invalid raw value through. The route's
+  validator returns all keys, `undefined` when invalid.
+- **Dialogs are controlled by the list, not triggered from a row.** A change refetches the
+  list and the old row disappears; a trigger-owned dialog would vanish with it and a 409
+  could not be shown. The list restores focus to the opening button, or to the status line
+  when the row is gone.
+- **Bundle.** Initial JS 552,477 B before, 554,241 B after (+1,764 B, allowance +3,000). The
+  route's validator must not import the zod schemas: the first build did, and pulled the
+  zod chunk (about 64 KB) into the entry graph.
+- **Coverage and floors were not touched.** Local: backend 99.31 percent; dashboard
+  97.88 / 95.57 / 93.99. The conductor sets floors from CI.
+- **Mutation checks** (revert, see red, restore). Backend: slot not ended, started lesson
+  cancelled too, unit not forced back, `ended_by` unset, 409 removed, eligibility skipped,
+  non-staff allowed, family not told, admin editable, sessions read not audited, rooms not
+  ended. Dashboard: `validateSearch` leaving keys out, refetch on focus, invalidation only on
+  success, short query sent, dialog closing on a refusal, `error_code` ignored, confirm with
+  no candidates, confirm with no pick, focus not restored, week not shifted. Not run
+  locally: the e2e flow against a build with the slot step removed (CI is the authority;
+  the backend slot mutation covers the same defect).
