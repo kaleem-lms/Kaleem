@@ -162,7 +162,7 @@ containers.
 | The actor is not excluded from `parties()` | `test_the_actor_is_never_a_party` (three roles) and the cancel and end-slot tests |
 | `mandatory=True` dropped from `session_cancelled` | `test_kinds_registered` |
 | `{{ user.full_name }}` added to a body template | `test_a_body_prints_only_the_notices_own_params` |
-| The `_close_out` step 9 call removed | five `no_show` matrix cells and `test_a_student_marked_absent_tells_the_student_and_their_parents` |
+| The `_close_out` step 9 call removed | four `no_show` matrix cells and `test_a_student_marked_absent_tells_the_student_and_their_parents` |
 | `held` also notifies | the four `complete` matrix cells |
 | The `end_slot`, `claim_slot` and `reschedule_session` calls removed | one named test each in `test_notices.py` |
 | Sweep moved to `*/10`; purge moved to 04:41 | the two `test_beat_schedule.py` cases |

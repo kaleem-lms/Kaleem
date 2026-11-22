@@ -106,9 +106,9 @@ Dedupe keys are `slot:{id}:booked`, `session:{id}:cancelled`, `slot:{id}:ended`,
 - **Who sees it:** the recipient only. The email carries no name, no address and no
   subject name.
 
-**Expand/contract.** No schema change. Two beat entries are added:
-`notifications-purge-expired` (daily) and `notifications-sweep-pending-email` (every 5
-minutes). Their task names ship in `ntf-email-foundation`, which must have **deployed** a
+**Expand/contract.** No schema change. Two beat entries are added, and they ride ntf-billing-notifications, not this unit:
+`notifications-purge-expired` (daily) and `notifications-sweep-pending-email` (every ten
+minutes, at minutes 5, 15 ... 55). Their task names ship in `ntf-email-foundation`, which must have **deployed** a
 release before this unit merges. The previous colour has no kinds registered and never
 calls `notify()`. Both tasks are idempotent under double dispatch.
 
