@@ -2,7 +2,7 @@
 name: ntf-identity-emails-relayout
 phase: v1 (wave 4, notifications stream)
 modules: [identity, platform]
-status: draft
+status: approved (owner, 2026-11-22)
 created: 2026-11-22
 closed: null
 ---
@@ -55,8 +55,8 @@ copy is a draft for `hg-arabic-review`, which holds spec closure but not the mer
 
 1. The recipient's own `User.language`, through `get_recipient_locale`.
 2. **A child who never chose a language** gets mail in their parent's language, with the
-   lowest parent id if there are two. This is new and the owner is asked to approve it
-   (see Open questions). The parent-created child is the common case: their `language` is
+   lowest parent id if there are two. This is new and the owner approved it on
+   2026-11-22 (see Open questions). The parent-created child is the common case: their `language` is
    `""` until they choose one, so without this rule an Arabic-speaking family's child
    always gets English activation mail. Nothing is written to the child's row.
 3. Otherwise English (`render_email`'s fallback).
@@ -267,13 +267,14 @@ The three existing inbox flows stay green with the one subject change.
 
 ## Open questions
 
-The owner is asked to approve two behaviours (dec-spec-approval: new user-facing
-behaviour, and children's data is read):
+None open. The owner approved this spec on 2026-11-22 (dec-spec-approval: new user-facing
+behaviour, and children's data is read), taking both recommendations:
 
 1. **A child with no language of their own gets mail in their parent's language**, with
-   the lowest parent id if there are two. The alternative is English until the child
-   chooses.
+   the lowest parent id if there are two. Everyone else gets their own language, else
+   English. The alternative, English until the child chooses, was declined.
 2. **The verification subject changes** to "Confirm your kaleem email address", which
    matches the other three and drops the `[Kaleem] ` prefix.
 
-No other decision is open.
+The Arabic copy stays a draft until `hg-arabic-review`, which holds spec closure but not
+the merge.

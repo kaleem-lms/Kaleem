@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md
-status: draft
+status: approved
 ---
 
 Repos: `backend` (all code) and `dashboard` (`e2e/` only), each on
