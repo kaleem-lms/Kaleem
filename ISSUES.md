@@ -310,6 +310,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **A person's name interpolated into translated copy is not bidi-isolated (found 2026-11-22, asm-report-views review).** `Booking for {{name}}`, `Teacher: {{name}}`, `Session reports for {{name}}` and their Arabic forms drop the name in raw, so a name in the other script that starts or ends with punctuation or digits ("Omar (Abu Ali)" in the Arabic UI) can reorder the line around it. asm-report-views isolates only its own detail header (U+2068…U+2069). A fix is one helper applied to every `{{name}}` value, plus test strings that name the isolates.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser

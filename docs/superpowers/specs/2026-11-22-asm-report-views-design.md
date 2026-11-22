@@ -284,3 +284,9 @@ Where the build departs from, or measured something the spec left open:
   `useInfiniteQuery` +2,431: no structure that keeps two routes reaches 1,000. On top of
   `feat/rch-dashboard-code-splitting` (merged in a scratch tree) the same change goes from
   550,953 to 553,638, 26,362 bytes under the 580,000 budget. The budget itself is untouched.
+- **Review (2026-11-22).** A failed "Show more" keeps the rows already loaded and retries only
+  that page, with its own alert; before, it replaced the list with the first-load alert and its retry
+  refetched every loaded page. The detail header's teacher name is isolated (U+2068…U+2069), as the
+  row's is by `dir="auto"`. The constant-query test now runs for the student, a parent and staff and
+  asserts the rows arrive. Each regression test was mutation-checked (9 backend, 16 dashboard
+  mutations, all red); `sessions_by_id`'s test only went red once it had a session it was not asked for.
