@@ -1,13 +1,17 @@
 # messaging — architecture
 
-Direct chats between a teacher and a student, or a teacher and a parent. Text only. The
-dashboard polls (ADR-0050); nothing here holds a socket.
+Direct chats between a teacher and a student, or a teacher and a parent, and a teacher's
+**groups**: one teacher and 1 to 20 of the students they actively teach (ADR-0072). Text only.
+The dashboard polls (ADR-0050); nothing here holds a socket.
 
 **Describes backend `feat/msg-core-backend`** (unit `msg-core-backend`, written 2026-10-18).
-A change to the module updates the section it touches in the same PR.
+A change to the module updates the section it touches in the same PR. **Group chats** were
+added by `msg-group-chats` (2026-11-22) in two releases: migration `0002_group_chats` and the
+read path, then the create and manage endpoints. Spec: `2026-11-22-msg-group-chats-design.md`.
 
 Spec: `2026-10-18-msg-core-backend-design.md` · ADRs: 0023 (personal data), 0048 (export and
-erase hooks), 0050 (chat transport), 0055 (the messaging to scheduling edge). Product
+erase hooks), 0050 (chat transport), 0055 (the messaging to scheduling edge), 0072 (group
+chats without a class entity). Product
 decisions applied: `dec-msg-visibility`, `dec-safeguarding-under-18` (option 1 each),
 `dec-msg-retention`, `lb-dec-erasure-semantics`.
 
@@ -15,17 +19,23 @@ decisions applied: `dec-msg-visibility`, `dec-safeguarding-under-18` (option 1 e
 
 ### Owns
 
-Three tables in `kaleem/messaging/models.py`, migration `0001_initial`. No other module reads or
+Three tables in `kaleem/messaging/models.py`, migrations `0001_initial` and `0002_group_chats`. No other module reads or
 writes them. None is registered in the Django admin: staff reads arrive audited, in
 `msg-moderation`.
 
-- **Chat**: `kind` (`student_teacher` or `parent_teacher`), `teacher`, `counterpart` (the
-  student or the parent), `created_at`, `last_message_at`. Unique on `(kind, teacher,
-  counterpart)`: the pair is the identity, so opening is get-or-create. Never deleted when an
-  assignment ends; it becomes read-only, which is a rule, not a column.
+- **Chat**: `kind` (`student_teacher`, `parent_teacher` or `group`), `teacher`, `counterpart`
+  (the student or the parent; **null for a group**), `title` (a group's name; a database
+  default of `""` so the previous blue-green colour can still insert direct chats),
+  `created_at`, `last_message_at`. Unique on `(kind, teacher, counterpart)`: the pair is the
+  identity, so opening is get-or-create (Postgres treats NULLs as distinct, so a teacher may own
+  many groups). A check constraint `chat_counterpart_iff_direct` says a group has no counterpart
+  and every other kind has one. Never deleted when an assignment ends; it becomes read-only,
+  which is a rule, not a column.
 - **ChatMembership**: `chat`, `user`, `last_read_message_id` (an id, not a foreign key; `0` is
-  "nothing read"; it only moves forward). Two rows are written with each chat. Unique on
-  `(chat, user)`. A parent who reads a child's chat has no row and no pointer.
+  "nothing read"; it only moves forward), `left_at`. Two rows are written with each direct
+  chat; a group has the teacher's row and one per student. Unique on `(chat, user)`. A parent
+  who reads a child's chat has no row and no pointer. `left_at` ends a group seat (a removed
+  student): the row stays so membership over time is visible, and re-adding clears it.
 - **Message**: `chat`, `author`, `body` (database check: at most 4,000 characters),
   `created_at`, `erased_at`. Never edited. Index `(chat, -id)` serves both history and polling.
 
@@ -39,12 +49,15 @@ own views use. Other modules do not call it yet; `msg-notifications` and `msg-mo
 | --- | --- |
 | `list_contacts(user)` | who `user` may open a chat with, with the chat id or `None`, and `blocked="guardian_required"` for an under-18 student with no linked parent |
 | `open_direct_chat(user, other_user_id, kind=None)` | get-or-create; `(chat, created)`. `kind` only when one person is a contact two ways |
-| `list_chats(user, chat_id=None)` | the user's chats plus their under-18 children's, newest first, with `access`, `parent_visible` and `unread_count` |
+| `list_chats(user, chat_id=None)` | the user's chats plus their under-18 children's (a group too, through the child's current seat), newest first, with `access`, `parent_visible`, `unread_count`, and for a group `title`, `members` and `can_manage`. A fixed number of queries however many groups and members |
 | `get_access(user, chat_id)` | `Access.READ` or `Access.POST`; anything else is `NotFoundError` |
 | `readable_messages(user, chat_id)` | an authorised queryset for cursor paging |
 | `messages_after(user, chat_id, after_id)` | polling: newer messages, ascending, at most 100, plus `has_more` |
 | `send_message(user, chat_id, body)` | needs `Access.POST` |
 | `mark_read(user, chat_id, up_to_message_id)` | members only; forward only; another chat's id is ignored |
+| `create_group(user, title, member_ids)` | a teacher makes a group of 1 to 20 students they actively teach; `PermissionDeniedError` for a non-teacher, `ValidationError` (with `field`) otherwise |
+| `add_member(user, chat_id, user_id)` | the group's teacher seats a student: `True` made or restored, `False` already in; same rules as create |
+| `remove_member(user, chat_id, user_id)` | the group's teacher ends a student's seat (`left_at`); not their own; `NotFoundError` when not a current member |
 
 Every one of them answers a chat the caller may not read exactly like an unknown id
 (`NotFoundError`), so existence cannot be probed. Age-dependent functions take an optional
@@ -84,6 +97,22 @@ up in batches, so each branch is one table row in `tests/test_policy.py`.
   year with no 29 February.
 - Anyone else, staff included, reads nothing.
 
+**Groups** (`group_access`, ADR-0072) carry the same ideas over, answering the owner's
+Q0 to Q3 (2026-11-22):
+
+- A **current member** reads for good. The **teacher** posts while at least one current member
+  is actively taught; a **student** posts while their own link to the teacher holds.
+- A student **under 18 with no linked parent** reads only.
+- **Under-18 and adult students are never in one group (Q3).** Adding refuses it. A member who
+  turns 18 while others are still under 18 keeps the seat and reads, but does not post while
+  the group has any current under-18 student.
+- A **linked parent of a current under-18 member reads the WHOLE group (Q2)**, other families'
+  children included, and never posts; the thread tells every member when one can. From the
+  child's 18th birthday that parent reads nothing. A parent of an adult or of a removed member
+  reads nothing.
+- A **removed member** (`left_at` set) loses the group entirely, history included; their past
+  messages stay in the thread under their name.
+
 ## API surface
 
 Mounted at `/api/v1/messaging/`. Session auth and CSRF as everywhere; an anonymous caller gets
@@ -91,12 +120,15 @@ the project-wide 403.
 
 | Method and path | Result |
 | --- | --- |
-| `GET chats/` | `{id, kind, access: post\|read, counterpart:{id,name}, student:{id,name}\|null, parent_visible, unread_count\|null, last_message_at}`, page-number paginated |
-| `GET chats/contacts/` | `[{user_id, name, kind, chat_id\|null, blocked: null\|"guardian_required"}]` |
+| `GET chats/` | `{id, kind, access: post\|read, counterpart:{id,name}\|null, student:{id,name}\|null, parent_visible, unread_count\|null, last_message_at, title, members:[{id,name}]\|null, can_manage}`, page-number paginated. For a group `counterpart` and `student` are null, `members` lists current seats and `can_manage` is true for its teacher only; for a direct chat `title` is `""` and `members` null |
+| `GET chats/contacts/` | `[{user_id, name, kind, chat_id\|null, blocked: null\|"guardian_required", age_group: null\|"minor"\|"adult"}]`; `age_group` is set on a teacher's student contacts |
 | `POST chats/` `{user_id, kind?}` | 201 new or 200 existing; 403 not a contact or blocked; 400 ambiguous without `kind` |
 | `GET chats/<id>/messages/` | cursor page, newest first; with `?after=<id>`, ascending with `has_more` (at most 100) |
 | `POST chats/<id>/messages/` `{body}` | 201; 403 read-only or a parent; 400 empty or over 4,000 characters after trimming; 429 |
 | `POST chats/<id>/read/` `{up_to_message_id}` | 204; 403 for a reading parent |
+| `POST groups/` `{title, member_ids}` | 201 with the chat summary; 403 not a teacher; 400 `validation_error` on `title` (empty, over 80) or `member_ids` (not a list, none, over 20, a student not actively taught or waiting for a guardian, under-18 and adult mixed) |
+| `POST groups/<id>/members/` `{user_id}` | 201 seat made or restored, 200 already in; 403 a member who is not the group's teacher; 404 unknown, unreadable or not a group; 400 on `user_id` |
+| `DELETE groups/<id>/members/<user_id>/` | 204; 400 for the teacher's own seat; 404 not a current member, or as above; 403 as above |
 
 404 is both "unknown chat" and "a chat you may not read", with bodies that differ only in the
 id; a bad `after`, body or message id on such a chat is still 404, never 400. Sending is
@@ -105,17 +137,21 @@ throttled by scope `chat-send`: 30 per minute per user in `base.py`; `local.py` 
 
 ## Personal data (ADR-0023)
 
-- **What:** message bodies, who wrote them and when, chat membership, read positions.
+- **What:** message bodies, who wrote them and when, chat membership (a group's title, who is
+  or was in it and when they left), read positions.
 - **Why:** lesson-related communication between a teacher and a family.
 - **How long:** until `msg-retention` purges at assignment end plus 12 months
-  (`dec-msg-retention`). This unit stores no field for that: the end date is scheduling's.
-- **Who sees it:** the two members; a linked parent of an under-18 student, read-only;
-  nobody else through this API.
+  (`dec-msg-retention`). This unit stores no field for that: the end date is scheduling's. A
+  group's clock starts when it has no actively taught member (`msg-retention` owns that).
+- **Who sees it:** the members; a linked parent of an under-18 student (of an under-18 member
+  of a group, the whole group), read-only; nobody else through this API. Staff only through
+  `msg-moderation`'s audited reads, which work on a group unchanged (it is one more chat id).
 
 Registered from `MessagingConfig.ready()` as `messaging.chats` (ADR-0048). Export returns the
-person's own chats (id, kind, created) and the messages they wrote. Erase blanks the body of
-the person's messages and sets `erased_at` (once; a second erase keeps the first time),
-resets their read pointers, and leaves the thread for the other member.
+person's own chats (id, kind, created, a group's `title` and the person's own `left_at`) and
+the messages they wrote. Erase blanks the body of the person's messages and sets `erased_at`
+(once; a second erase keeps the first time), resets their read pointers, ends their seat in
+every group they are in (`left_at`, once), and leaves the thread for the other members.
 
 ## Frontend (`dashboard/src/features/messaging`, `msg-dashboard-ui`)
 
@@ -136,6 +172,15 @@ The dashboard consumes the API above and adds no endpoint. Transport is **pollin
   held, only for a member (`unread_count !== null`), only while the tab is visible, never twice
   for one id. A "Seen" mark for the other side needs a backend field and is not built
   (`ISSUES.md`).
+- **Groups.** A group row shows its title and member count; each message from someone else
+  names its author from `members` (a removed author reads "Former member"); a members
+  disclosure in the header lists who is in. Only a teacher is offered **New group**: a name and
+  up to 20 of their own students as a checkbox list in a `fieldset`, a student waiting for a
+  parent disabled with the reason, and the other age group disabled once one student is ticked.
+  The group's own teacher (`can_manage`) gets **Manage members**: add, and remove after a
+  confirmation (a removed student loses the whole group). Field errors from the API show in
+  their field; a 403 or 404 is worded by the client, and a 404 closes the dialog and says the
+  group is gone. Both dialogs ship in the lazy messaging chunk.
 - **A parent reading a child's chat** has `access: read` and `unread_count: null`: no
   composer, no pointer, titled "{teacher} · {child}".
 - **Send errors** are chosen by `error_code` (`throttled`, `permission_denied`, `not_found`,
@@ -154,11 +199,20 @@ The dashboard consumes the API above and adds no endpoint. Transport is **pollin
   refused; a student with no parent disabled for the teacher; the thread in Arabic at 320px
   in both themes. Not covered: the polling interval itself (a unit test with fake timers), a
   second tab, Safari.
+- `dashboard/e2e/messaging-groups.spec.ts` (5 flows, serial): a teacher creates a group and two
+  students post, the author named after a reload; a parent of one member reads the whole group,
+  the other family's child included, and cannot post; an outsider is refused by the page and
+  by the API for reading and for posting; the thread in Arabic at 320px in both themes under
+  axe; a removed student loses the group after a reload. Seeds: `seed_e2e` (the accounts) and
+  `seed_e2e_message_groups` (the teaching links). Each flow was mutation-checked against the
+  policy row it depends on.
 - `test_policy.py`, `test_services.py`, `test_api.py`, `test_personal_data.py`,
   `platform/tests/test_pagination.py`, and a settings test for the throttle override.
 - Every regression test was mutation-checked against the code it guards.
 
 ## Not here
 
-Attachments, push, notifications, reports, staff reads, unsend, the purge, group chats,
-editing, and the privacy notice.
+Attachments, push, notifications, reports, staff reads, unsend, the purge, editing, and the
+privacy notice. For groups: classes, group sessions and calls, per-class leaderboards, students
+creating or leaving a group, parents posting, co-teachers, renaming a group, attachments,
+mentions, reactions, and staff-created groups.
