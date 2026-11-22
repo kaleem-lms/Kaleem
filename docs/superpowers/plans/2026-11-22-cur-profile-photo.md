@@ -1,15 +1,15 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md
-status: draft
+status: approved
 ---
 
-Build only after the owner has approved the spec (`dec-cur-profile-photos`).
+The owner approved the spec on 2026-11-22.
 
 **Worktrees.** Create these as runbook section 1 says. The branch is `feat/cur-profile-photo` in
 `backend` and in `dashboard`. The meta branch is already in `meta-cur-profile-photo`.
 
-- **backend:** run `git merge feat/cur-upload-safety` first. That branch is local and has not
-  landed yet. Before hand-back, run `git merge --no-edit origin/main` again.
+- **backend:** `cur-upload-safety` has landed on `origin/main` (#105), so no local merge is
+  needed. Before hand-back, run `git merge --no-edit origin/main` again.
 - **dashboard:** run `pnpm install --frozen-lockfile`. There is no dependency change.
 
 **Gates.** Use `_tools/backend-gate.sh` and `_tools/dashboard-gate.sh`. Each has a focused mode

@@ -2,7 +2,8 @@
 name: cur-profile-photo
 phase: v1 (wave 4, content stream)
 modules: [content, identity]
-status: draft
+status: approved
+approved: 2026-11-22
 created: 2026-11-22
 closed: null
 ---
@@ -240,7 +241,24 @@ The CLAUDE.md D3 table gains a row for `content`, profile photo, with these 3 fl
 
 ## Open questions
 
-None of the build's own, but the owner must approve this spec. It touches children's data,
-because it decides that no child has a photo. It is also new product behaviour
-(`dec-spec-approval`). Approval confirms `dec-cur-profile-photos` as **teachers only, visible to
-the teacher alone in this unit**, and confirms the 512 px downscale.
+None. The owner approved this spec on 2026-11-22 (`dec-spec-approval`), and the approval
+answers what it left open:
+
+- `dec-cur-profile-photos` is confirmed as **teachers only**, visible to the teacher alone in
+  this unit. No child and no other student has a photo.
+- The 512 px downscale, with re-encoding, is confirmed.
+
+Owner answers for the build (the same day):
+
+- `cur-upload-safety` has landed on backend `main` (#105), so this unit builds on
+  `origin/main` and needs no local merge of that branch.
+- `cur-resources-library` is building in parallel and also adds content migrations. This
+  unit adds none. Whichever of the two lands second renumbers at freshness.
+- AWS credentials are deferred: storage is "not configured" on staging, so `PUT` answers the
+  503 path there.
+- Dashboard bundle: this unit has a +3,000-byte initial-JS allowance. The top-bar avatar is
+  in the shell, so its entry-chunk cost is kept minimal, and the before and after initial JS
+  is reported at hand-back.
+- Conventions hold: errors carry `error_code`, strings use gettext with an Arabic entry,
+  backend CI runs mypy, WCAG 2.2 AA and RTL apply, and the export and erase hooks of
+  ADR-0048 already cover the photo (`content.uploads`).
