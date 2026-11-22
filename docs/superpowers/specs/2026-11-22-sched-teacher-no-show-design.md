@@ -2,7 +2,7 @@
 name: sched-teacher-no-show
 phase: v1 (wave 4, scheduling stream)
 modules: [scheduling, billing, identity, notifications, dashboard]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -28,7 +28,7 @@ This unit adds:
 
 It implements `dec-lesson-outcomes` (answered: `teacher_absent` is set by staff only and is
 never paid) and `dec-teacher-no-show` (option 1, which the owner approves with this spec;
-see Open questions). Read for this spec: backend `origin/main` e543505 (the
+see Decisions). Read for this spec: backend `origin/main` e543505 (the
 `pay-earnings-ledger` merge), dashboard `origin/main` 756146c.
 
 ## User flow
@@ -142,12 +142,25 @@ deleted.
 
 ```
 SessionCredit
-  student            FK User, PROTECT
+  student            FK User, CASCADE
   source_session_id  PositiveBigInteger, UNIQUE  (no FK: billing may not import scheduling)
   after_cycle_end    datetime  (the cycle the missed lesson counted against)
   granted_by         FK User, SET_NULL, null
   created_at
+
+SessionCreditApplication                       (one row = one credit spent)
+  credit             FK SessionCredit, CASCADE, UNIQUE  (a credit is applied at most once)
+  cycle_end          datetime  (the cycle the credit was added to)
+  applied_at
 ```
+
+A credit never lapses (owner decision, Q6). It waits until the student has a paid cycle that
+ends later than the cycle of the missed lesson, and is then **applied to the first such cycle
+it is read for**, exactly once. "Once" is the unique key on `SessionCreditApplication.credit`,
+not a check in code: two readers racing both insert, one insert is a no-op
+(`ON CONFLICT DO NOTHING`), and a second application of the same credit is refused by the
+database even from a shell. Nothing is updated or deleted, so the ledger of credits is
+append-only like the earnings ledger.
 
 **Blue-green safety.** The old release writes only original lines, and the partial unique
 still forbids a second one. It never reads `reverses` or `SessionCredit`. Swapping the unique
@@ -162,7 +175,8 @@ index for the partial one happens in one transaction in Postgres. There is no ba
   - Reports live as long as their lesson (`scheduling.lessons`; lessons are kept as both
     people's record).
   - Reversal lines follow the earnings rule, the statutory period (`dec-retention-new-domains`).
-  - A credit is kept for the life of the account (Open question 6).
+  - A credit is kept until it is applied, however long that takes, and then for the life of
+    the account (Decision 6).
 - **Who sees it:**
   - The student and linked parents see their own reports and remedies.
   - Staff see every report.
@@ -172,8 +186,9 @@ index for the partial one happens in one transaction in Postgres. There is no ba
   - `TeacherAbsenceReport` joins `scheduling.lessons`. Export: the reporter's own reports;
     for a teacher, the reports on their lessons with status and decision but no reporter.
     Erase: kept, because the report is the teacher's pay record too.
-  - `SessionCredit` joins `billing.subscriptions`. Export: the student's own credits. Erase:
-    deleted.
+  - `SessionCredit` and `SessionCreditApplication` join `billing.subscriptions`. Export: the
+    student's own credits, each with whether and when it was applied. Erase: deleted (the
+    application goes with its credit).
   - The reversal lines are already covered by `billing.earnings`.
 
 ## API delta
@@ -209,12 +224,21 @@ goes through gettext with an Arabic entry.
     reversed, False when there was none to reverse. Runs in the caller's transaction.
   - `grant_session_credit(*, student_id, source_session_id, after_cycle_end, granted_by_id)`.
   - `lesson_pay_states(session_ids) -> dict[int, str]`.
-  - `get_session_allowance` adds the student's credits that fall due in the current cycle,
-    with this rule: a credit counts when `after_cycle_end + 1 day < cycle_end <=
-    after_cycle_end + 45 days`. Cycles are monthly and have no stored start, so this window
-    is "the next cycle". The 1-day margin absorbs the period-end rewrites that `_consumed`
-    documents. `PAYING_BASES` excludes the reversal basis, so `record_lesson_earning` can
-    never write one.
+  - `get_session_allowance` adds the student's credits to the cycle's limit:
+    1. A credit is **due** when `cycle_end > after_cycle_end + CREDIT_MARGIN` (one day). The
+       margin absorbs the period-end rewrites that `_consumed` documents, so the cycle the
+       lesson was in never counts as "the next cycle". There is no upper bound: a family that
+       lapses and returns months later still gets the lesson.
+    2. Every unapplied due credit of that student gets its application row, which pins it to
+       this `cycle_end`. This is the one write on a read path; it is idempotent and
+       concurrency-safe by the unique key above.
+    3. The limit is the plan's plus the credits whose application's `cycle_end` equals this
+       cycle's or is still in the future (the rule `_consumed` uses, for the same reason).
+       A cycle that has ended stops counting its credits on its own, so a credit is spent in
+       exactly one cycle.
+
+    `PAYING_BASES` excludes the reversal basis, so `record_lesson_earning` can never write
+    one.
 - `identity.services.get_staff_user_ids() -> list[int]`: active users with `is_staff`.
 
 ## Frontend
@@ -315,9 +339,12 @@ All new UI sits in lazy chunks. The entry chunk is at 579,631 of 580,000 bytes u
   - a reversal is never written through `record_lesson_earning`;
   - the three new constraints hold without the service;
   - `reverse_lesson_earning` is a no-op with no line;
-  - the credit counts in the next cycle only: not in the same cycle (including a +1 s
-    period-end rewrite), not two cycles on, and only for that student (a family plan's other
-    child gets nothing).
+  - the credit: not in the cycle of the missed lesson (including a +1 s period-end rewrite);
+    in the next cycle it adds one lesson; after a lapse of any length it still waits and then
+    adds one lesson to the first cycle the family has; it never adds a second time (the cycle
+    after, a repeated read, two readers racing: `transaction=True`); a second application row
+    for one credit is refused by the database without the service; only that student's quota
+    changes (a family plan's other child gets nothing).
 - **The close-out matrix** extended as described under Module boundaries.
 - **API:**
   - each endpoint's status codes and payload keys;
@@ -346,35 +373,26 @@ one closed as `held` with a priced line, one still scheduled.
 generally), and the credit actually raising the next cycle's quota. That needs a renewal,
 which Playwright cannot drive (D3 `billing` row), so it is a backend unit test.
 
-## Open questions
+## Decisions
 
-These need the owner's answer, because this spec moves money (`dec-spec-approval`). Each one
-has a recommendation, and the build follows the recommendations unless the owner says
-otherwise.
+The owner approved this spec on 2026-11-22 (commit 43e84f6) and answered the questions it
+raised, which settles `dec-teacher-no-show`. Each answer, in the order asked:
 
-1. **Both remedies?** Flow 5 says staff choose between "reschedule" and "+1 next cycle".
-   *Recommended:* both. Rebook gives the unit back in the same cycle through the existing
-   rebook flow. The credit adds one lesson to the next cycle. Staff choose per report. Rebook
-   is offered only while more than 24 hours of the cycle remain. Dropping the credit would
-   remove `SessionCredit` and about a third of the billing work.
-2. **What can be disputed?** *Recommended:* a lesson the teacher marked `held` or
-   `student_absent` can be reported, not only an unclosed one. An upheld report then reverses
-   the teacher's pay line. The alternative is to accept reports only for lessons nobody closed.
-3. **What the report holds.** *Recommended:* no free text in v1. That means no moderation and
-   no new personal data. Staff contact the family outside the product if they need detail.
-4. **The report window.** *Recommended:* from the lesson's start until 7 days after it, the
-   same window the teacher has to close a lesson. Staff may decide at any time after that.
-5. **Who is told.**
-   - *Recommended:* every staff user when a report arrives; the student and linked parents
-     when it is decided either way; the teacher only when a report is upheld.
-   - Should the teacher also be told when a report is opened against them, so they can
-     respond? *Recommended:* no in v1; staff contact the teacher if needed.
-6. **The credit's life.**
-   - *Recommended:* it counts only in the cycle right after the missed lesson's cycle. If the
-     family is not subscribed then, the credit lapses. It is never paid out as money.
-   - *Recommended:* a credit for a child counts against that child's quota only.
-7. **Points.** The owner already decided that student points are not reversed
-   (`eng-points-levels`). This spec only records it: an upheld report takes back no points.
-8. **Abuse.** A family could report lessons that did happen to get extra lessons. Staff
-   judgement is the control. The staff row shows whether a call room was ever opened and the
-   teacher's recorded outcome. *Recommended:* no automatic rule in v1.
+1. **Both remedies, staff choose.** *Rebook this cycle* is offered only while more than 24
+   hours of the cycle remain. *One extra lesson in the next cycle* is always available.
+2. **A family may dispute a lesson already closed.** A student or a linked parent may report
+   from the lesson's start until 7 days later, including a lesson marked `held` or
+   `student_absent`.
+3. **No free text in v1.**
+4. **The window** is the lesson's start to 7 days after it (as the teacher's close-out).
+   Staff may decide at any time.
+5. **Who is told.** Staff when a report opens; the student and linked parents, and the
+   teacher, when it is **decided**. The teacher is **not** told when a report opens.
+   (The teacher is told on an upheld report only; a rejection concerns the family alone.)
+6. **CHANGED FROM THE RECOMMENDATION: a credit never lapses.** It is kept until the family
+   next has an active subscription, however long that is, and is then applied to that
+   cycle. It is consumed exactly once, enforced in the database (see the data model). It is
+   never paid out as money, and a child's credit counts against that child's quota only.
+7. **Student points are not reversed** (`eng-points-levels`).
+8. **No automatic false-report rule.** Staff decide each report, with the room and outcome
+   signals on the row.

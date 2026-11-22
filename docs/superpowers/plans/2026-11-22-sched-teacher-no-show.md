@@ -1,12 +1,11 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-sched-teacher-no-show-design.md
-status: draft
+status: approved
 ---
 
-The steps assume the owner accepts the spec's recommendations. If they choose otherwise:
-
-- Question 1 answered "rebook only" drops steps 3 and 4's credit half.
-- Question 2 answered "unclosed only" narrows step 5's state rule and the matrix.
+The owner approved the spec on 2026-11-22 and answered its questions (spec, Decisions).
+Every answer matched the recommendation except Q6: a credit never lapses and is applied
+exactly once, so step 3 below builds `SessionCreditApplication` and no 45-day window.
 
 ## Before starting (conductor)
 
@@ -52,18 +51,23 @@ Each backend step starts with its failing test, run with
    - `test_pay_states_earned_reversed_none`
 
    Then implement them in `billing/earnings.py` and re-export from `billing/services.py`.
-3. [ ] **Billing: `SessionCredit`.** First write `billing/tests/test_session_credit.py`:
+3. [ ] **Billing: `SessionCredit` and its application.** First write
+   `billing/tests/test_session_credit.py`:
    - `test_grant_is_unique_per_source_session`
    - `test_credit_does_not_count_in_its_own_cycle`
    - `test_credit_survives_a_one_second_period_end_rewrite_without_counting`
    - `test_credit_counts_in_the_next_cycle`
-   - `test_credit_does_not_count_two_cycles_on`
+   - `test_credit_after_a_long_lapse_still_counts_in_the_first_cycle_back`
+   - `test_credit_counts_once_never_in_the_cycle_after`
+   - `test_a_repeated_read_applies_a_credit_once`
+   - `test_two_readers_racing_apply_a_credit_once` (`transaction=True`)
+   - `test_a_second_application_row_is_refused_by_the_database`
    - `test_credit_is_the_students_only` (a family plan's sibling gets nothing)
    - `test_allowance_without_credits_is_unchanged`
 
-   Then add the model to `billing/0009` (same migration: one billing migration per unit) and
-   `grant_session_credit`. Change `get_session_allowance` to add credits by the spec's
-   window, with the two constants `CREDIT_MARGIN` and `CREDIT_REACH` in billing.
+   Then add both models to `billing/0009` (same migration: one billing migration per unit),
+   `grant_session_credit`, and change `get_session_allowance` as the spec says, with the one
+   constant `CREDIT_MARGIN` in billing.
 4. [ ] **Billing: personal data.** Add `SessionCredit` to `billing.subscriptions` `MODELS`.
    First extend `billing/tests/test_personal_data.py`:
    - the contract helpers pass;
@@ -183,11 +187,12 @@ Each backend step starts with its failing test, run with
 - **Bundle.** A static import from the shell, `common.json` or Home would add to the entry
   chunk. *Mitigation:* the feature lives in its own directory, imported only from route
   components; check the gate's per-chunk report.
-- **The credit window is a heuristic.** Cycles have no stored start, so "next cycle" means
-  "a cycle end between 1 and 45 days after the missed lesson's cycle end". A plan change that
-  resets the billing anchor could, rarely, put two cycle ends inside the window and give the
-  credit twice. *Mitigation:* the rule is recorded in `billing.md`. The fix would be the
-  `current_period_start` mirror that `_consumed` already names, which is out of scope here.
+- **"Next cycle" is a heuristic; "once" is not.** Cycles have no stored start, so a credit is
+  due when a cycle ends more than a day after the missed lesson's cycle end. A plan change
+  that resets the billing anchor can make it due a little earlier than a calendar "next
+  cycle", but never twice: `SessionCreditApplication.credit` is unique, so the database
+  refuses a second application. *Mitigation:* the rule is recorded in `billing.md`. The
+  allowance read now writes (the application row); it is idempotent and tested under a race.
 - **The rebook unit can be spent by the generator first.** This is existing behaviour for every
   refunded unit. The family still gets their lesson, just at the next weekly time. It is
   stated in the spec, not fixed.
