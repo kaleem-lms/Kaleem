@@ -17,7 +17,7 @@ decisions applied: `dec-msg-visibility`, `dec-safeguarding-under-18` (option 1 e
 ### Owns
 
 Three tables in `kaleem/messaging/models.py`, migration `0001_initial`, and two more from
-`msg-moderation` (migration `0002_moderation`, see "Moderation" below). No other module reads or
+`msg-moderation` (migration `0003_moderation`, after `0002_group_chats`, see "Moderation" below). No other module reads or
 writes them. None is registered in the Django admin: staff reads go through the audited
 report review.
 
@@ -160,7 +160,17 @@ content and refusing erasure while a report is open) is owed and recorded in `IS
 
 Four things: reports, a staff review of reported chats only, messaging suspension, and unsend.
 
-### Tables (migration `0002_moderation`, additive only)
+### Groups
+
+A group (`msg-group-chats`) has no `counterpart` and many seats, so moderation reads
+`ChatMembership` rows (`left_at` null) plus the teacher, never the pair. A suspended member
+reads but does not post (`GroupFacts.member_suspended`); a suspended teacher makes the group
+read-only for everyone, a suspended student only for themselves. A report names one person: a
+message's author, else the group's teacher, and the teacher must name a message. Staff see a
+reported group's title and every seat it has had (`former` marks an ended one); the audit
+row names all of them. The rules are in the moderation spec's "Group chats" section.
+
+### Tables (migration `0003_moderation`, additive only)
 
 - **Message** gains `unsent_at` (null). An unsent message keeps its body in the row, hidden
   from members (`body` reads as `""` with `unsent: true`), for staff to read if the chat is
@@ -196,7 +206,7 @@ Four things: reports, a staff review of reported chats only, messaging suspensio
 | `POST chats/<id>/messages/<mid>/unsend/` | the author, within 10 minutes |
 | `GET suspension/` | the caller's own state |
 | `GET staff/reports/?status=open\|closed` | `IsStaff`; an audit row names every reporter and reported person listed |
-| `GET staff/reports/<id>/`, `GET staff/reports/<id>/messages/` | `IsStaff`; 404 once the chat has no open report; an audit row per read naming both members |
+| `GET staff/reports/<id>/`, `GET staff/reports/<id>/messages/` | `IsStaff`; 404 once the chat has no open report; an audit row per read naming every member of the chat (a group's former members included) |
 | `POST staff/reports/<id>/resolve/` | `IsStaff`; 409 if already closed |
 | `POST staff/suspensions/`, `POST staff/suspensions/<id>/lift/` | `IsStaff`; the target must be a member of the report's chat; never staff |
 

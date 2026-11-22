@@ -74,7 +74,8 @@ answer 500 if their audit row cannot be written (ADR-0069, deliberate).
 
 ## Data model delta
 
-`messaging` migration `0002_moderation`, additive only.
+`messaging` migration `0003_moderation`, additive only. It depends on `0002_group_chats` (`msg-group-chats`,
+ADR-0072), which landed first; the number was `0002` until the two units were reconciled.
 
 ```text
 Message (+)                MessageReport                  MessagingSuspension
@@ -135,7 +136,7 @@ validation, as in the core unit. Errors carry `error_code`.
 | `GET suspension/` | any | `{suspended, ends_at\|null}` for the caller |
 | `GET staff/reports/?status=open\|closed&page=` | `IsStaff` | page of `{id, chat_id, kind, reason, created_at, status, reporter, reported, minor_in_chat}`; audit row naming everyone listed |
 | `GET staff/reports/<id>/` | `IsStaff` | report, the chat's open reports, members with active suspension; 404 once the chat has no open report; audit row |
-| `GET staff/reports/<id>/messages/?cursor=` | `IsStaff` | newest-first cursor page with full bodies and `unsent_at`; audit row per page naming both members |
+| `GET staff/reports/<id>/messages/?cursor=` | `IsStaff` | newest-first cursor page with full bodies and `unsent_at`; audit row per page naming every member of the chat |
 | `POST staff/reports/<id>/resolve/` `{outcome, staff_note?}` | `IsStaff` | 200; 409 `conflict` if already resolved |
 | `POST staff/suspensions/` `{user_id, reason, note?, ends_at?, report_id}` | `IsStaff` | 201; `user_id` must be a member of the report's chat; 403 for staff targets |
 | `POST staff/suspensions/<id>/lift/` | `IsStaff` | 200 |
@@ -194,6 +195,44 @@ previous backend never writes `unsent_at`. Safe across the blue-green window.
 `messaging/api`, as identity's staff views do. There are no events; notifications to
 staff or reporters belong to a later unit.
 
+## Group chats
+
+`msg-group-chats` (ADR-0072) added a third chat kind with no `counterpart` and any number of
+seats (`ChatMembership`, `left_at` null while a member is in). This unit was written for two
+people. The rules above hold for a group as follows; where a rule says "both members" it
+means the people named here.
+
+- **Who is in a group.** The teacher plus every seat with `left_at` null. A parent who reads
+  a minor's group holds no seat.
+- **Suspension.** A suspended member still reads the group but does not post, as in a direct
+  chat. A suspended **teacher** makes the group read-only for every member, as a suspended
+  teacher does in every direct chat. A suspended **student** is read-only for themselves
+  only: one person's suspension does not silence the other members, and none of them is told
+  why. A reading parent is unchanged. `group_access` gains the input `member_suspended`
+  (the viewer, or the group's teacher).
+- **Under 18, per member.** A group is all-minor or all-adult (ADR-0072 Q3), and
+  `group_access` already makes an adult in a group that still has a minor member read-only.
+  Moderation adds nothing to that rule. The staff queue's under-18 flag is true when any
+  current student member is under 18.
+- **Who may report.** Any current member of a group, and a linked parent of a current
+  under-18 member (who reads the whole group), under the direct-chat rules: not staff, not
+  one's own message, a read-only chat or a suspended reporter may still report, and a person
+  who cannot read the group (a former member, an outsider, a parent of an adult) gets the
+  same 404 as for an unknown group. A report names exactly one person. A group message's
+  report names its author. A report of the **whole group** names the group's teacher, so a
+  student or parent may file one; the **teacher** must name a message (400 on `message_id`),
+  because a group has several people the teacher could mean. The report dialog explains this.
+- **Staff review.** A reported group opens to staff on the same terms as a reported direct
+  chat: only while a report on it is open, every read audit-logged once. The review shows the
+  group's title and every seat it has ever had, the teacher first, with an ended seat marked
+  (`former`): those people's messages are in the thread, so staff see who they are, and the
+  audit row names all of them. Staff may suspend any of those people, not only current
+  members, because a person removed after misbehaving still has other chats.
+- **Unsend and unread** work as in a direct chat.
+- **Retention and erasure** are keyed by chat and by person, so a group needs no change: an
+  open report holds the group from the purge, and erasing a person refused while a report
+  names them as reported.
+
 ## Out of scope
 
 - Telling staff about a new report by email or notification (they use the queue), and
@@ -222,6 +261,10 @@ Backend (pytest, first):
   include unsent; resolve twice is 409.
 - Suspension: only members of the report's chat; staff target 403; every chat of the user
   turns read-only for both; lift restores; `GET suspension/`.
+- Groups (see "Group chats"): the policy rows with `member_suspended`; a suspended student
+  and a suspended teacher in a real group; who may report one and whom the report names;
+  the staff queue flag, the review's members and its audit rows for a group; unsend and
+  unread in a group.
 - Personal data: `assert_hooks_honour_contract("messaging", ...)` for `messaging.reports`;
   erase refused while reported in an open report; export contents.
 - Tasks: blanking at 30 days, purge at 12 months, idempotent; hold ids.

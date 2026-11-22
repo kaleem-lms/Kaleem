@@ -21,7 +21,7 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
 
 ### Backend (`kaleem/messaging/`)
 
-1. [x] **Models + migration `0002_moderation`.** Tests first in `tests/test_models.py`:
+1. [x] **Models + migration `0003_moderation`** (first numbered `0002`; renumbered when it was reconciled with `msg-group-chats`' `0002_group_chats`). Tests first in `tests/test_models.py`:
    - the two partial unique constraints, with a duplicate open report raising
      `IntegrityError` and a resolved one plus a new open one allowed;
    - the length checks on `note`, `staff_note` and `snapshot`.
@@ -159,7 +159,7 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
 
 ## Migrations
 
-`messaging/0002_moderation` only. It adds a nullable column and three tables, with no
+`messaging/0003_moderation` only. It adds a nullable column and three tables, with no
 backfill and no data migration. It is safe with the previous release running (expand
 only).
 
