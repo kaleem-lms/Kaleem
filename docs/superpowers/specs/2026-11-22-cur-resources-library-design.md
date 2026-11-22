@@ -2,8 +2,9 @@
 name: cur-resources-library
 phase: v1 (wave 3, content stream)
 modules: [content]
-status: draft
+status: approved
 created: 2026-11-22
+approved: 2026-11-22
 closed: null
 ---
 
@@ -292,9 +293,9 @@ file until the credentials are set.
 
 ## Open questions
 
-None of these block the build. The owner approves this spec (`dec-spec-approval`) because it
-adds new product behaviour and because resources can hold children's data. These are the
-choices that approval covers:
+**Resolved.** The owner approved this spec on 2026-11-22 (`dec-spec-approval`) with every
+recommendation below, unchanged. The spec was approved because it adds new product behaviour
+and because resources can hold children's data. These are the choices that approval covered:
 
 1. **Who sees what:** the owning teacher only. There is no staff view and no Django admin entry
    for resources until `cur-content-moderation`.
@@ -307,3 +308,10 @@ choices that approval covers:
    the title and category afterwards.
 6. **A link can point to any `http`/`https` URL.** The server does not fetch it or build a
    preview.
+
+**Owner's answers, 2026-11-22.** All six recommendations were accepted as written: (1) only
+the owning teacher sees a resource, with no staff view yet; (2) a delete becomes permanent
+after 30 days; (3) the four starting categories Worksheets, Reading, Audio and Reference;
+(4) at most 500 resources per teacher on top of the 1 GiB quota; (5) an uploaded file becomes
+a resource at once, titled from its file name and editable afterwards; (6) a link may be any
+`http` or `https` address, and kaleem never fetches it.

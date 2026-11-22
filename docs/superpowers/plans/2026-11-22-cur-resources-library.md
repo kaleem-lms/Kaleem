@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-cur-resources-library-design.md
-status: draft
+status: in-progress
 ---
 
 Branch `feat/cur-resources-library` in backend, dashboard and meta. Worktrees are created as
