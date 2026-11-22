@@ -340,7 +340,8 @@ Owner's answers, recorded 2026-11-22:
 - The language toggle's text label gives way below `sm` only if the plan's step-5
   measurement shows the row overflows.
 - The DEBUG-only `notifications.sample` kind and its seed, with two new dedicated e2e
-  accounts, are approved. Both accounts are added to `config/e2e_seeds.txt`'s seeding path.
+  accounts, are approved. `seed_e2e` makes the two accounts and `seed_e2e_notifications`
+  is appended to `config/e2e_seeds.txt`.
 - Bundle: `rch-dashboard-code-splitting` lands first and frees about 29 KB shared by several
   units. This unit may add at most 1,000 bytes to the initial JS (a lazy bell and a lazy
   `notifications` namespace), and reports the figure before and after.
