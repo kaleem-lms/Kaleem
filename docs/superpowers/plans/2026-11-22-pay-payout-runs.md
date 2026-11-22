@@ -213,8 +213,8 @@ CI is the authority. A local run is optional, in a port slot.
   entries and the nav item. Reuse an imported icon. Report if still over; never raise the
   budget.
 - **Pricing writes to the ledger.** It is the one exception to append-only. *Mitigation:* the
-  conditional update, a mutation-checked test, and the architecture doc. If the reviewer
-  judges it needs an ADR, it is an amendment to ADR-0066 §4, raised before merge.
+  conditional update, a mutation-checked test, and the architecture doc. The reviewer judged
+  it needs an ADR: ADR-0073 amends ADR-0066 clauses 3 and 4 (number provisional).
 - **The erasure refusal blocks a departing teacher** until a run is paid. This is intended
   (the ledger spec). Staff can prepare and pay a run on request.
 - **Staging has no closed month with lines before 2026-12-08.** The ledger started in

@@ -236,7 +236,7 @@ lines, minus their reversals (`TeacherEarning.reverses`), plus or minus adjustme
 **The one permitted ledger write.** `earnings.price_unpriced_lines` fills a line written before
 its teacher had a rate: an original takes the rate in effect when its lesson started, a
 reversal takes its original's price. It is a conditional update on `rate IS NULL`, so a priced
-line is never changed (ADR-0066 s4, amended). Everything else about the ledger stays
+line is never changed (ADR-0073, which amends ADR-0066 clauses 3 and 4). Everything else about the ledger stays
 append-only.
 
 **The settle window.** A run can be approved from **7 days after the month ends**
