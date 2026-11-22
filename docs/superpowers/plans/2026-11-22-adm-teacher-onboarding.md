@@ -55,6 +55,8 @@ doc, the D3 row, ISSUES) go in `meta-adm-teacher-onboarding`.
    `set_teacher_gender`.
    - Extend each seed's existing test to assert the flag.
    - `seed_staging_pool_accounts` keeps `False`; assert that it is unchanged.
+   - `seed_staging_pool_lessons` sets `True`, because it accepts a match through the
+     pool-gated path; assert that too.
    - Add `ONBOARD_PREFIX = "e2e.onboard."` to `seed_e2e._prune`, with a prune test
      beside the existing ones.
 4. [ ] **Create.** Widen `create_teacher_account` and add `staff_create_teacher(full_name,
@@ -105,7 +107,8 @@ doc, the D3 row, ISSUES) go in `meta-adm-teacher-onboarding`.
    - each mutation invalidates the list query;
    - the pool mutation rolls back on error.
 10. [ ] **Catalogue.** Add `src/locales/{en,ar}/staffTeachers.json`, one line in
-    `FEATURE_CATALOGUES`, and `staff.teachers` in both `common.json` files. The parity
+    `FEATURE_CATALOGUES`. The Teachers link label is `staffTeachers:title`, loaded by the
+    `/staff` layout route with `staffFamilies` (no `staff.teachers` in `common.json`). The parity
     and no-static-import tests must stay green. The Arabic copy is a first draft for
     `hg-arabic-review`.
 11. [ ] **Components and page.** Build `CreateTeacherForm`, `TeacherList` and

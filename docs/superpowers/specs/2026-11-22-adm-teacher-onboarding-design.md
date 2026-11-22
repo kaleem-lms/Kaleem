@@ -146,11 +146,14 @@ All routes are under `/api/v1/identity/staff/teachers/` and use
 ## Frontend
 
 - **Route:** `src/routes/_authed/staff/teachers.tsx`, a single route nested under the
-  existing `staff.tsx` guard. Its `loader` awaits `loadNamespace("staffTeachers")`. That
-  is a new lazy catalogue with `en` and `ar` twins, registered in `i18n-namespaces.ts`.
+  existing `staff.tsx` guard. The `/staff` layout's `loader` awaits `loadNamespace("staffTeachers")` (the route itself
+  has none). That is a new lazy catalogue with `en` and `ar` twins, registered in `i18n-namespaces.ts`.
   The page component loads lazily (`autoCodeSplitting`).
-- **Staff home:** a **Teachers** link next to Families. Its label lives in
-  `common.json` (`staff.teachers`).
+- **Staff home:** a **Teachers** link next to Families. Its label is `staffTeachers:title`,
+  and the `/staff` layout route's loader loads both the `staffFamilies` and `staffTeachers`
+  catalogues (after the guard, so a non-staff visitor downloads neither). Nothing about the
+  staff home lives in `common.json` beyond its title and description. This follows the
+  families unit's own move of its label out of the entry chunk.
 - **Code:** `src/features/admin/teachers/` holds `api.ts`, `queries.ts` (the list query
   and three mutations, each invalidating the list), zod `schemas.ts` and `components/`.
   The page goes in `src/routes/_authed/-pages/StaffTeachersPage.tsx`.
@@ -185,8 +188,11 @@ All routes are under `/api/v1/identity/staff/teachers/` and use
   permitted. No import-linter contract changes and no events.
 - **Seeds:** every e2e and dev seed whose teacher must receive offers calls
   `identity_services.set_teacher_in_pool(..., True)`, in the same way they already call
-  `set_teacher_gender`. The staging pool teachers stay out of the pool, as their spec
-  intends.
+  `set_teacher_gender`. The staging pool seed is split in two: `seed_staging_pool_accounts`
+  leaves the unit's teacher OUT of the pool (as its spec intends), and
+  `seed_staging_pool_lessons` puts that unit's teacher IN, because it accepts a match
+  through the pool-gated `accept_offer` and would be refused otherwise. After a full
+  `seed_staging_pool` run each unit's teacher is therefore in the pool.
 - **ADR:** none. This is ADR-0057 and ADR-0069 applied.
 
 ## Out of scope
