@@ -98,8 +98,9 @@ anything enqueues it, and the existing entries in `base.py` follow that rule. Th
 assigns. Until then, requests still open on read, and the staff alert can be run by hand.
 ntf-core and ntf-email-foundation also left two beat entries to the first producer to merge:
 `notifications-purge-expired` and `notifications-sweep-pending-email`. If this unit merges first
-among the producers, the conductor adds them at freshness, because both task names are deployed
-by then.
+among the producers, the conductor adds them at freshness. The purge name is deployed with ntf-core; the sweep
+name arrives with ntf-email-foundation, so that pin bump must be live first (or the sweep entry
+moves to the later follow-up bump).
 
 ## API delta
 

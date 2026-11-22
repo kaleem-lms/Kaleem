@@ -126,7 +126,9 @@ gets `True`, and a second call changes nothing.
 `kaleem.notifications.tasks.purge_expired_notifications` wraps it. **The first producer to
 merge, `ntf-matching-notifications`, added the beat entry `notifications-purge-expired`**
 (daily, 04:53 UTC) and its sibling `notifications-sweep-pending-email` (every ten minutes from
-:05), once both task names had deployed.
+:05). The purge name deployed with ntf-core. The sweep name arrives with ntf-email-foundation,
+so that unit's pin bump must be live before this one's; if the two must share one pin bump, move
+the sweep entry into the later follow-up bump that adds `scheduling-sweep-match-requests`.
 
 ## Tests
 
