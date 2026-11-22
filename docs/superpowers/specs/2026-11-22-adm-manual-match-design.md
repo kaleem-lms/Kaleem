@@ -123,7 +123,8 @@ All routes are under `/api/v1/scheduling/`, with `IsStaff`, session auth and rea
 
 New public reads:
 
-- `curriculum.services.teacher_ids_for_subject(subject_id)`.
+- `curriculum.services.teacher_ids_by_subject(subject_ids)`. A subject nobody teaches is
+  absent from the mapping, not an empty list.
 - `identity.services.get_teacher_genders(user_ids)`. Sparse: absent means no teacher
   profile.
 
