@@ -139,8 +139,10 @@ red.
   and is accepted.
 - **Fan-out of parent reads (Q2).** Batched lookups keep `list_chats` at a fixed number of
   queries. `test_group_list_query_count_is_constant` asserts it with 1 and 20 members.
-- **`msg-moderation` lands first** and changes `services.py`. Merge `origin/main` before each
-  hand-back, and keep its functions untouched.
+- **Other messaging units in flight** (`msg-moderation`, `msg-attachments`,
+  `msg-notifications`) each change `services.py`, `policy.py` or the migrations. Merge
+  `origin/main` before each hand-back, and keep their functions untouched. The landing
+  conditions this puts on whichever unit lands second are in "Landing conditions" below.
 - **Scope.** A request for renaming, leaving, staff groups or classes is new scope: escalate,
   do not build it.
 
@@ -172,3 +174,27 @@ both themes, and the D9 list via `/ship`.
     messaging area carries is added. The outsider flow also calls the API, because the page
     alone cannot tell a refused outsider from a policy that lets one in (the page asks the
     chat list, which never holds the group). Found by mutation, see the hand-back.
+
+## Landing conditions (a unit that lands after group chats, or before it)
+
+Group chats change two assumptions every other messaging unit may have made: a chat can have no
+counterpart (`counterpart` is null for `kind="group"`), and a chat can have more than two
+members. A messaging unit that lands second must, before its own hand-back:
+
+1. **One migration leaf.** Two units that both add `messaging/0002_*` leave two leaf nodes and
+   turn `makemigrations --check` red. Whichever lands second renumbers to the next free number,
+   depends on the one already on main, and re-runs both full gates.
+2. **No unguarded `chat.counterpart`.** Every use of `chat.counterpart` or `chat.counterpart_id`
+   is guarded with `chat.kind != "group"` (or reads `ChatMembership` instead), and each guard
+   has a test on a group chat.
+3. **Moderation.** The suspension input goes into `GroupFacts` and `group_access`: a suspended
+   current member reads but cannot post. Member checks use the membership rows, not the pair
+   `{teacher_id, counterpart_id}`.
+4. **Notifications.** A group message notifies every `ChatMembership` row with `left_at` null
+   other than the author, with a test on a group.
+5. **Attachments.** Access to an attachment follows the same read and post policy as its
+   message, so a group member who may read may fetch it and a former member may not.
+
+Release 1 is correct against `origin/main` as of 2026-11-22 (only `0001_initial` in
+`messaging`). These conditions are not defects in it, and nothing in this unit changes the other
+units' code.
