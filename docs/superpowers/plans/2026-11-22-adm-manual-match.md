@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-adm-manual-match-design.md
-status: draft
+status: built (awaiting landing)
 ---
 
 Worktrees: `backend-adm-manual-match` and `dashboard-adm-manual-match` on
@@ -13,23 +13,23 @@ amend the spec first.
 
 ### Backend
 
-1. [ ] **Base on StaffRead.**
+1. [x] **Base on StaffRead.**
    - If `platform.staff_reads` is on `origin/main`, use it.
    - Otherwise merge the local branch `feat/adm-families-and-subscriptions` into the
      unit branch (R1).
    - Gate: `backend-gate.sh <wt> kaleem/platform/tests/test_staff_reads.py` is green.
-2. [ ] **Public reads.** Write these tests first:
+2. [x] **Public reads.** Write these tests first:
    - `curriculum/tests/test_services.py::test_teacher_ids_for_subject_lists_only_that_subject`
    - `identity/tests/test_services.py::test_get_teacher_genders_is_sparse_and_keeps_undeclared`.
      An absent id means no profile, and `""` stays `""`.
 
    Then add `curriculum.services.teacher_ids_for_subject` and
    `identity.services.get_teacher_genders`.
-3. [ ] **Column.** Write
+3. [x] **Column.** Write
    `test_matching_models.py::test_assignment_assigned_by_defaults_null_and_survives_staff_delete`
    first. Then add `TeacherAssignment.assigned_by` (nullable, `SET_NULL`,
    `related_name="+"`) and migration `0015`. `makemigrations --check` must be clean.
-4. [ ] **`assign_by_staff` and a shared `_match()`.** Write these first, in
+4. [x] **`assign_by_staff` and a shared `_match()`.** Write these first, in
    `scheduling/tests/test_matching_staff.py`:
    - `test_assign_marks_request_matched_and_creates_active_assignment_with_assigned_by`
    - `test_assign_refuses_ineligible_teacher_and_writes_nothing`, parametrised over gender
@@ -44,7 +44,7 @@ amend the spec first.
      barrier, the same pattern as the existing accept-race test. The losing side must fail
      because of the row lock, not the unique index: assert on the message.
      **Mutation-check:** drop `select_for_update` and see the test go red.
-5. [ ] **`list_waitlist` and `list_candidates`.** Write these first:
+5. [x] **`list_waitlist` and `list_candidates`.** Write these first:
    - `test_waitlist_lists_only_open_requests_oldest_first`
    - `test_waitlist_row_uses_full_name_never_email`
    - `test_waitlist_unknown_preference_is_null_not_no_preference`
@@ -58,7 +58,7 @@ amend the spec first.
 
    Batch the reads: teachers by subject, genders, preferences, users, and
    `to_utc_intervals_for` for both sides.
-6. [ ] **API.** Write these first, in `scheduling/tests/test_matching_staff_api.py`:
+6. [x] **API.** Write these first, in `scheduling/tests/test_matching_staff_api.py`:
    - `test_each_endpoint_refuses_anonymous_student_parent_teacher`: 403 for each role;
      anonymous gets whatever the repo's existing staff-endpoint tests assert.
    - `test_list_writes_staff_read_naming_listed_students`
@@ -73,12 +73,12 @@ amend the spec first.
 
    Then add the views (`IsStaff`, `_today()` seam), the serializers and the three URLs in
    `scheduling/api/urls.py`. Add `test_api_versioning_is_enforced` too; it passes untouched.
-7. [ ] **Registry and strings.**
+7. [x] **Registry and strings.**
    - `test_personal_data.py`: an export shows `assigned_by_staff` and never the staff id.
      Erasing a staff user nulls `assigned_by`, and the assignment survives.
    - `test_server_strings.py`: every new message has an Arabic entry in
      `scheduling/locale/ar/LC_MESSAGES/django.po`.
-8. [ ] **e2e seed.**
+8. [x] **e2e seed.**
    - Add `MANUAL_STUDENT_EMAIL = "e2e.manual.student@kaleem.test"` and
      `MANUAL_TEACHER_EMAIL = "e2e.manual.teacher@kaleem.test"` to identity's `seed_e2e`.
    - Add a new scheduling `seed_e2e_manual_match`:
@@ -91,18 +91,18 @@ amend the spec first.
    - Append one line to `config/e2e_seeds.txt`.
    - Test first, in `test_seed_e2e_manual_match.py`: it converges on a re-run, leaves one
      OPEN request, refuses `DEBUG=False`, and leaves `e2e.teacher`'s offers unchanged.
-9. [ ] **Full gate.** Run `backend-gate.sh <wt>`: migrate, makemigrations check, pytest
+9. [x] **Full gate.** Run `backend-gate.sh <wt>`: migrate, makemigrations check, pytest
    with coverage at the floor, ruff, format, lint-imports, mypy as CI runs it. Then
    commit `feat(scheduling): staff waitlist and manual assignment`.
 
 ### Dashboard (Node 22, forced by the gate)
 
-10. [ ] **Data layer.** Write `src/features/admin/matching/{schemas,api,queries}.test.ts(x)`
+10. [x] **Data layer.** Write `src/features/admin/matching/{schemas,api,queries}.test.ts(x)`
     first:
     - The API uses the relative paths `scheduling/staff/match-requests/...`.
     - The schemas parse the null preference and the null reason.
     - A successful assign invalidates the waitlist and candidates keys.
-11. [ ] **Components.** Write the tests first.
+11. [x] **Components.** Write the tests first.
     - `WaitlistList.test.tsx` covers loading, error with retry, empty, oldest first, the
       relative wait in en and ar, and the "No teacher can take this student" row.
     - `CandidateList.test.tsx` covers:
@@ -112,7 +112,7 @@ amend the spec first.
       - 409 shows the message and the back link; a 400 reason is shown.
       - Success announces in the live region and navigates.
     - jsdom axe on both components.
-12. [ ] **Routes.**
+12. [x] **Routes.**
     - `src/routes/_authed/staff/matching/index.tsx` and `.../$requestId.tsx`, each with a
       `loadNamespace("staffMatching")` loader.
     - Register `staffMatching` in `i18n-namespaces.ts`, with its test entry.
@@ -120,7 +120,7 @@ amend the spec first.
     - Add the Staff home link and a `staff.matching` key in `common.json` (shared: keep
       both sides).
     - Route tests: a non-staff user is redirected, and the namespace loads before render.
-13. [ ] **e2e.** `e2e/staff-matching.spec.ts` with three flows, a header naming what is and
+13. [x] **e2e.** `e2e/staff-matching.spec.ts` with three flows, a header naming what is and
     is not covered, and a budget of 25s or less:
     - **assign, persists, student sees it.**
       1. Staff log in and open Waiting students.
@@ -134,14 +134,14 @@ amend the spec first.
       `/staff/matching/$requestId` to `NOT_SWEPT` with its reason.
 
     Add both accounts to `e2e/accounts/admin.ts`.
-14. [ ] **Full gate.** Run `dashboard-gate.sh <wt>`: tsc, lint, coverage at the floors,
+14. [x] **Full gate.** Run `dashboard-gate.sh <wt>`: tsc, lint, coverage at the floors,
     build, the built-CSS check. Record the initial-JS bytes before (main) and after from
     the budget line; the allowance is +3,000. Then commit
     `feat(admin): staff waitlist and manual assignment`.
 
 ### Meta (this worktree)
 
-15. [ ] Docs:
+15. [x] Docs:
     - Update `docs/architecture/scheduling.md` (manual match, `assigned_by`, staff
       endpoints).
     - Propose the CLAUDE.md D3 row "`admin` — manual matching | ✅ 2 flows" to the conductor,

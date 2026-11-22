@@ -168,7 +168,9 @@ erDiagram
 - **TeacherAssignment** — an ongoing 1-on-1 relationship, status `active` / `ended`.
   Many-over-time (rule #7): reassignment writes a new row and ends the old one.
   `unique_active_assignment` on `(student, subject)` where active is the backstop for the
-  accept race. `source_request` is `RESTRICT`, not `PROTECT` (see below).
+  accept race. `source_request` is `RESTRICT`, not `PROTECT` (see below). `assigned_by` is a
+  nullable `SET_NULL` foreign key to the staff member who placed the student by hand; null
+  means the teacher accepted. Migration `0015`, additive, so the previous release ignores it.
 - **RecurringSlot** — a student's standing weekly time. `weekday` and `start_time` are **UTC**.
   `teacher` is denormalised from the assignment so double-booking can be a database constraint:
   `unique_active_slot_per_assignment` (one active slot per assignment) and
@@ -274,6 +276,43 @@ as a 500. `decline_offer` has the same guards and is idempotent (`get_or_create`
 
 `list_assignments_for` is role-aware: each side sees the other's name, never their email, and a
 parent also sees their children's active assignments.
+
+### Staff manual matching (`adm-manual-match`)
+
+A request stays `open` with no deadline, so a student nobody can take waits. Staff see them in
+the dashboard (`/staff/matching`) and place one by hand. Three internal functions in
+`matching.py`, all behind `IsStaff`:
+
+- **`list_waitlist(reference_date)`** is every `open` request, oldest first, with the student's
+  name, subject, gender preference (`null` when the student has no profile, which is never read
+  as `no_preference`), how long they have waited, how many teachers could take them now and how
+  many declined. It runs `sync_match_requests` first, like the teacher's inbox.
+- **`list_candidates(request_id, reference_date)`** is every teacher of the request's subject
+  with `eligible`, an `ineligible_reason` code (`gender`, `gender_undeclared` or `no_overlap`),
+  the weekly overlap in minutes, their active-student count and whether they declined. The
+  page words the code in the viewer's language. A request that is no longer `open` is a 409.
+- **`assign_by_staff(staff_user, request_id, teacher_id, reference_date)`** locks the request
+  with `select_for_update`, re-checks eligibility inside the transaction and calls the same
+  private `_match()` as `accept_offer`, so the status write and the `unique_active_assignment`
+  to 409 mapping exist once. It sets `assigned_by`; `accept_offer` leaves it null.
+
+**One rule, not two.** Eligibility in all three goes through `_passes_hard_filters`, the rule a
+teacher's accept uses. Staff cannot assign a teacher the rule refuses (owner decision Q1), and
+a rule change, such as `adm-teacher-onboarding`'s pool gating, reaches staff too. The counts a
+staff member reads and the reasons they are shown are computed by that rule over batched reads
+(teachers by subject, genders, preferences, users, intervals), so the query count does not grow
+with the list; a test pins set-equality between the count and `is_eligible`.
+
+A teacher who declined this student may still be assigned (Q2): a decline means "not now", and
+staff agree it with the teacher outside the app. Nobody is notified until
+`ntf-matching-notifications` (Q3); the family sees the teacher on `/account` and the teacher sees
+the student in their assignments.
+
+**Every read is audited.** Each of the two GETs writes one `platform.StaffRead` (ADR-0069)
+before it answers, in the request's transaction, so a failed write fails the request: the
+list writes `scheduling.staff_waitlist_viewed` naming the student ids shown (an empty list
+writes nothing), and the candidates read writes `scheduling.staff_match_candidates_viewed`
+naming the student and the teachers shown. Staff see full names, never an email address.
 
 ## Booking and quota
 
@@ -624,7 +663,7 @@ mid-lesson. `signaling.app` likewise fails loudly, not silently, without its sec
 
 ## HTTP surface
 
-All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Twenty routes.
+All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Twenty-three routes.
 "Profile" means the user holds that profile; a person may hold several.
 
 | Method | Path | Who | Notes |
@@ -649,6 +688,9 @@ All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029).
 | `POST` | `sessions/<int:session_id>/join/` | a participant (teacher or student, not a parent) | Throttled `session-join`, 30 per hour; `POST` because it can create a room |
 | `POST` | `sessions/<int:session_id>/diagnostics/` | a participant | Throttled `call-diagnostics`, 20 per hour; 201 |
 | `GET` | `quota/` | student; with `?student=`, a parent | 404 when billing reports no allowance |
+| `GET` | `staff/match-requests/` | staff (`IsStaff`) | The waitlist, oldest first. Writes a `StaffRead` |
+| `GET` | `staff/match-requests/<int:request_id>/candidates/` | staff | `{request, teachers}`; 409 when the request is no longer open, 404 unknown. Writes a `StaffRead` |
+| `POST` | `staff/match-requests/<int:request_id>/assign/` | staff | Body `{teacher_id}`; 201 with the assignment payload. 409 already matched, 400 `validation_error` on `teacher_id` with the reason when the teacher is not eligible, 404 unknown request or teacher. Real CSRF |
 
 The view layer is thin: it checks the profile, calls one service, and serializes. Cancel and
 complete return a payload built from the public read after the transaction committed, never
@@ -670,6 +712,7 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `sync_match_requests` | management command | By hand, for staff. Production never strictly needs it: the same reconcile runs on read |
 | `seed_e2e_matching` | management command | Fixture for the e2e suite; separate from identity's `seed_e2e` because identity may not import curriculum or billing |
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
+| `seed_e2e_manual_match` | management command | Fixture for the staff manual-match flow; see "E2E fixtures" below |
 
 Beat times are crontab hours in the Celery timezone, which `config/settings/base.py` sets from
 `TIME_ZONE` (UTC). The task bodies stay thin wrappers so the logic is testable without a broker
@@ -691,13 +734,23 @@ student. Rules for flows that use these: write only to your own lesson, and asse
 row rather than a list's length. `seed_e2e_assessment` (assessment) then files the fixture
 report; the accounts come from identity's `seed_e2e`.
 
+`seed_e2e_manual_match` gives the staff manual-match flow its own pair: `e2e.manual.student`
+waiting for a `tafsir` teacher and `e2e.manual.teacher`, who teaches it. `tafsir` is a subject
+no other seed's teacher teaches, so the open request is in nobody else's inbox and
+`e2e.teacher`'s offers do not change. Both have the same UTC window and the student has no
+gender preference. It is DEBUG-guarded, resets the student's matching rows and reconciles to
+exactly one `open` request, so it converges: the flow consumes that request, and the next seed
+restores it.
+
 ## Personal data held
 
 Described here, not changed by this doc (ADR-0023). Scheduling holds, per person:
 
 - **Availability**: weekly local-time ranges.
 - **Match requests and declines**: which student wants which subject, and which teacher declined.
-- **Assignments**: who teaches whom, in what subject, since when.
+- **Assignments**: who teaches whom, in what subject, since when, and for a staff placement the
+  staff member who made it (`assigned_by`). It lives as long as the assignment and is nulled if
+  that staff user is erased; the child's assignment stays.
 - **Slots and sessions**: the standing weekly time and each lesson's instant, status, and, for a
   cancelled lesson, who cancelled it and when. A rebooked lesson also links to the cancelled
   session it replaces (`rescheduled_from`): it records why a unit was spent twice in one cycle
@@ -788,7 +841,8 @@ runs, which `ship.sh` uses to leave the container alone when nothing it runs cha
 `scheduling.lessons` (`personal_data.py`, registered from `SchedulingConfig.ready()`) exports
 the person's availability, match requests, assignments, declines, weekly slots, lessons (with
 each room's open and close times, and, for a rebook, the id of the session it replaces) and
-their own call diagnostics. The other person in an
+their own call diagnostics. An assignment shows `assigned_by_staff: true|false` and never names the
+staff member (the ADR-0069 precedent). The other person in an
 assignment or a lesson appears as `role` plus `counterpart_user_id`, never a name or email.
 Withheld: the room's provider, handle and signaling address, a diagnostic's free-form
 `stats`, and quota bookkeeping.
@@ -796,7 +850,8 @@ Withheld: the room's provider, handle and signaling address, a diagnostic's free
 ## Personal-data erasure
 
 The erase hook (`scheduling.lessons`) deletes the person's availability, declines and call
-diagnostics; cancels their open match requests; ends every active assignment they are in, on
+diagnostics; sets `assigned_by` to null on the assignments a staff user made (the child's
+assignment stays); cancels their open match requests; ends every active assignment they are in, on
 either side, and its active weekly slots; and cancels their upcoming `scheduled` sessions
 with `cancelled_by` set to them and `consumes_quota=False` (an erasure is not a 24-hour-rule
 cancellation, so it does not go through `booking`). Past and in-progress sessions, rooms and
