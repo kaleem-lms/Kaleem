@@ -310,6 +310,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
