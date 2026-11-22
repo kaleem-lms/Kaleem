@@ -43,7 +43,6 @@ Changing a threshold is a data migration. There is no staff screen.
 | Call | What it does |
 | --- | --- |
 | `get_user_state(user_id)` | `PointsState` (a frozen dataclass): `points`, `level`, `next_level`. `level` is `None` only on an empty level table; `next_level` is `None` at the top. |
-
 | `get_streak(user_id, *, now=None)` | `StreakState` (a frozen dataclass): `current_weeks`, `longest_weeks`, `this_week_counted`. `now` defaults to the clock; tests pass it. |
 
 `award_points` stays internal (`engagement/points.py`). It becomes public when
