@@ -122,11 +122,16 @@ Python changes:
 
 - New private module `kaleem/identity/emails.py`. identity's mail is queued from here and
   nowhere else:
+  - `RecipientLocale` is defined here and re-exported by `services` (built as: `services`
+    imports `emails`, so the dataclass could not stay in `services` without an import
+    cycle; `services.RecipientLocale` still resolves).
   - `mail_locale(user) -> RecipientLocale`: the rule above.
   - `queue_email(*, to, template, context, locale) -> None`: calls
     `send_templated_email.delay(...)`. `context` is JSON-safe: plain strings only, with
     no lazy string and no model.
-  - `send_verification(confirmation, *, signup)`, `send_set_password_link(user)`,
+  - `send_verification(confirmation, *, link)` (built as: the adapter has already built
+    the link, and the signup and the resend say the same, so the `signup` flag is not
+    carried), `send_set_password_link(user)`,
     `send_password_reset_link(user, to)` and
     `send_security_alert(*, to, action, locale)`. The last keeps today's exhaustive
     `action` check, which raises on an unknown action.

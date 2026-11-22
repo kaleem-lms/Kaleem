@@ -24,7 +24,7 @@ Decision: `docs/adr/0063-domain-event-bus.md`.
 | Logging | `logging.py` | `JSONFormatter` for structured logs |
 | Access-log policy | `access_log.py`, `gunicorn_logging.py` | paths only, credential paths masked; below |
 | Health | `views.py` | `/health/live/` and `/health/ready/` (outside `/api/v1/`, on the closed allowlist) |
-| Email task | `tasks.py` | `send_email_message`, the Celery send of one already-rendered email (allauth's, until `ntf-identity-emails-relayout`), and `send_templated_email`, which renders and sends in the worker |
+| Email task | `tasks.py` | `send_templated_email`, which renders and sends in the worker (notifications and identity both call it), and `send_email_message`, the Celery send of one already-rendered email, kept for one release for an old-colour web process and the CI worker probe |
 | Email | `email.py`, `templates/platform/email/`, `management/commands/send_sample_email.py` | the bilingual layout, the renderer and the guarded send; below |
 | Seed command | `management/commands/seed.py` | `manage.py seed [basic]`: runs the e2e manifest through `seed_e2e_all` by name; refuses unless `DEBUG` is on and the `FRONTEND_URL` host is loopback; takes no password |
 | Staging pool | `staging_pool.py`, `management/commands/seed_staging_pool.py` | the pool address scheme, the staging check and the seed orchestrator; below |
@@ -108,7 +108,7 @@ Decision: the 2026-11-22 amendment to `docs/adr/0018-transactional-email-via-cel
 
 Platform owns how a message looks and the only way one leaves. It sends nothing by itself:
 `notifications` is the first caller (`docs/architecture/notifications.md`), and identity's
-mail moves onto it in `ntf-identity-emails-relayout`.
+account mail is the second (`docs/architecture/identity.md`, "Account mail").
 
 - **`render_email(template, context, *, language, timezone, list_unsubscribe=None)`** returns
   a frozen `RenderedEmail(subject, text, html, headers)`. It renders `<template>.subject.txt`,
@@ -117,7 +117,10 @@ mail moves onto it in `ntf-identity-emails-relayout`.
   zone. A language outside `LANGUAGES` falls back to English. The HTML part is autoescaped;
   the text and subject are not, and the subject is collapsed to one line. A body template
   extends `platform/email/layout.txt` and `layout.html`, and may set `action_url` and
-  `action_label` in the context for the one button.
+  `action_label` in the context for the one button. The label sits in
+  `{% block action_label %}` in both layouts, so a body template can override it and
+  translate it in the worker, in the recipient's language, instead of shipping a
+  pre-translated string through the broker (identity does; the notice does not).
 - **The layout** is one table at most 600px wide with `role="presentation"`, all styles
   inline, and `lang` / `dir` set per language. The header block holds the wordmark as text
   (`pgettext("brand", "kaleem")`, `كَلِيم` in Arabic): no image, font or stylesheet is loaded.
@@ -138,7 +141,13 @@ mail moves onto it in `ntf-identity-emails-relayout`.
 - **`send_templated_email`** is the task: it parses the `datetimes` keys from ISO strings,
   renders, sends, retries transient SMTP and connection errors three times with backoff, and
   logs (never retries) a not-configured, suppressed or refused recipient. It is
-  `ignore_result=True`, and no log line names the address.
+  `ignore_result=True`, and no log line names the address. Its base class,
+  `AddressFreeTask`, fixes the queued message's `argsrepr` to `()` and its `kwargsrepr` to
+  the template name and the language, whatever the call site passes: Celery's worker
+  writes those two headers into its log lines, events and error-tool context, and the real
+  arguments hold the address and a link with a credential in it. The message body still
+  carries the real arguments. `apply_async` is the override point, so `delay`, a retry and
+  a signature are all covered, and a future caller cannot forget it.
 - **`manage.py send_sample_email <address> [--language en|ar]`** renders the fixed
   `platform/email/sample` template through `send_email`, so the not-configured check and the
   denylist apply. It exits non-zero naming the error code. It is the tool for

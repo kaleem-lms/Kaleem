@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md
-status: approved
+status: built
 ---
 
 Repos: `backend` (all code) and `dashboard` (`e2e/` only), each on
@@ -14,7 +14,7 @@ branch (`git merge --no-edit feat/ntf-email-foundation`). Before hand-back, merg
 TDD throughout: write each test, see it fail, then make it pass. Use focused gate runs
 (`_tools/backend-gate.sh <wt> <test path>`).
 
-1. [ ] **platform: address-free task repr.** Test first, in
+1. [x] **platform: address-free task repr.** Test first, in
    `kaleem/platform/tests/test_email_tasks.py`:
    `test_queued_message_repr_names_no_address_or_link`.
    - Set `app.conf.task_always_eager = False` and restore it after.
@@ -26,12 +26,12 @@ TDD throughout: write each test, see it fail, then make it pass. Use focused gat
    Then add a `Task` subclass in `kaleem/platform/tasks.py` whose `apply_async` sets both
    reprs, and pass it as `base=` on `send_templated_email`. Mutation check: drop the
    override and the test goes red.
-2. [ ] **platform: `action_label` block.** Tests in `test_email_render.py`:
+2. [x] **platform: `action_label` block.** Tests in `test_email_render.py`:
    - the notification notice still shows its label;
    - a template that overrides `{% block action_label %}` shows the override in both parts.
 
    Edit `platform/email/layout.txt` and `layout.html`.
-3. [ ] **identity templates and copy.** Add
+3. [x] **identity templates and copy.** Add
    `kaleem/identity/templates/identity/email/{verify_email,set_password,password_reset,security_alert}.{subject.txt,txt,html}`.
    The English copy comes from today's strings in `services.py` and the
    `email_confirmation_message.txt` override. Tests go in a new
@@ -46,7 +46,7 @@ TDD throughout: write each test, see it fail, then make it pass. Use focused gat
    Run `makemessages -l ar --no-location --ignore '*/tests/*'` in `kaleem/identity` (inside
    the gate image), and fill in the Arabic drafts. `tests/test_translation_catalogs.py`
    stays green.
-4. [ ] **identity `emails.py`: locale rule and queueing.** Tests first, in
+4. [x] **identity `emails.py`: locale rule and queueing.** Tests first, in
    `test_email_templates.py` or a new `test_emails.py`:
    - `mail_locale`: own `ar`; a child `""` with an `ar` parent gives `ar`; two parents, the
      lowest id wins; an adult `""` gives `en`.
@@ -55,7 +55,7 @@ TDD throughout: write each test, see it fail, then make it pass. Use focused gat
 
    Then write `mail_locale`, `queue_email` and the four `send_*` helpers. Mutation checks:
    drop the parent fallback (red); hard-code `language="en"` (red).
-5. [ ] **Re-point services.** In `_send_set_password_link`, `request_password_reset` and
+5. [x] **Re-point services.** In `_send_set_password_link`, `request_password_reset` and
    `_send_email_security_alert`, call `emails.*`. The alert gets the locale.
    `delete_account` reads `mail_locale(user)` before `personal_data.erase_user`. Tests:
    - a new one, `test_account_deleted_alert_uses_pre_erasure_language`;
@@ -72,7 +72,7 @@ TDD throughout: write each test, see it fail, then make it pass. Use focused gat
 
    Only assertions on the verification subject and allauth's old greeting text should need
    editing. Any other diff is a copy regression.
-6. [ ] **Adapter.** Tests in `test_email_branding.py` and `test_async_email.py`:
+6. [x] **Adapter.** Tests in `test_email_branding.py` and `test_async_email.py`:
    - the signup and resend confirmations arrive with the new subject, the
      `/verify-email#key=` link and no address;
    - `send_confirmation_mail(None, …)` works (the child-with-password path);
@@ -84,10 +84,10 @@ TDD throughout: write each test, see it fail, then make it pass. Use focused gat
    `kaleem/templates/account/email/email_confirmation{,_signup}_message.txt`. Rewrite
    `test_confirmation_subject_is_kaleem_branded` for the new subject, and drop the
    `[Kaleem] ` prefix assertion. Mutation check: `send_mail` calls `super()` (red).
-7. [ ] **Full backend gate:** `_tools/backend-gate.sh <wt>`. It runs migrate,
+7. [x] **Full backend gate:** `_tools/backend-gate.sh <wt>`. It runs migrate,
    makemigrations --check, pytest with coverage at the floor, ruff, ruff format,
    lint-imports and mypy.
-8. [ ] **dashboard e2e.**
+8. [x] **dashboard e2e.**
    - `e2e/support/inbox.ts`: `Mail` gains `html`, and `waitForMail` returns
      `message.HTML`.
    - `e2e/inbox.spec.ts`: change the registration subject.
@@ -101,7 +101,7 @@ TDD throughout: write each test, see it fail, then make it pass. Use focused gat
 
    Run the focused vitest gate (there are no unit changes), plus an optional e2e slot run
    (runbook §2). CI is the authority.
-9. [ ] **Docs (meta).**
+9. [x] **Docs (meta).**
    - `docs/architecture/identity.md`: the mail section covers worker render, the locale
      rule, and allauth mail being closed.
    - `ISSUES.md`:
