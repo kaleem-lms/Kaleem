@@ -2,7 +2,7 @@
 name: ntf-billing-notifications
 phase: v1 (wave 4, notifications stream)
 modules: [billing, notifications]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -241,17 +241,38 @@ The harness cannot prove three things:
 
 ## Open questions
 
-1. **For the owner, with this spec's approval: 3-D Secure renewals.** When a renewal needs
-   the customer to confirm the payment, the row goes `past_due`, so kaleem's
-   `billing.payment_failed` is sent. Stripe can also send its own "confirm your payment"
-   email, which links to the hosted page where the customer authenticates.
+Both were answered by the owner when approving this spec (2026-11-22, commit 8043ef0), with
+every recommendation. They are kept here with their answers.
 
-   The open question is whether the portal that `/billing` opens can complete that
-   confirmation. This has not been verified here: it needs the Stripe account. The
-   recommendation is to **turn Stripe's confirmation email off as well** (one sender), and
-   for the owner to check the portal path once in test mode with Stripe's
-   authentication-required test card before the merge. If the portal cannot do it, keep
-   Stripe's email on for this one case and accept two messages.
-2. **For the owner: the cadence.** This spec sends one notice when payment first fails and
-   one when the subscription goes on hold, with no reminder in between. A mid-retry
-   reminder would be a fourth kind in a later unit.
+1. **3-D Secure renewals: answered.** When a renewal needs the customer to confirm the
+   payment, the row goes `past_due`, so kaleem's `billing.payment_failed` is sent. Stripe
+   can also send its own "confirm your payment" email, which links to the hosted page where
+   the customer authenticates.
+
+   **Answer:** Stripe's "confirm your payment" email is switched off too, so there is one
+   sender. The owner checks once in test mode, with Stripe's authentication-required test
+   card, that the portal `/billing` opens can complete the confirmation. If the portal
+   cannot, Stripe's email stays on for this one case and the payer gets two messages.
+2. **Cadence: answered.** One notice when a payment first fails, one when the subscription
+   goes on hold, and no reminder in between. A mid-retry reminder would be a fourth kind in
+   a later unit.
+
+## Owner answers (2026-11-22)
+
+- **`hg-stripe-customer-emails`: settled.** kaleem sends the payment-failed, on-hold and
+  subscription-ended notices (in-app and email) to the payer only, never to a child.
+  Stripe's own versions of those notices are switched off. Stripe keeps sending payment
+  receipts and refund receipts.
+- **When the Stripe switches are flipped.** The Stripe dashboard email switches are flipped
+  at the final setup-and-deployment step, not before this unit merges. They are recorded
+  on the programme's setup checklist and in the "who sends which email" table of
+  `docs/runbook/stripe-billing.md`. The merge does not wait for them. This replaces the
+  earlier line "The owner confirms the Off rows in Stripe test mode before this unit
+  merges": until the switches are flipped, a payer may receive Stripe's email as well as
+  kaleem's, and that is accepted for the pre-launch period.
+- **Beat slots** (assigned by the conductor, shared by every notification producer):
+  `notifications-purge-expired` daily at 04:53 UTC and `notifications-sweep-pending-email`
+  at `crontab(minute="5-59/10")`. This unit adds them only if `origin/main` still lacks
+  them at hand-back.
+- **Landing order.** This unit depends on `ntf-email-foundation` and lands in a later
+  release than it.

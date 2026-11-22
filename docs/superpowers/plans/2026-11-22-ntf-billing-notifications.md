@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-ntf-billing-notifications-design.md
-status: draft
+status: approved
 ---
 
 Repos: backend (code) and meta (docs, the pin, the harness dispatch). Backend worktree:
