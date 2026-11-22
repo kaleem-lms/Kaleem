@@ -12,7 +12,7 @@ step's tests first and see them fail, then write the code.
 
 ## Steps
 
-1. [ ] **Week maths.** This is pure code, with no database.
+1. [x] **Week maths.** This is pure code, with no database.
    - Tests first, in `engagement/tests/test_streaks.py`:
      - `test_week_start_sweep_2020_to_2035`: every date is a Saturday, at most 6 days back, and
        steps 7 days with the date. The sweep includes 2020 and 2026, the 53-ISO-week years.
@@ -27,7 +27,7 @@ step's tests first and see them fail, then write the code.
      - `_zone(name) -> ZoneInfo`, which catches only `ZoneInfoNotFoundError`.
    - The module is typed for mypy.
 
-2. [ ] **Streak rule.** Still pure: it takes `(starts_at, kind)` pairs, a zone and `now`.
+2. [x] **Streak rule.** Still pure: it takes `(starts_at, kind)` pairs, a zone and `now`.
    - Tests first, in the same file:
      - `test_no_lessons_is_zero`;
      - `test_one_counting_week`;
@@ -45,7 +45,7 @@ step's tests first and see them fail, then write the code.
      verdict (count, break, or pending for the current week), and returns the trailing run and
      the longest run.
 
-3. [ ] **Model and migration.**
+3. [x] **Model and migration.**
    - Tests first, in `engagement/tests/test_models.py`: `test_streak_lesson_session_unique`
      (IntegrityError when the service is bypassed).
    - Code:
@@ -56,7 +56,7 @@ step's tests first and see them fail, then write the code.
    - The every-model-is-covered guard (`tests/test_personal_data_hooks_cover_every_model.py`)
      now fails until step 6. That is expected.
 
-4. [ ] **Service and record path.**
+4. [x] **Service and record path.**
    - Tests first, in `engagement/tests/test_streaks.py`, with the database:
      - `test_record_twice_is_noop`;
      - `test_get_streak_reads_only_own_rows`;
@@ -70,7 +70,7 @@ step's tests first and see them fail, then write the code.
        `identity_services.get_recipient_locale`.
      - `services.get_streak(user_id, *, now=None)`. Export `StreakState` in `__all__`.
 
-5. [ ] **Handlers.**
+5. [x] **Handlers.**
    - Tests first, in `engagement/tests/test_handlers.py`. Publish through
      `events.registry.type_named(...).cls` for both event types:
      - `test_streak_held_records_held`;
@@ -90,7 +90,7 @@ step's tests first and see them fail, then write the code.
        same file.
      - `register()` gains two `events.subscribe` calls.
 
-6. [ ] **Personal data.**
+6. [x] **Personal data.**
    - Tests first, in `engagement/tests/test_personal_data.py`:
      - `assert_hooks_honour_contract("engagement.streaks", ...)`;
      - the export shape: `{current_weeks, longest_weeks, entries: [{kind, starts_at}]}`, with
@@ -99,7 +99,7 @@ step's tests first and see them fail, then write the code.
    - Code: `export_streaks`, `erase_streaks`, and their registration with
      `MODELS = ["engagement.StreakLesson"]`. The coverage guard is green again.
 
-7. [ ] **API.**
+7. [x] **API.**
    - Tests first, in `engagement/tests/test_api.py`:
      - `test_me_includes_zero_streak`;
      - `test_me_includes_streak`: a `held` row seeded through `streaks.record` at
@@ -112,14 +112,14 @@ step's tests first and see them fail, then write the code.
        serializes a `PointsState`, the view builds a small mapping of both states rather than
        adding a field to `PointsState`.
 
-8. [ ] **Wiring.** In `tests/test_engagement_streak_wiring.py`, modelled on
+8. [x] **Wiring.** In `tests/test_engagement_streak_wiring.py`, modelled on
    `tests/test_engagement_points_wiring.py`:
    - a real `complete_session(held)` gives `current_weeks == 1`;
    - a real late `cancel` by the student, in a later finished week, gives a break.
    - Mutation-check by deleting each new `subscribe` call: each test must fail, then pass with
      the call restored.
 
-9. [ ] **Docs (meta worktree).**
+9. [x] **Docs (meta worktree).**
    - `docs/architecture/engagement.md`: add a streaks section.
    - `CLAUDE.md`, D3 table: extend the "`engagement` — points" row to cover streaks (no e2e,
      by design).
