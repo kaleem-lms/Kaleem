@@ -2,7 +2,7 @@
 name: adm-families-and-subscriptions
 phase: v1 (wave 2, admin stream)
 modules: [identity, billing, platform, dashboard features/admin]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -235,7 +235,24 @@ fixture:**
 detail route needs a seeded id, so flow 1 covers it in both themes and in `ar`. That the
 audit row is written is a backend test, because Playwright cannot see the table.
 
-## Open questions (owner: children's data, dec-spec-approval)
+## Decisions (owner approval, 2026-11-22)
+
+The owner approved this spec on 2026-11-22 and answered the four questions below as
+recommended. Each answer is the proposal as written in the question.
+
+- **Q1.** Staff see a child's name, email, verified flag and coverage only. Birthdate,
+  `StudentProfile.notes` and preferences are withheld. There is no "under 18" flag.
+- **Q2.** The audit log is kept 12 months. A person's rows are deleted when they are
+  erased. There is no in-app screen for reading the log in v1.
+- **Q3.** Every staff user may search every family.
+- **Q4.** The unit is read-only. Any staff write, and anything that touches money, is a
+  later unit.
+
+Conductor allocations: ADR-0069 records the shared staff-read audit log; the migration is
+`platform/0002_staffread`; the purge task ships without a beat entry, and its follow-up
+beat slot is 04:23.
+
+## Open questions (answered above; kept for the record)
 
 - **Q1. What staff see about a child.** The proposal is name, email, verified flag and
   coverage. Birthdate (age), `StudentProfile.notes` and preferences are withheld. Is
