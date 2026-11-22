@@ -863,6 +863,10 @@ just below these, so none of them is red today — each is what stops a category
   it measured 0.94/0.95/0.95 and is the one noisy category. Raising a global floor to
   marketing's own 1.00 needs per-URL assertions (`assertMatrix`), which is a config change
   worth making only if the two sites' scores keep diverging.
+  **Per-URL floors now exist (rch-mkt-seo-infra, ADR-0076):** `assertMatrix`, marketing SEO
+  0.82 → **1.00**, and the app's `robots.txt` is a real file instead of the SPA shell (the
+  defect that held the global SEO floor at 0.82). The app's own SEO floor stays 0.82 until the
+  first weekly run on the new matrix measures it; the conductor raises it from that run.
 - ~~**Marketing has no type-check in CI.**~~ **ALREADY FIXED — entry was stale, verified
   2026-09-13.** `marketing-build` runs a `Type-check` step (`pnpm check` → `astro check`) ahead
   of the build; it landed with design-system v2's gate G7.
@@ -884,8 +888,8 @@ just below these, so none of them is red today — each is what stops a category
   request and JavaScript cannot suppress it, so `errors-in-console` cannot pass while the
   probe exists. **Not a defect.** Changing the endpoint to answer 200 with
   `{authenticated:false}` would silence it at the cost of a worse API contract — don't,
-  unless something else wants that shape. `robots.txt` for an authed app remains a real
-  decision nobody has made.
+  unless something else wants that shape. `robots.txt` for an authed app: **decided
+  2026-11-22** (dec-indexing; the app is `noindex`, with a permissive `robots.txt`).
 - ~~**Both sites: `deprecations` fails** (best-practices).~~ **STALE — no longer failing.**
   Checked in the 2026-09-13 report, which is what the entry asked for: marketing scores 1.00
   with nothing failing, and `app-staging`'s only best-practices failures are

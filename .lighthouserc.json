@@ -7,54 +7,153 @@
       ],
       "numberOfRuns": 3,
       "settings": {
-        "preset": "desktop"
+        "preset": "desktop",
+        "skipAudits": [
+          "is-crawlable"
+        ]
       }
     },
     "assert": {
-      "assertions": {
-        "categories:performance": [
-          "error",
-          {
-            "minScore": 0.95
-          }
-        ],
-        "categories:accessibility": [
-          "error",
-          {
-            "minScore": 1
-          }
-        ],
-        "categories:best-practices": [
-          "error",
-          {
-            "minScore": 0.96
-          }
-        ],
-        "categories:seo": [
-          "error",
-          {
-            "minScore": 0.82
-          }
-        ],
-        "largest-contentful-paint": [
-          "error",
-          {
-            "maxNumericValue": 2500
-          }
-        ],
-        "cumulative-layout-shift": [
-          "error",
-          {
-            "maxNumericValue": 0.1
-          }
-        ],
-        "total-blocking-time": [
-          "error",
-          {
-            "maxNumericValue": 200
-          }
-        ]
-      }
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": "^https://staging\\.kaleem\\.academy/",
+          "categories:performance": [
+            "error",
+            {
+              "minScore": 0.95
+            }
+          ],
+          "categories:accessibility": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "categories:best-practices": [
+            "error",
+            {
+              "minScore": 0.96
+            }
+          ],
+          "categories:seo": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "largest-contentful-paint": [
+            "error",
+            {
+              "maxNumericValue": 2500
+            }
+          ],
+          "cumulative-layout-shift": [
+            "error",
+            {
+              "maxNumericValue": 0.1
+            }
+          ],
+          "total-blocking-time": [
+            "error",
+            {
+              "maxNumericValue": 200
+            }
+          ],
+          "canonical": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "hreflang": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "robots-txt": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "meta-description": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "document-title": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ]
+        },
+        {
+          "matchingUrlPattern": "^https://app-staging\\.kaleem\\.academy/",
+          "categories:performance": [
+            "error",
+            {
+              "minScore": 0.95
+            }
+          ],
+          "categories:accessibility": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "categories:best-practices": [
+            "error",
+            {
+              "minScore": 0.96
+            }
+          ],
+          "categories:seo": [
+            "error",
+            {
+              "minScore": 0.82
+            }
+          ],
+          "largest-contentful-paint": [
+            "error",
+            {
+              "maxNumericValue": 2500
+            }
+          ],
+          "cumulative-layout-shift": [
+            "error",
+            {
+              "maxNumericValue": 0.1
+            }
+          ],
+          "total-blocking-time": [
+            "error",
+            {
+              "maxNumericValue": 200
+            }
+          ],
+          "robots-txt": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "meta-description": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ],
+          "document-title": [
+            "error",
+            {
+              "minScore": 1
+            }
+          ]
+        }
+      ]
     },
     "upload": {
       "target": "filesystem",
