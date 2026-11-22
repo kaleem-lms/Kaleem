@@ -183,6 +183,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
+- **Chat attachments are not yet named in the privacy texts (owed, legal deferred).** `msg-attachments`
+  stores photos and PDFs sent in direct chats, children's chats included (a photo can show a child).
+  The `msg-privacy-docs` addendum that names them (what is stored, why, for how long, who sees it)
+  is OWED; the owner deferred legal work, so the unit merged without it (`dec-msg-attachments`
+  originally required it). Before real users: counsel confirms it with the privacy texts
+  (`hg-counsel-review`). Also on the programme's setup-and-deployment checklist.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
@@ -309,6 +316,15 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - Dunning UX beyond mirroring `past_due` (retry/notice flow) is deferred.
 
 ## Someday
+
+- **`msg-moderation`'s unsend must also delete the message's attachment.** `msg-attachments` stores a
+  photo or PDF with its message (`messaging.MessageAttachment`, content's upload id as a plain
+  integer). Nothing in that unit can delete one: the sender has no delete, and the author's erasure
+  and `msg-retention`'s purge are the only ways out. When `msg-moderation` unsends or purges a
+  message it reaches the attachment through the message id and must call
+  `content.services.delete_upload(upload_id)` in the same transaction (its object goes after commit),
+  otherwise the file stays stored, counted against the sender's 1 GiB and reachable by a signed URL
+  only through a message that no longer exists. `msg-retention`'s purge has the same duty.
 
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,

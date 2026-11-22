@@ -2,7 +2,7 @@
 name: msg-attachments
 phase: v1 (msg stream)
 modules: [messaging, content]
-status: draft (waiting on owner approval: children's data and new product behaviour)
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -21,8 +21,8 @@ Decisions applied: `dec-msg-attachments` (images and PDF; the owner-approved lim
 1 GiB per owner; 60 uploads per hour), `dec-safeguarding-under-18` option 1 ("images from
 teachers only" for under-18s), `dec-msg-visibility` option 1, `dec-msg-retention`,
 `lb-dec-erasure-semantics`, `dec-spec-approval` (owner: children's data, new product
-behaviour). The rules marked **(Q1)** to **(Q5)** are the proposed answer to the owner question
-of that number at the end.
+behaviour). The rules marked **(Q1)** to **(Q5)** are the owner's answers to the question of that
+number at the end (all approved as proposed on 2026-11-22).
 
 ## User flow
 
@@ -176,16 +176,25 @@ entry chunk). Same routes as today (`/messages`, `/messages/$chatId`), every rol
   sends one, and the teacher sees its link. Not covered: S3 itself (CI uses the filesystem
   store), Safari, a real phone (`hg-phone-pass`, deferred).
 
-## Open questions (owner approval)
+## Owner answers (2026-11-22)
 
-- **Q1 Who may attach.** Proposed: posting members of direct chats; an under-18 student sends
-  PDFs only, never images. Alternative: an under-18 student attaches nothing at all.
-- **Q2 Who may open.** Proposed: whoever may read the chat, including the linked parent of an
-  under-18 student and both members after the link ends. Staff: nobody until
-  `msg-moderation`.
-- **Q3 Retention.** Proposed: with its message (author erasure, `msg-retention`'s purge), and
-  no delete by the sender in this unit.
-- **Q4 Moderation hook.** Proposed: none built here. `msg-moderation` reports, reads and
-  unsends by message id; its unsend must also delete the attachment (`content.delete_upload`).
-- **Q5 Privacy notice.** `msg-privacy-docs` must name attachments (`dec-msg-attachments`
-  blocks it). Proposed: this unit's merge waits for that addendum, as the chat UI's did.
+The owner approved this spec (commit 6bb9a98) and Q1 to Q5 as recommended.
+
+- **Q1 Who may attach.** Posting members of direct chats. An under-18 student sends PDFs only,
+  never images; images come from teachers only (`dec-safeguarding-under-18` option 1).
+- **Q2 Who may open.** Whoever may read the chat: both members (also after the teaching link
+  ends) and the linked parent of an under-18 student. Staff: nobody until `msg-moderation`.
+- **Q3 Retention.** An attachment lives and dies with its message. The sender cannot delete one
+  in this unit.
+- **Q4 Moderation hook.** None built here. `msg-moderation` reaches an attachment through its
+  message id, and its unsend must also delete the attachment (`content.delete_upload`). Recorded
+  as an `ISSUES.md` line naming `msg-moderation`.
+- **Q5 Privacy notice.** The `msg-privacy-docs` addendum naming attachments is OWED, but legal
+  work is deferred by the owner, so **this unit's merge does not wait for it.** It is recorded as
+  an `ISSUES.md` line and on the programme's setup-and-deployment checklist.
+
+Other settled inputs: `cur-upload-safety` is on `main` (#313), so this unit builds on
+`content.services.upload_user_file` directly; AWS credentials are deferred (staging answers 503
+`storage_not_configured`); `hg-phone-pass` is deferred and nothing here depends on it; the
+`messaging -> content.services` edge is recorded in ADR-0074; a messaging migration may be
+renumbered at freshness if `msg-group-chats` or `msg-moderation` lands first.

@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-msg-attachments-design.md
-status: draft (waiting on the spec's owner approval, Q1 to Q5)
+status: approved (spec approved 2026-11-22, Q1 to Q5 as proposed)
 ---
 
 Backend paths are under `backend/kaleem/` and dashboard paths under `dashboard/src/` unless
@@ -14,12 +14,10 @@ writes its failing test first and sees it red; every regression test is mutation
 
 ### 0. Start (meta and backend)
 
-1. [ ] The owner approves the spec. Any answer to Q1 to Q5 that differs from the proposal is
-   written into the spec and the tests below first.
-2. [ ] Backend worktree from `origin/main`, then `git merge --no-edit feat/cur-upload-safety`
-   (local branch, owner instruction). Before hand-back, merge `origin/main` again (a merge,
-   never a rebase).
-3. [ ] ADR (number from the conductor), `docs/adr/NNNN-messaging-reads-content.md`: the
+1. [x] The owner approved the spec and Q1 to Q5 as proposed (2026-11-22), recorded in the spec.
+2. [x] Backend worktree from `origin/main`, which now contains `cur-upload-safety` (#313), so
+   nothing is merged in. Before hand-back, merge `origin/main` again (a merge, never a rebase).
+3. [x] ADR-0074 (number from the conductor), `docs/adr/0074-messaging-reads-content.md`: the
    `messaging -> content.services` edge, the mirror contract, and that access stays
    messaging's (ADR-0062 decision 3).
 
@@ -116,9 +114,8 @@ writes its failing test first and sees it red; every regression test is mutation
 
 ## Risks
 
-- **`cur-upload-safety` is not on main yet.** The branch is merged in from the local
-  `feat/cur-upload-safety`. If it changes before it lands, re-merge and re-run the backend
-  gate; if `upload_user_file`'s signature changes, step 8 adapts, nothing else.
+- **`cur-upload-safety` is on main (#313).** If `upload_user_file`'s signature changes before
+  this lands, step 8 adapts, nothing else.
 - **Migration number.** A parked `msg-group-chats` also plans `messaging/0002`. Whoever lands
   second renumbers at freshness.
 - **Staging cannot show a file** until the storage credentials exist (deferred). The D9
