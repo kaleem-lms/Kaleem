@@ -104,7 +104,7 @@ weekday in their own zone.
 On the weekly-time card (students, and parents for each child), while a warning is due, an
 `Alert` (default variant, `role="status"`) sits under the description:
 
-> Because of a clock change, from **{date}** this lesson is at **{time}** your time.
+> Because of a clock change, from **{date}** this session is at **{time}** your time.
 
 `{date}` is `F`'s weekday, month and day, and `{time}` is its clock time, both formatted with
 `Intl` in the viewer's zone and `i18n.language`. Outside that window the notice is not
@@ -124,10 +124,10 @@ mandatory, so a person's preferences apply. Params: `starts_at` (datetime, `F`).
   of the two `F`s, worked out before `notify()` is called. Running the task twice, or once
   from each blue-green colour, writes nothing new.
 - **Link:** `/schedule`.
-- **Title (feed, and email heading and subject):** "A clock change moves your lesson time"
-- **Email body:** "Because the clocks change where you are, your weekly lesson will be at a
-  different time on your clock. Lessons stay at the same moment for everyone. Your first
-  lesson after the change is on {starts_at}." `{starts_at}` uses Django's `date` filter with
+- **Title (feed, and email heading and subject):** "A clock change moves your session time"
+- **Email body:** "Because the clocks change where you are, your weekly session will be at a
+  different time on your clock. Sessions stay at the same moment for everyone. Your first
+  session after the change is on {starts_at}." `{starts_at}` uses Django's `date` filter with
   `DATETIME_FORMAT`, in the recipient's zone and language.
 
 ## Part B3: the outside-hours notification (Q2)
@@ -147,9 +147,9 @@ mandatory. Params: `starts_at` (datetime).
 - **Idempotent:** `dedupe_key = "outside-hours:<slot id>:<F as %Y%m%dT%H%MZ>"`. That is one
   notice per person, per lesson, per switch.
 - **Link:** `/schedule`, where each role finds the existing controls on that lesson's card.
-- **Title:** "A clock change puts a lesson outside the set hours"
-- **Email body:** "After a clock change, your lesson on {starts_at} is outside the weekly
-  hours set as free in kaleem. The lesson still goes ahead. If that time no longer works,
+- **Title:** "A clock change puts a session outside the set hours"
+- **Email body:** "After a clock change, your session on {starts_at} is outside the weekly
+  hours set as free in kaleem. The session still goes ahead. If that time no longer works,
   open your schedule to move it." This wording is true for whichever person's hours were
   missed, so one kind covers both sides.
 
@@ -169,12 +169,12 @@ as a separate follow-up PR after this unit has deployed, and that PR flips the t
 
 - A London student in mid-October opens `/schedule`. Their weekly-time card reads "...
   Saturday 12:00 PM, every week", with the notice "Because of a clock change, from Saturday,
-  October 31 this lesson is at 11:00 AM your time." On about 22 October the bell shows
-  "A clock change moves your lesson time", and an email with the same heading arrives. Its
+  October 31 this session is at 11:00 AM your time." On about 22 October the bell shows
+  "A clock change moves your session time", and an email with the same heading arrives. Its
   body gives the first lesson after the change in London time. A parent in London gets the
   same notification.
 - If that lesson now falls before the hours the student declared, the student, the parent
-  and the teacher each also get "A clock change puts a lesson outside the set hours". Each
+  and the teacher each also get "A clock change puts a session outside the set hours". Each
   of them opens `/schedule` from it, where the family can cancel in time and rebook, or the
   teacher can cancel (refunded). Nobody has to act, and the lesson goes ahead.
 - A Riyadh teacher of that student gets no clock-change notice, because their clock does
@@ -205,6 +205,9 @@ feed and email already exist (merged in from the ntf branches).
 - New key `booking:clockChangeNotice` in `en` and `ar` (`{{date}}`, `{{time}}`). The Arabic
   is drafted and goes to **hg-arabic-review** together with the two backend titles and
   bodies.
+- Copy says "session" and "weekly time", never "lesson": the terminology guard
+  (`src/locales/terminology.test.ts`) reserves that noun for curriculum copy, and the backend
+  titles and bodies follow the same voice as the other booking notices.
 - WCAG 2.2 AA and RTL: the notice is the existing `Alert` primitive (contrast already gated),
   plain text in the reading order, and `role="status"`, so it does not interrupt anyone.
   Dates come from `Intl` in `i18n.language`, so Arabic gets Arabic month names and the
