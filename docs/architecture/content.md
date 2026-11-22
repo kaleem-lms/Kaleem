@@ -1,13 +1,14 @@
 # content — architecture
 
 Durable, private storage for the files people upload, the checks every upload passes, and a
-small Python API to use it. Today that is one table, four service functions, one storage
-alias, the upload policy, the personal-data hooks and one operator command. There is **no HTTP route and no screen**: each consumer
-(`cur-profile-photo`, `cur-resources-library`, `msg-attachments`) adds its own endpoint and
-its own access check.
+small Python API to use it. Today that is one table, the service functions, one storage
+alias, the upload policy, the personal-data hooks, one operator command and **one route**,
+the teacher's profile photo (`/api/v1/content/profile-photo/`). Every other consumer
+(`cur-resources-library`, `msg-attachments`) adds its own endpoint and its own access check.
 
 Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md` and
 `docs/superpowers/specs/2026-11-22-cur-upload-safety-design.md` (the upload checks) ·
+`docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md` (the profile photo) ·
 ADR-0062 (storage and file serving) · ADR-0049 (the edges to curriculum) · ADR-0048 (export and erase hooks).
 
 ## Data model
@@ -78,7 +79,8 @@ refusal.
 
 - **Image re-encode** (`images.py`). The size in pixels is read from the header and checked
   before any pixel is decoded, so a small file that declares a huge canvas is refused cheaply.
-  The image is then decoded, the EXIF orientation is applied, and a new file is written with
+  The image is then decoded, the EXIF orientation is applied, a kind with a row in
+  `policy.MAX_IMAGE_EDGE` is scaled down to it (below), and a new file is written with
   nothing but pixels (and transparency): EXIF, GPS, text chunks, colour profiles and print
   resolution are not carried over. CMYK becomes RGB. Pillow's own global pixel limit is left
   alone.
@@ -97,12 +99,66 @@ refusal.
 - **Dependency.** `pillow`, upper-bounded at the next major. Its wheel needs no system
   library, so the Dockerfile is unchanged.
 
+### Scaling an image down (`MAX_IMAGE_EDGE`)
+
+`policy.MAX_IMAGE_EDGE = {"profile_photo": 512}`. After the upright turn, an image whose
+longer side is over the kind's value is scaled down to it, keeping its aspect ratio; a
+smaller one is never enlarged, and a kind with no row (`resource`, `message_attachment`) is
+stored at the size it arrived. It happens inside the one re-encode, so the file is still
+written anew with no metadata. Why: an avatar is drawn at most 80 CSS px wide and its URL
+is re-signed every few minutes, so the browser cannot cache it; a 10 MB camera picture
+would be fetched again on every page.
+
 ### The throttle
 
 `content.services.UploadThrottle` is a per-user throttle under the scope `upload`, 60 requests
 an hour (`config/settings/base.py`; `local.py` raises it to 1000 for the e2e suite). Each
 consumer's upload view lists it in `throttle_classes`, and its spec says so. It sets its own
 scope, so a view cannot forget a second `throttle_scope` line and be silently unthrottled.
+
+## The profile photo (`cur-profile-photo`)
+
+The first route in `content`, and the template for the next: **the access rule lives in the
+consumer.** Spec: `docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md`.
+
+| Call | Who | Result |
+| --- | --- | --- |
+| `get_profile_photo(owner_id)` | anyone | the owner's newest `profile_photo` as `UploadInfo`, or `None`; reads only the database, so an unconfigured store still answers "no photo" |
+| `set_profile_photo(owner, file, original_name)` | a user with a `TeacherProfile` | `PermissionDeniedError` for anyone else, before anything is read; otherwise `upload_user_file(kind="profile_photo")`, then `delete_upload` of every older one, in one transaction, so a refused file leaves the old photo and the old objects leave the bucket only on commit |
+| `remove_profile_photo(owner_id)` | anyone | deletes every `profile_photo` the owner has; `NotFoundError` when there is none |
+
+None takes an upload id: a caller can only name themselves. The role check is
+`identity.services.get_profile_types`, the first use of the `content -> identity.services`
+edge; no import contract changed.
+
+`GET|PUT|DELETE /api/v1/content/profile-photo/` (signed in; `PUT` is multipart, field
+`file`, and is throttled with scope `upload`; `GET` and `DELETE` are not). `GET` answers
+`{"url": <absolute signed URL> | null}`. The URL is made absolute with
+`request.build_absolute_uri`, because the dashboard is on a sibling subdomain and the local
+store's `/media/<key>` path would otherwise resolve against the wrong host. `GET` and
+`DELETE` are open to any user so that someone who stops being a teacher can still see and
+remove their photo. A refused file answers 400 with the `upload_*` codes, a missing
+`file` 400 `validation_error`, a non-teacher 403 `permission_denied`, an unconfigured store
+503 `storage_not_configured`.
+
+**Who sees it: the teacher, on their own account page and top bar, and no one else.** No
+other endpoint, payload or screen carries a photo. Showing it to students or parents needs an
+opt-in and, if it goes into scheduling payloads, an ADR (`needs_adr`). Students, parents and
+children have no photo (`dec-cur-profile-photos`).
+
+**Dashboard.** A card on `/account` for teachers (`features/content/components/
+ProfilePhotoCard`), and the shell's account menu draws the same photo in place of its icon
+(`AppShell` asks for it only for a teacher; a failed read leaves initials and shows nothing).
+`ui/avatar` keys its root on whether a picture is present, because Radix keeps its "loaded"
+state after the image unmounts and a removed photo left an empty circle.
+
+**Content-Security-Policy.** The photo is an `<img>` whose address is signed for the API's
+own host, so the dashboard's `img-src` names the API origin (`docker/40-kaleem-runtime-config.sh`,
+derived from `KALEEM_API_URL`; no new variable). `e2e/profile-photo.spec.ts` runs under the
+enforced policy, and with the directive reverted the image is blocked (`naturalWidth` 0).
+**Owed at the setup-and-deployment step:** once uploads live in an object store the signed
+address is on the store's origin, which `img-src` does not name yet; it needs the bucket's
+origin passed to the dashboard container (a new optional variable, so `hg-vps-env`).
 
 ## The storage alias
 
@@ -162,7 +218,7 @@ deploy and `--existing` after the colour flip to prove a file survives.
 
 ## Not here
 
-Any endpoint or permission check (the consumers); retention purges and the orphan sweep
+Any endpoint or permission check other than the profile photo's (the other consumers); retention purges and the orphan sweep
 (`cur-content-retention`); the offsite copy and restore drill (`cur-media-backup`); serving
-through kaleem's domain or a CDN. A Content-Security-Policy `img-src` entry for the bucket
-origin is owed by `cur-profile-photo` if a CSP sets `img-src` before it ships.
+through kaleem's domain or a CDN; the bucket's origin in `img-src` (see the profile photo
+section).

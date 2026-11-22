@@ -135,8 +135,9 @@ If the backend rolls back under a new bundle, `GET` returns 404. The dashboard r
     server's `detail`. The card also has a "Remove photo" `Button variant="outline"`, and a
     polite status line ("Photo updated" or "Photo removed").
 - **Shell:** `UserMenu` swaps its `User` icon for `<Avatar size="sm" decorative name src>`.
-  The trigger keeps its `aria-label`, and `AppTopbar` passes `src` from `useProfilePhoto`,
-  which is enabled only for teachers. Non-teachers send no request. If this puts initial JS
+  The trigger keeps its `aria-label`, and `AppShell` calls `useProfilePhoto`
+  (enabled only for teachers) and hands the address down through `AppTopbar`, which stays
+  presentational. Non-teachers send no request. If this puts initial JS
   over the unit's +3,000-byte allowance, the shell avatar loads with `React.lazy` and the
   current icon as its fallback. The plan measures this.
 - **States:** loading (initials); no photo (initials, upload, no Remove); has photo (photo,
@@ -178,7 +179,8 @@ If the backend rolls back under a new bundle, `GET` returns 404. The dashboard r
 - Showing anyone's photo to anyone else: matching cards, My Teacher, the call tile, staff
   screens, marketing. This includes the opt-in and any scheduling-payload ADR.
 - Cropping or editing in the browser, and HEIC or GIF input (`cur-upload-safety`'s policy).
-- Orphan sweeps (`cur-content-retention`), and a CSP `img-src` entry (no CSP sets one today).
+- Orphan sweeps (`cur-content-retention`), and the object store's origin in the CSP `img-src`
+  (see "Found while building": the API's own origin is in this unit, the bucket's is owed).
 - A phone pass: `hg-phone-pass` is deferred, and this unit does not depend on it.
 
 ## Test plan
@@ -262,3 +264,43 @@ Owner answers for the build (the same day):
 - Conventions hold: errors carry `error_code`, strings use gettext with an Arabic entry,
   backend CI runs mypy, WCAG 2.2 AA and RTL apply, and the export and erase hooks of
   ADR-0048 already cover the photo (`content.uploads`).
+
+## Found while building
+
+Three things the spec did not foresee. Each is small and each is covered by a test that was
+seen red with the fix reverted.
+
+1. **The CSP blocked the photo.** `rch-security-headers` landed `img-src 'self' data:` after
+   this spec was written, and the photo's address is signed for the API's own host, a sibling
+   subdomain. Under the policy CI enforces the image never drew (`naturalWidth` 0). The
+   dashboard's start-up hook now writes `img-src 'self' data: <API origin>`, derived from the
+   variable it already reads, so no new variable. **Owed at the setup-and-deployment step:**
+   an object store signs its URLs on the store's own origin, which the policy does not name
+   yet. It needs the bucket's origin handed to the dashboard container (a new optional
+   variable, so `hg-vps-env`). Until then staging answers 503 on upload and there is no photo
+   to block.
+2. **A removed photo left an empty circle.** Radix's Avatar keeps its "loaded" state in the
+   root after the image unmounts, so after Remove the avatar showed neither picture nor
+   initials. `ui/avatar` now keys its root on whether a picture is present (not on its
+   address: a signed URL changes every few minutes and would flash the initials each time).
+3. **`AppShell`, not `AppTopbar`, asks for the photo,** so the top bar and the menu stay
+   presentational and their tests need no query client.
+
+**Bundle.** Initial JS is 551,050 bytes against 550,953 on `origin/main`: +97 bytes, far
+under the +3,000 allowance, so the shell avatar is not lazy-loaded.
+
+**Mutation checks** (the revert is the left column; each test went red, then green again):
+
+| Reverted | Red |
+| --- | --- |
+| the teacher check | `test_only_a_teacher_may_set_a_photo[student]` |
+| the delete of older photos | `test_a_second_photo_replaces_the_first` |
+| the scale-down (service, and in `images.py`) | `test_a_replacement_is_scaled_down_to_512_pixels`, `test_max_edge_scales_the_longer_side_down_keeping_the_aspect_ratio` |
+| `GET` touching storage with no row | `test_without_storage_put_is_503_and_get_with_no_photo_is_null` |
+| the absolute URL | `test_get_is_null_and_then_an_absolute_url` |
+| the teacher-only render | the three "shows %s no profile photo card" cases in `account.test.tsx` |
+| the query invalidation | `content queries > setting a photo ... invalidates`, `removing the photo invalidates it`, and the card's upload and remove tests |
+| the shell asking everyone | the three "sends %s no request for a photo" cases in `AppShell.test.tsx` |
+| the avatar's root key | `Avatar > shows the initials again when the picture is taken away`, and e2e flow 2 (an empty circle after Remove) |
+| the shell's `photoUrl` | e2e flow 1 (no image in the top bar) |
+| the CSP `img-src` change | `docker/test-runtime-config.sh` (six policy cases), and e2e flow 1 under the enforced policy (`naturalWidth` 0) |

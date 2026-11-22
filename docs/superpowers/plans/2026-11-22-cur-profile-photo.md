@@ -20,7 +20,7 @@ backend gate includes mypy. Never edit a coverage floor.
 
 ### Backend (`kaleem/content`)
 
-1. [ ] **Resize. Tests first,** in `tests/test_images.py` and `tests/test_policy.py`:
+1. [x] **Resize. Tests first,** in `tests/test_images.py` and `tests/test_policy.py`:
    - a 2000×1000 PNG through `reencode(file, max_edge=512)` comes out at 512×256;
    - a 100×100 image keeps its size;
    - a JPEG with an orientation tag is resized after it is turned upright, and has no EXIF;
@@ -30,7 +30,7 @@ backend gate includes mypy. Never edit a coverage floor.
    `exif_transpose`). In `services.upload_user_file`, pass
    `policy.MAX_IMAGE_EDGE.get(kind)`. Add a `test_services.py` case: a `resource` image is
    not resized.
-2. [ ] **Services. Tests first,** in `tests/test_profile_photo.py`. Users come from
+2. [x] **Services. Tests first,** in `tests/test_profile_photo.py`. Users come from
    `identity.services.create_teacher_account` and `register_user`, never from identity's
    models (the mirror contract has no test ignore). The cases are the spec's services list:
    - set, then get;
@@ -44,7 +44,7 @@ backend gate includes mypy. Never edit a coverage floor.
    Then add `get_profile_photo`, `set_profile_photo` (`transaction.atomic`) and
    `remove_profile_photo` to `services.py`. Add the two `pgettext` strings and their Arabic
    entries to `locale/ar/LC_MESSAGES/django.po`.
-3. [ ] **API. Tests first,** in `tests/test_profile_photo_api.py`: every API case in the
+3. [x] **API. Tests first,** in `tests/test_profile_photo_api.py`: every API case in the
    spec's test plan, including the throttle at a real rate under `override_settings`, the
    503 and `null` behaviour with `NotConfiguredStorage`, and B never seeing A's photo. Then:
    - `content/api/views.py`: `ProfilePhotoView(APIView)`, with `IsAuthenticated` and
@@ -52,10 +52,10 @@ backend gate includes mypy. Never edit a coverage floor.
      defaults otherwise. Add `extend_schema` for each method.
    - `content/api/urls.py`: `path("profile-photo/", ..., name="profile-photo")`.
    - `tests/test_api_versioning_is_enforced.py` needs no change (the route is under `/api/v1/`).
-4. [ ] **The e2e account. Test first:** `identity/tests/test_seed_e2e.py` asserts that
+4. [x] **The e2e account. Test first:** `identity/tests/test_seed_e2e.py` asserts that
    `e2e.photo.teacher@kaleem.test` exists, is verified and has a `TeacherProfile`. Then add
    it to `seed_e2e.py`. This is a shared file, so merge it carefully.
-5. [ ] **Mutation checks.** Revert each of these five, see its test go red, then restore it:
+5. [x] **Mutation checks.** Revert each of these five, see its test go red, then restore it:
    - the teacher check;
    - the old-photo delete;
    - `max_edge`;
@@ -63,31 +63,31 @@ backend gate includes mypy. Never edit a coverage floor.
    - `build_absolute_uri`.
 
    Record the failure lines for the hand-back.
-6. [ ] Run the **full backend gate**.
+6. [x] Run the **full backend gate**.
 
 ### Dashboard
 
-7. [ ] **API and queries. Tests first,** in `src/features/content/queries.test.tsx`:
+7. [x] **API and queries. Tests first,** in `src/features/content/queries.test.tsx`:
    - disabled sends no request;
    - a 404 reads as `{ url: null }`;
    - a set or a remove invalidates `["content", "profile-photo"]`;
    - the `PUT` sends `FormData` with `file` and passes `onUploadProgress` and `signal`.
 
    Then write `api.ts` and `queries.ts`.
-8. [ ] **Card. Tests first,** in `components/ProfilePhotoCard.test.tsx`: each spec state, the
+8. [x] **Card. Tests first,** in `components/ProfilePhotoCard.test.tsx`: each spec state, the
    server `detail` on a refusal, and Remove hidden or shown. Then build the component. The
    copy goes in `src/locales/{en,ar}/account.json`, styled with token utilities only and
    logical properties. Then:
    - `Account.tsx`: render the card for teachers only. Extend `account.test.tsx` so it is
      absent for a parent and for a student.
-9. [ ] **Shell. Tests first,** in `UserMenu.test.tsx`: with a `src` the avatar image is
+9. [x] **Shell. Tests first,** in `UserMenu.test.tsx`: with a `src` the avatar image is
    shown, without one the initials are, and the trigger's accessible name is unchanged. In
    `AppTopbar.test.tsx`: a teacher's topbar asks for the photo, and a parent's does not.
    Then wire `UserMenu` and `AppTopbar`.
-10. [ ] **Bundle.** Run `pnpm build` and read `check-bundle-budget`'s initial figure,
+10. [x] **Bundle.** Run `pnpm build` and read `check-bundle-budget`'s initial figure,
     compared with `origin/main`. If it grew by more than 3,000 bytes, lazy-load the shell
     avatar with the `User` icon as its fallback, and measure again.
-11. [ ] **e2e.** Write `e2e/profile-photo.spec.ts` with the spec's three flows, using the
+11. [x] **e2e.** Write `e2e/profile-photo.spec.ts` with the spec's three flows, using the
     fixtures:
     - the PNG and the PDF are built in the test, as real bytes;
     - the 11 MB file is a `Buffer`;
@@ -95,16 +95,16 @@ backend gate includes mypy. Never edit a coverage floor.
 
     Add the account to `e2e/accounts/identity.ts`. Run it in an e2e slot (runbook section 2)
     if one is free. CI is the authority.
-12. [ ] **Mutation checks.** Revert the teacher-only render and the query invalidation, and
+12. [x] **Mutation checks.** Revert the teacher-only render and the query invalidation, and
     see their tests go red.
-13. [ ] Run the **full dashboard gate**, `--maxWorkers=6`.
+13. [x] Run the **full dashboard gate**, `--maxWorkers=6`.
 
 ### Meta
 
-14. [ ] `docs/architecture/content.md`: the first route, the owner-only rule, the three
+14. [x] `docs/architecture/content.md`: the first route, the owner-only rule, the three
     services, `MAX_IMAGE_EDGE`, and the line that no `profile_photo` is shown to anyone
     else yet. Also add the `content` profile-photo row (3 flows) to the CLAUDE.md D3 table.
-15. [ ] Hand back as runbook section 3 says, once for each repo:
+15. [x] Hand back as runbook section 3 says, once for each repo:
     - origin/main contained;
     - a clean tree;
     - `gitleaks-range.sh`;
@@ -158,3 +158,10 @@ backend gate includes mypy. Never edit a coverage floor.
   `account`, `shell`, `reflow` and `arabic-sweep` specs stay green.
 - Owed after the setup step: one staging check that a teacher's photo uploads to S3, renders
   through the signed URL, and is gone from the live bucket after Remove.
+
+## Done (2026-11-22)
+
+All steps are done. Two additions to the plan, recorded in the spec's "Found while building":
+the CSP `img-src` entry for the API's origin (dashboard `docker/`), and the avatar root key
+(`src/ui/avatar.tsx`). The bundle grew by 97 bytes, so step 10's lazy fallback was not used.
+The e2e spec ran locally in an e2e slot under the enforced CSP and passed (3 flows, about 4 s).
