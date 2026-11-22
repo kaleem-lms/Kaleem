@@ -118,15 +118,17 @@ All routes are under `/api/v1/scheduling/`, with `IsStaff`, session auth and rea
   - shares one private `_match()` with `accept_offer`, so the status write and the
     `unique_active_assignment` → 409 mapping exist once.
 - Eligibility in all three goes through `_passes_hard_filters`, the rule `accept_offer`
-  uses. A later rule change (for example pool gating in `adm-teacher-onboarding`) reaches
-  staff too.
+  uses, so pool gating (`adm-teacher-onboarding`) reaches staff too: a teacher outside
+  the matching pool is not assignable, is listed with the reason `not_in_pool`, and the
+  refusal says so. Staff cannot place a student with someone a teacher's own accept
+  would refuse.
 
 New public reads:
 
 - `curriculum.services.teacher_ids_by_subject(subject_ids)`. A subject nobody teaches is
   absent from the mapping, not an empty list.
-- `identity.services.get_teacher_genders(user_ids)`. Sparse: absent means no teacher
-  profile.
+- `identity.services.get_teacher_standings(user_ids)`: `(gender, is_in_pool)` per
+  teacher, in one read. Sparse: absent means no teacher profile.
 
 New strings use `gettext` and get Arabic entries.
 
