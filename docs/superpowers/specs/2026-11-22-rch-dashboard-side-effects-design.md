@@ -158,3 +158,27 @@ missing chunk is handled by the reload guard (`chunk-reload.spec.ts`).
 
 None. There is no user-facing change, so the conductor approves (dec-spec-approval). The
 budget stays at 580,000.
+
+## Result (built 2026-11-22)
+
+Local numbers, Node 22, same host, same commit apart from the `sideEffects` field:
+
+| Build | initial JS | files |
+| --- | --- | --- |
+| without the field (`origin/main` c7bce31) | 550,953 bytes | 21 |
+| with the allowlist | **498,333 bytes** (81,667 under the 580,000 budget) | 37 |
+
+Checks made on the two builds: total CSS is 85,722 bytes in both; the zod error map and
+`invalidBirthdate` sit in the same chunk; the chunk-reload guard (`vite:preloadError`) and
+the CSRF header interceptor are still present; `sw.js` differs only in its precache list.
+
+Mutation checks:
+
+- Guard: no field, `zod.ts` dropped from the list, a top-level `console.log` in
+  `src/ui/card.tsx`, and a stale `./src/nope.ts` entry each turn
+  `src/lib/side-effects.test.ts` red with the right message; all green restored.
+- Build: with `./src/lib/zod.ts` off the list, the build is 15 bytes smaller and
+  `e2e/validation-i18n.spec.ts` fails 3 of 3 (the Arabic page says "Invalid input"); with it
+  restored all 3 pass.
+
+The CI `dashboard-build` `initial JS:` line is recorded by the conductor after the proof PR.
