@@ -2,7 +2,8 @@
 name: ntf-preferences
 phase: v1 (wave 4, notifications stream)
 modules: [notifications, account (dashboard)]
-status: draft
+status: approved
+approved: 2026-11-22
 created: 2026-11-22
 closed: null
 ---
@@ -31,8 +32,9 @@ passes one. This unit adds:
 - `dec-retention-new-domains`: the notification log is kept for 90 days. The link's
   lifetime is set to match it (see API delta).
 
-**Two questions for the owner** (children's data, `dec-spec-approval`). The spec is written
-for the recommended answers. "Open questions" says what changes under the other options.
+**Two questions for the owner** (children's data, `dec-spec-approval`). **Answered 2026-11-22,
+both with the recommendation:** Q1 (a) and Q2 (a). The spec is built for those answers.
+"Open questions" records what the other options would have changed.
 
 - **Q1. What can a child switch off?** Recommended: exactly what anyone can. Mandatory kinds
   are locked for everyone, and a child's other switches work like an adult's.
@@ -330,7 +332,8 @@ v1.30.1. The existing `reflow`, `touch-targets` and `arabic-sweep` sweeps alread
 
 ## Open questions
 
-Two, for the owner at spec approval (children's data):
+None open. The owner approved this spec on 2026-11-22 and chose **Q1 (a)** and **Q2 (a)**.
+The two questions and the options not taken, for the record:
 
 - **Q1. What can a child switch off?**
   - **(a) The same as anyone** (recommended, and what this spec builds).
@@ -346,4 +349,4 @@ Two, for the owner at spec approval (children's data):
     action opening the same card in a dialog. That is one more e2e flow and about one day.
     The unit stays size M.
 
-Nothing else is open. The ADR number comes from the conductor.
+The ADR for the unauthenticated callback is ADR-0075 (allocated by the conductor).

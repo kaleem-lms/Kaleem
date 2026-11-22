@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-ntf-preferences-design.md
-status: draft
+status: approved
 ---
 
 ## Setup
@@ -191,7 +191,7 @@ Shared files this unit edits, so the conductor can order merges:
 
 ### Meta
 
-10. [ ] **ADR (number from the conductor):** "One-click unsubscribe is the second
+10. [ ] **ADR-0075:** "One-click unsubscribe is the second
     unauthenticated callback". It covers:
     - the threat model;
     - the signed, expiring, single-purpose token;
