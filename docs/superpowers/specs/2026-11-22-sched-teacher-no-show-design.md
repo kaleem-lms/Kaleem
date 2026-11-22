@@ -230,7 +230,9 @@ goes through gettext with an Arabic entry.
        lesson was in never counts as "the next cycle". There is no upper bound: a family that
        lapses and returns months later still gets the lesson.
     2. Every unapplied due credit of that student gets its application row, which pins it to
-       this `cycle_end`. This is the one write on a read path; it is idempotent and
+       this `cycle_end`, but only when that cycle has not ended: a paid-through row can carry a
+       past `current_period_end` while a renewal is late, and a credit pinned there would be
+       lost to the unique key. This is the one write on a read path; it is idempotent and
        concurrency-safe by the unique key above.
     3. The limit is the plan's plus the credits whose application's `cycle_end` equals this
        cycle's or is still in the future (the rule `_consumed` uses, for the same reason).

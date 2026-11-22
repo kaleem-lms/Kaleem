@@ -232,7 +232,10 @@ credit is refused even from a shell.
 1. Every due, unapplied credit of that student gets an application row pinning it to this
    cycle's end, by `bulk_create(ignore_conflicts=True)` (`ON CONFLICT DO NOTHING`): two readers
    racing, or a reader repeating, apply a credit once. **This is the one write on a read path**;
-   it is idempotent and race-tested (`scheduling/tests/test_credit_race.py`).
+   it is idempotent and race-tested (`scheduling/tests/test_credit_race.py`). A credit is
+   only ever pinned to a cycle that has **not yet ended**: a paid-through row can carry a past
+   `current_period_end` while a renewal is late, and applying there would spend the credit's one
+   application on a cycle nobody can use. It waits for the renewal instead.
 2. The limit adds the credits whose application's `cycle_end` is this cycle's, or has not yet
    passed (the rule `_consumed` uses for sessions, for the same reason). A cycle that has ended
    stops counting its credits on its own, so a credit is spent in one cycle and never the next.
