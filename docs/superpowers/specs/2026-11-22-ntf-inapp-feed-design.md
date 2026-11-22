@@ -2,7 +2,8 @@
 name: ntf-inapp-feed
 phase: v1 (wave 4, notifications stream)
 modules: [notifications, shell]
-status: draft
+status: approved
+approved: 2026-11-22
 created: 2026-11-22
 closed: null
 ---
@@ -319,8 +320,8 @@ bell on every authed route, for every account they already cover.
 
 ## Open questions
 
-None blocking. Two things are for the owner at approval, because both are new user-facing
-behaviour:
+None. The owner approved this spec on 2026-11-22 as written. The two things that were for
+the owner at approval, because both are new user-facing behaviour:
 
 - the feed itself, including the rule that every account, a child's included, sees exactly
   its own rows;
@@ -329,3 +330,17 @@ behaviour:
 
 The Arabic copy goes to `hg-arabic-review`. That gate holds this spec's closure, not the
 merge.
+
+Owner's answers, recorded 2026-11-22:
+
+- The feed ships as written: a topbar bell with an unread count and a feed panel for every
+  role. Every account, a child's included, sees exactly its own notices. A parent never
+  sees a child's feed. Which notices reach a parent stays with each producer
+  (`D-ntf-parent-recipients`). Polling stays at 30 s.
+- The language toggle's text label gives way below `sm` only if the plan's step-5
+  measurement shows the row overflows.
+- The DEBUG-only `notifications.sample` kind and its seed, with two new dedicated e2e
+  accounts, are approved. Both accounts are added to `config/e2e_seeds.txt`'s seeding path.
+- Bundle: `rch-dashboard-code-splitting` lands first and frees about 29 KB shared by several
+  units. This unit may add at most 1,000 bytes to the initial JS (a lazy bell and a lazy
+  `notifications` namespace), and reports the figure before and after.
