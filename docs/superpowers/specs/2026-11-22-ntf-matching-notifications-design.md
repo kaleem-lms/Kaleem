@@ -2,7 +2,8 @@
 name: ntf-matching-notifications
 phase: v1 (wave 4, notifications stream)
 modules: [scheduling, notifications]
-status: draft
+status: approved
+approved: 2026-11-22
 created: 2026-11-22
 closed: null
 ---
@@ -17,20 +18,21 @@ told when each child is matched (Flow 2, step 7), and staff are alerted about un
 `kaleem.notifications.services.notify()` (ntf-core). Email goes out through the channel that
 ntf-email-foundation builds. Producer edges are already open (ADR-0059).
 
-**Decisions this spec rests on.** Three before-spec decisions are still open. The spec uses the
-recommended answer for each, and the owner approving it settles all three:
+**Decisions this spec rests on.** The owner approved this spec on 2026-11-22 with every
+recommendation, which settles all three before-spec decisions and the threshold:
 
-| Decision | Recommended answer used here |
+| Decision | Answer (settled 2026-11-22) |
 | --- | --- |
-| `D-ntf-teacher-fanout` | Every eligible teacher hears, in-app and by email |
-| `D-ntf-parent-recipients` | Parents get their children's match notice, and can switch it off |
-| `D-ntf-pii-in-emails` | No names in any notice |
+| `D-ntf-teacher-fanout` | Every eligible teacher hears about a waiting student, in-app and by email |
+| `D-ntf-parent-recipients` | The student gets "You have a teacher" and each linked parent gets "Your child has a teacher"; both can be switched off |
+| `D-ntf-pii-in-emails` | No names and no subject in any notice |
+| `STALE_AFTER` | 72 hours: staff are alerted once about any request still open after that |
 
 The spec relies on two decisions that are already answered: `D-ntf-mandatory-kinds` (none of
 these kinds is security, payment or cancellation, so all four can be switched off) and
 `D-ntf-template-ownership` (the copy lives in code, with gettext).
 
-One threshold is new product behaviour and is proposed for approval: **a request counts as
+One threshold is new product behaviour, approved with the spec: **a request counts as
 waiting too long after 72 hours** (`STALE_AFTER`). By then a paying family has lost most of a
 week, and a daily check means staff hear about it at 72 to 96 hours.
 
@@ -196,6 +198,6 @@ contract changes and no new events.
 
 ## Open questions
 
-These are for the owner, and approving this spec answers them: the three decisions in the Goal
-table, and the 72-hour `STALE_AFTER`. The Arabic copy goes to `hg-arabic-review`, which holds
-spec closure and not the merge.
+None. The owner's approval on 2026-11-22 answered the three decisions in the Goal table and
+the 72-hour `STALE_AFTER`. The Arabic copy goes to `hg-arabic-review`, which holds spec closure
+and not the merge.

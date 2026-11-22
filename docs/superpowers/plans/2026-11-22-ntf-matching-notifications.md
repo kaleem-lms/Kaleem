@@ -1,11 +1,11 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-ntf-matching-notifications-design.md
-status: draft
+status: approved
 ---
 
 ## Before step 1
 
-- **Hold until the owner approves the spec.** Approval settles `D-ntf-teacher-fanout`,
+- **The owner approved the spec on 2026-11-22.** The approval settled `D-ntf-teacher-fanout`,
   `D-ntf-parent-recipients`, `D-ntf-pii-in-emails` and the 72-hour `STALE_AFTER`.
 - **Create the backend worktree** (runbook §1): `backend-ntf-matching-notifications` on branch
   `feat/ntf-matching-notifications`, from `origin/main`.
