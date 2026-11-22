@@ -2,7 +2,8 @@
 name: adm-sessions-and-teacher-change
 phase: v1 (wave 4, admin stream)
 modules: [scheduling, curriculum, platform, dashboard features/admin]
-status: draft
+status: approved
+approved: 2026-11-22
 created: 2026-11-22
 closed: null
 ---
@@ -326,7 +327,7 @@ The flows are:
 3. A non-staff user opening `/staff/lessons` is sent to `/`. The route also joins
    `e2e/routes/admin.ts`, so the reflow, RTL and Arabic sweeps cover it.
 
-## Open questions (owner, at spec approval)
+## Open questions (owner, at spec approval) -- answered
 
 These touch a child's teacher, lesson units and pay, so the owner decides
 (dec-spec-approval). The recommendation is stated first in each.
@@ -350,3 +351,29 @@ These touch a child's teacher, lesson units and pay, so the owner decides
    including the gender preference, with no staff override.
 6. **Who may do it.** *Recommended:* any `is_staff` user, with no second approval and no
    free-text reason stored. Who acted is recorded in `ended_by` and `cancelled_by`.
+
+## Owner's answers (2026-11-22)
+
+The owner approved the spec (fbd6279) with every recommendation:
+
+1. **Units and pay:** on a teacher change every future lesson's credit goes back to the
+   family and the old teacher is not paid for those lessons, even inside 24 hours. The
+   earnings ledger is append-only (ADR-0066): a lesson that is cancelled never gets an
+   earning line, and any line already written is reversed with a new line, never edited.
+2. **The new weekly time:** the family picks it through the existing claim.
+3. **Telling people:** the family and both teachers are told, through
+   `notifications.services` (`ntf-core`). The email channel arrives with
+   `ntf-email-foundation`.
+4. **End without a replacement:** yes. It sends the student back to matching.
+5. **Eligibility:** the new teacher passes the normal matching rules, with no override.
+6. **Who may do it:** any staff user. Every change is logged with who did it
+   (`ended_by`, `cancelled_by`).
+
+## Implementation notes (recorded at build time)
+
+- **Notification parameter.** The spec said each kind has one `subject: str` parameter.
+  `notifications` allows only `int` and `datetime` parameters (a name or text cannot be
+  stored), so the kinds carry `subject_id: int`, the curriculum subject id. Rendering the
+  subject's name in the recipient's language is the renderer's job.
+- **Migration number.** `scheduling/0015_teacherassignment_ended_by` is renumbered by the
+  conductor at freshness if `sched-teacher-no-show` or `adm-manual-match` land first.

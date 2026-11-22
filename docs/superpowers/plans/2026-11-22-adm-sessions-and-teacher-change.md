@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-adm-sessions-and-teacher-change-design.md
-status: draft
+status: approved
 ---
 
 Worktrees are created per runbook section 1:
