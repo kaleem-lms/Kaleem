@@ -20,8 +20,8 @@ There is no dependency change, lockfile change, migration, `ci.yml` change or fl
    scripts/check-bundle-budget.mjs`. Expect `initial JS: 21 files, 550,953 bytes raw, 29,047
    under budget` locally. Keep a copy of `dist/` for step 4's comparison.
 
-2. [ ] **Guard first (red).** Write `src/lib/side-effects.test.ts` with
-   `// @vitest-environment node`. Walk `src` with `node:fs`, skipping `*.test.*`, `src/test/`
+2. [ ] **Guard first (red).** Write `src/lib/side-effects.test.ts`. It runs in the suite's default
+   environment, since it only uses `node:fs`, `path` and `typescript`. Walk `src` with `node:fs`, skipping `*.test.*`, `src/test/`
    and `*.d.ts`. Parse each file with `typescript` (`createSourceFile`) and apply the spec's
    three rules:
    - Rule 1: `package.json` `sideEffects` is an array, and every entry is `**/*.css` or an
