@@ -2,7 +2,7 @@
 name: asm-report-views
 phase: v1 (wave 4, assessment stream; roadmap B4)
 modules: [assessment, scheduling (one read service), dashboard shell]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -245,6 +245,15 @@ The time budget is about 25 s.
 
 ## Open questions
 
-None for the build. The decisions above are answered. Approval falls to the owner under
+None for the build. The decisions above are answered. Approval fell to the owner under
 `dec-spec-approval`, because this unit puts a child's reports in front of parents
 (children's data) and is new user-facing behaviour.
+
+**Approved 2026-11-22 by the owner**, as written (commit 1fd7d92): the
+`GET /api/v1/assessment/reports/` endpoint on the unchanged `reports_for_student` audience rule
+(`asm-d-report-audience` option 2, 90 days), an empty page (never a 403 or 404) for a viewer with
+no access, `scheduling.sessions_by_id`, the `lesson` object on the report GET, `/assessments` as a
+lazy layout route with the `assessment` namespace, `/assessments/reports/$sessionId`, the parent
+child-picker, the Assessments nav item for parents, five e2e flows in `report-views.spec.ts`, and
+`/assessments` joining the Arabic and reflow sweeps. Merge order: the nav change merges after
+ana-foundation if both touch `nav.ts`. The initial-JS budget for this unit is 1,000 bytes.

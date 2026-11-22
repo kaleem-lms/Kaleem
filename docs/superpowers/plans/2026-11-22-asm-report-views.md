@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-asm-report-views-design.md
-status: draft
+status: approved
 ---
 
 Worktrees are `kaleem-worktrees/backend-asm-report-views` and
