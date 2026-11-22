@@ -63,7 +63,8 @@ It imports no producer. Producers fill the registry from their own `ready()`.
 ### Depended on by
 
 Six producers, by ADR-0059: scheduling, billing, assessment, curriculum, content and
-messaging. None calls it yet. identity, platform, engagement and analytics may not. A
+messaging. Messaging calls it (`messaging.new_message`, see `messaging.md`); the others do not
+yet. identity, platform, engagement and analytics may not. A
 mirror contract per producer forbids `kaleem.notifications.models`.
 
 ## How `notify()` works
