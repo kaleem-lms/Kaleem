@@ -147,6 +147,20 @@ The reconciler is what makes **Stripe** the source of truth rather than webhook
 delivery. If it stops running, kaleem silently goes back to being only as correct as
 the last webhook that happened to arrive.
 
+## 3d. The incident queue
+
+Django admin → Billing → Billing incidents. Everything that needs a human lands here
+instead of only in a log line: duplicate live subscriptions, unresolvable events,
+unknown subscriptions or prices, amount mismatches, reconciliation drift, webhook
+silence.
+
+- Filter by **severity = critical** and **resolved = no** first. `critical` means money
+  is wrong right now.
+- Rows are read-only except for the **Mark selected incidents resolved** action.
+  Resolving is only a flag — the actual fix happens in the Stripe dashboard.
+- A repeating problem shows as one row with a rising `occurrences` count. Once
+  resolved, the next occurrence opens a fresh row.
+
 ## 3e. Who sends which billing email
 
 The rule is one sender per message, so no payer is told the same thing twice. kaleem sends
@@ -183,23 +197,9 @@ open `/billing` -> **Update payment method** (the portal). The portal must be ab
 complete the confirmation. If it cannot, keep switch 2 on for this one case and accept two
 messages.
 
-The nightly `stripe-clock` harness proves kaleem's side (one `billing.payment_failed` across
+The weekly `stripe-clock` harness proves kaleem's side (one `billing.payment_failed` across
 all of Stripe's retries, its email sent, and one `billing.access_paused`). It cannot prove
 that Stripe's emails are off: that is this checklist.
-
-## 3d. The incident queue
-
-Django admin → Billing → Billing incidents. Everything that needs a human lands here
-instead of only in a log line: duplicate live subscriptions, unresolvable events,
-unknown subscriptions or prices, amount mismatches, reconciliation drift, webhook
-silence.
-
-- Filter by **severity = critical** and **resolved = no** first. `critical` means money
-  is wrong right now.
-- Rows are read-only except for the **Mark selected incidents resolved** action.
-  Resolving is only a flag — the actual fix happens in the Stripe dashboard.
-- A repeating problem shows as one row with a rising `occurrences` count. Once
-  resolved, the next occurrence opens a fresh row.
 
 ## Required settings for the dunning harness
 
