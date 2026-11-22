@@ -2,7 +2,7 @@
 name: cur-lesson-completion
 phase: v1 (wave 4, curriculum stream)
 modules: [curriculum, dashboard (curriculum)]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -32,7 +32,8 @@ What exists (backend `origin/main` 86140c5, dashboard `origin/main` c7bce31, met
 **Decision basis.** dec-cur-parent-visibility: resolved, option 1 (read-only), so a parent
 never marks anything. dec-cur-ownership option 1: a student keeps their lessons after a
 teacher change. dec-eng-audience-points: students only. The owner's standing rule for the
-ledger: points are never reversed. **Q1 to Q3 below are open for the owner.**
+ledger: points are never reversed. **Q1 to Q3 below were answered by the owner on
+2026-11-22, as recommended.**
 
 ## User flow
 
@@ -226,23 +227,25 @@ worker), which leaves `booked` holding nothing:
 
 The D3 table gains a `curriculum — completion` row at ship.
 
-## Open questions (owner)
+## Questions and the owner's answers (2026-11-22)
 
-1. **Who may mark a lesson done?** *Recommended: the student only.* The teacher sees
+The owner approved this spec and all three questions as recommended.
+
+1. **Who may mark a lesson done?** *Answered: the student only.* The teacher sees
    progress and a parent sees it read-only (dec-cur-parent-visibility). The alternative is
    to let the teacher mark it too, for example after reading it together on a call. That
    adds a second writer, plus a rule for which one wins.
-2. **Does finishing a curriculum lesson earn points?** *Recommended: yes, decided and built
+2. **Does finishing a curriculum lesson earn points?** *Answered: yes, decided and built
    in `eng-more-sources`, not here: once per student per lesson, ever.* Because points are
    never reversed, undoing does not take them back. Marking again, or a withdraw and
    reassign, must not earn twice. Without that key a student could farm points with Done,
    undo, Done. The alternative is no points for curriculum lessons, only for delivered
    sessions.
-3. **Withdrawing a done lesson forgets that it was done.** *Recommended: accept this.*
+3. **Withdrawing a done lesson forgets that it was done.** *Answered: accepted; no new table.*
    Withdrawal is a hard delete today, and a lesson assigned again starts fresh. The
    alternative is to keep completion in its own table that survives withdrawal. That means
    a new table, its own retention and its own erase hook.
 
-Approval: the owner approves this spec (children's data, new product behaviour;
+Approval: the owner approved this spec on 2026-11-22 (children's data, new product behaviour;
 dec-spec-approval). The Arabic copy goes to hg-arabic-review, which holds closure, not
 merge.

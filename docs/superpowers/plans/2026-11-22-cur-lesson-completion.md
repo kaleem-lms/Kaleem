@@ -1,13 +1,11 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-cur-lesson-completion-design.md
-status: draft
+status: approved
 ---
 
 Worktrees (runbook section 1): `backend-cur-lesson-completion` and
 `dashboard-cur-lesson-completion` on `feat/cur-lesson-completion`, off `origin/main`. Meta
-changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. **Do not start
-until the owner approves the spec.** If Q1 or Q3 is answered differently from the
-recommendation, re-plan steps 2 to 4 first.
+changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner approved the spec and Q1 to Q3 as recommended on 2026-11-22, so no re-plan is needed.
 
 ## Steps
 
