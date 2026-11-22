@@ -1,10 +1,10 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-ana-foundation-design.md
-status: draft
+status: approved
 ---
 
-**Blocked on `ana-dec-dashboard-placement`.** The dashboard steps (4–8) assume the
-recommended option. Backend steps 1–3 hold under any answer.
+**Unblocked:** `ana-dec-dashboard-placement` was answered with the recommended option on
+2026-11-22, and the owner approved the spec. The ADR number is **0070**.
 
 **Repos and worktrees** (runbook section 1, branch `feat/ana-foundation` in each):
 `R=/home/abdulkhalek/Projects/kaleem-worktrees`; `BE=${R}/backend-ana-foundation` (base

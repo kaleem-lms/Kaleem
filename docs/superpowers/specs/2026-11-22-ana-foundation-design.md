@@ -2,7 +2,7 @@
 name: ana-foundation
 phase: v1 (wave 2, ana stream)
 modules: [analytics, identity (Home), shell]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -18,8 +18,10 @@ Today `kaleem/analytics/` is an empty scaffold whose contract allows `identity` 
 "Coming soon" although both have shipped.
 
 **Decision applied: `ana-dec-dashboard-placement`, recommended option** ("Home, one section
-per profile; remove /insights"). **The owner has not answered it yet.** The Frontend section
-depends on the answer. The backend half does not.
+per profile; remove /insights"). **The owner answered it with the recommended option on
+2026-11-22 and approved this spec as written** (6f47235), including the "Coming soon" badge
+removal on Schedule and Messages, `BentoTile`'s `as` prop, `home.spec.ts` (3 flows) and the
+student `/` joining the Arabic and reflow sweeps.
 
 ## User flow
 
@@ -163,7 +165,6 @@ ADR", and ADR-0051 and ADR-0055 did the same for assessment and messaging.
 
 ## Open questions
 
-- **`ana-dec-dashboard-placement` (owner, before spec):** is the recommended option
-  approved? Option 2 ("sections replace the tiles") would drop the tiles from each section.
-  Option 3 would keep `/insights` as the teacher dashboard's route. Option 4 would give each
-  role a route and leave Home flat. The backend half stands under every option.
+None. `ana-dec-dashboard-placement` was answered on 2026-11-22 with the recommended option
+(Home becomes one section per profile, driven by the sections registry; `/insights` is
+removed). Conductor allocation: ADR-0070 records opening analytics' read edges.
