@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-pay-payout-runs-design.md
-status: draft
+status: approved
 ---
 
 ## Preconditions

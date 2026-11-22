@@ -2,7 +2,7 @@
 name: pay-payout-runs
 phase: v1 (wave 4, billing stream)
 modules: [billing, admin]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -320,7 +320,25 @@ Time budget: 45 s for the file. The flows are serial: flow 1 mutates the run.
 
 ## Open questions
 
-These are product questions about money, for the owner. A recommendation is given for each.
+**Answered 2026-11-22.** The owner approved this spec and answered all seven questions as
+recommended below. That settles `dec-pay-schedule` (Q1) and `dec-pay-bank-details` (Q6). The
+recommendations are kept as the record of what was decided.
+
+1. Q1: calendar months in UTC; approval from the 8th of the next month (the settle window is
+   7 days, equal to scheduling's `CLOSE_OUT_WINDOW`, and a cross-module test keeps them
+   equal); staff aim to pay by the 10th; anything later rolls into the next run.
+2. Q2: no minimum payout.
+3. Q3: any staff user may do each step, and one person may prepare, approve and mark paid;
+   every step is recorded with its actor.
+4. Q4: teachers see approved and paid months only (status and amount) on a new `/earnings`
+   page: no drafts, no line detail, no adjustment reasons, no notification.
+5. Q5: a negative net pays 0 and carries forward as an automatic adjustment; never asked back.
+6. Q6: kaleem stores no bank details; automatic transfer shows "not configured" (checklist
+   row 9).
+7. Q7: staff adjustments, positive or negative, with a required reason, kept as an
+   accounting record and included in the teacher's data export.
+
+The questions as first put:
 
 1. **Run cadence (`dec-pay-schedule`).** Recommended: calendar months in UTC. A lesson counts
    in the month it **started**. A run can be approved from the **8th** of the next month, and
