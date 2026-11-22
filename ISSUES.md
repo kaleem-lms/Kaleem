@@ -310,6 +310,11 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **The router's default not-found page is not translated.** Any unknown URL, and now the
+  removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
+  not-found component, translated in `en` and `ar` (spotted 2026-11-22 by `ana-foundation`,
+  which removed `/insights` and left stale bookmarks on that page).
+
 - **`kaleem/platform/access_log.py`'s comment says allauth's credential paths are "Mounted at /accounts/"**; since lb-allauth-surface-lockdown nothing is mounted there (the masking stays as defence in depth). Owner: lb-access-log-redaction. Found 2026-11-22.
 - **Two identity tests accept 401 or 403 for a signed-out caller**, so they cannot catch a dropped permission: `kaleem/identity/tests/test_data_export.py:155` and `kaleem/identity/tests/test_account_delete.py:217`. The API answers 403 with error_code `not_authenticated` (SessionAuthentication sends no WWW-Authenticate); pin both, as `engagement/tests/test_api.py::test_anonymous_refused` now does. Found 2026-11-22 by eng-points-levels review.
 - **`AvailabilityPage` unmounts the editor when a background refetch fails (found 2026-11-08,
