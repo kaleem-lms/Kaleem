@@ -1,10 +1,9 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-eng-leaderboards-design.md
-status: draft
+status: approved
 ---
 
-**Nothing here starts until the owner answers the spec's open questions.** If the answer to Q1 is
-"none in v1", this plan is void and the spec closes as abandoned. If a later answer changes a
+**The owner approved the spec on 2026-11-22 and answered Q1 as "ship, opt-in with aliases only", and Q2 to Q7 as recommended.** If a later answer changes a
 value (the cohort, the period, the minimum size, the age rule), change the constant and its test.
 The structure does not change.
 

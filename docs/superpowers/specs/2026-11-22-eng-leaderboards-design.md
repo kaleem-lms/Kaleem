@@ -2,7 +2,8 @@
 name: eng-leaderboards
 phase: v1 (wave 5, engagement stream)
 modules: [engagement, identity (one read service)]
-status: draft
+status: approved
+approved: 2026-11-22
 created: 2026-11-22
 closed: null
 ---
@@ -15,10 +16,10 @@ also chose to, under a generated alias and never under their name. This is roadm
 (`docs/decisions/2026-10-17-v1-scope-supersedes-product-spec.md`, line 216).
 
 Today nobody but the student sees their points: the owner's rule for `eng-points-levels` (its Q5).
-A leaderboard ends that rule for the students who join. Many students are children, and
-`dec-eng-leaderboard` and `dec-safeguarding-under-18` are still open. **This spec is a
-proposal for the owner. Nothing below is built until the questions at the end are answered.**
-Each answer recommends the most privacy-preserving option.
+A leaderboard ends that rule for the students who join. Many students are children.
+**The owner approved this spec on 2026-11-22 and answered every open question** (see
+"Owner answers" at the end). `dec-eng-leaderboard` and `dec-safeguarding-under-18` are decided
+for this unit.
 
 Read for this spec: backend `origin/main` 86140c5 (`eng-points-levels` merged), dashboard
 `origin/main` c7bce31, and meta `origin/master` 1c4d492.
@@ -284,7 +285,7 @@ slot is added. Identity gains one read function and no model change.
 
 D3 gets an "`engagement` — leaderboards" row saying exactly this.
 
-## Open questions (owner)
+## Open questions (owner) - answered 2026-11-22
 
 The answers decide `dec-eng-leaderboard` and `dec-safeguarding-under-18` for this unit. Each
 question gives the recommendation, which is the most privacy-preserving option offered.
@@ -320,3 +321,25 @@ Conductor allocations needed: migration `engagement/0003`, e2e accounts and the
 `seed_e2e_engagement` seed slot, and the `leaderboard` locale namespace. No ADR and no beat
 slot. Human gates: `hg-arabic-review` (the alias nouns and all copy). The merge also waits for
 `msg-privacy-docs` (the DPIA addendum, `hg-counsel-review`).
+
+## Owner answers (2026-11-22)
+
+- **Q1 (`dec-eng-leaderboard`): ship in v1, opt-in with generated aliases only.** This is not
+  the "none in v1" recommendation. The rest of this spec is the design.
+- **Q2 to Q7 (`dec-safeguarding-under-18`): as recommended.**
+  - A minor is a user under 18 by recorded birthdate, or with no birthdate.
+  - A minor needs their own request and a linked parent's approval. Any one linked parent may
+    approve or remove, consent lapses when that link ends, and a minor with no linked parent
+    cannot join.
+  - The cohort is the student's current level.
+  - Only the current UTC calendar month is shown, and there is no all-time board.
+  - The minimum is 5 counted members. Below that the board shows no rows.
+  - Only active members see a board: no parent, teacher or staff view.
+- **Owed, not blocking.** The DPIA addendum (`msg-privacy-docs`, counsel review) is owed. Legal
+  work is deferred by the owner, so this unit does not wait for it. It is recorded in
+  `ISSUES.md` and on the programme's setup-and-deployment checklist.
+- **Ordering.** `ana-foundation` (Home sections, nav changes) is landing: whichever unit lands
+  second merges `nav.ts`. The migration number follows the same rule against `eng-streaks`:
+  whichever lands second renumbers.
+- **Bundle.** The dashboard's initial-JS allowance for this unit is +3,000 bytes (the lazy
+  `/leaderboard` route and the lazy `leaderboard` namespace). The gate runs on Node 22.
