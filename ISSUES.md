@@ -310,6 +310,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **`seed_e2e_notifications` registers `notifications.sample` in the process-global kind registry**, so tests that run the e2e manifest (`tests/test_dev_seed_dataset.py`) leave it registered for the rest of the session. Nothing reads it today; give that file an autouse fixture that swaps in a fresh `KindRegistry` (as `notifications/tests/conftest.py::fresh_kinds` does). Found 2026-11-22 by ntf-inapp-feed review.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser
