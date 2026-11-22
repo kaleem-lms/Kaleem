@@ -257,3 +257,30 @@ lazy layout route with the `assessment` namespace, `/assessments/reports/$sessio
 child-picker, the Assessments nav item for parents, five e2e flows in `report-views.spec.ts`, and
 `/assessments` joining the Arabic and reflow sweeps. Merge order: the nav change merges after
 ana-foundation if both touch `nav.ts`. The initial-JS budget for this unit is 1,000 bytes.
+
+## Build notes (2026-11-22)
+
+Where the build departs from, or measured something the spec left open:
+
+- **Test home.** The `sessions_by_id` tests are in `scheduling/tests/test_read_api.py`, next to
+  the other `get_session` tests, not `test_services.py` (which holds availability).
+- **Query errors.** A bad `student`, `before` or `limit` is a 400 whose body is keyed by the
+  field (`{"student": ["..."]}`, `error_code: "validation_error"`), which is how every
+  `ValidationError(field=...)` answers in this API. A non-numeric `limit` gets the service's
+  own sentence about the page size. Two new server strings (for `student` and `before`) have
+  Arabic entries.
+- **Numbers.** The passage's numbers go through `Intl.NumberFormat(<ui language>)`. On current
+  ICU/CLDR the plain `ar` locale writes Western digits (1 to 7), the same as the dates beside it;
+  Arabic-Indic digits would need `ar-u-nu-arab` for the whole page. A decision for
+  `hg-arabic-review`, not made here.
+- **Bundle.** Measured against `origin/main` at 756146c, on the same host with the same build:
+  initial JS 579,807 bytes before, 582,492 after, **+2,685** (24 files against 21). That is
+  over the 1,000-byte cap this unit was given. About 1,460 of it is the two route stubs
+  (`assessments.index`, `assessments.reports.$sessionId`; every existing route stub costs
+  600 to 840 for the same reason: its list of preloaded chunks), 714 is the entry chunk
+  (three route definitions, the search validator), 117 is the catalogue loader, and about 230
+  is the existing shared chunk splitting once `useInfiniteQuery` joins it. A leaf route plus a
+  trailing-underscore sibling (no layout, no index) measured +2,662, and `useQuery` in place of
+  `useInfiniteQuery` +2,431: no structure that keeps two routes reaches 1,000. On top of
+  `feat/rch-dashboard-code-splitting` (merged in a scratch tree) the same change goes from
+  550,953 to 553,638, 26,362 bytes under the 580,000 budget. The budget itself is untouched.
