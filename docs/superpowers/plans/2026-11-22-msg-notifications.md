@@ -1,11 +1,11 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-msg-notifications-design.md
-status: draft
+status: approved
 ---
 
 Size S. The backend work is in `backend`. One e2e flow goes in `dashboard/e2e`. There is
-no migration, no endpoint and no dependency change. Do not start until the owner has
-approved the spec's three proposals.
+no migration, no endpoint and no dependency change. The owner approved the spec's three
+proposals on 2026-11-22.
 
 ## Setup
 

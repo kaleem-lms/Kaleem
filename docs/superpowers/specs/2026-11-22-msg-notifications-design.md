@@ -2,7 +2,7 @@
 name: msg-notifications
 phase: v1 (wave 5, messaging stream)
 modules: [messaging]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -21,8 +21,13 @@ It adds no model, no migration, no endpoint and no dashboard code. The edge
 `messaging -> notifications.services` and its mirror contract are already on backend
 `origin/main` (ADR-0059).
 
-**Proposed for the owner's approval** (`dec-spec-approval`: new product behaviour, and
-some recipients are children):
+**Approved by the owner on 2026-11-22, with every recommendation below**
+(`dec-spec-approval`: new product behaviour, and some recipients are children). The
+answers: one in-app notice and one email per chat for each run of unread messages, sent
+immediately, no digest and no quiet hours, each person able to switch them off; a parent
+is NOT told about messages in their child's chat with the teacher (they can still read
+that chat) but is told about their own chats; children get the in-app notice and an email
+with no message content, like anyone else.
 
 1. **How often.** Notices are coalesced per chat. The first message after the recipient's
    read pointer produces a notice and an email. Later messages in the same chat produce
@@ -188,5 +193,5 @@ notices on the same accounts cannot break the flow.
 
 ## Open questions
 
-The three items under **Goal** are proposals awaiting the owner's approval. Nothing else
-is open. The Arabic title goes to `hg-arabic-review`.
+None. The three items under **Goal** were approved by the owner on 2026-11-22. The
+Arabic title goes to `hg-arabic-review`.
