@@ -50,7 +50,7 @@ Shared files this unit edits, so the conductor can order merges:
 
 ### Backend (`backend/kaleem/notifications/`, tests in its `tests/`)
 
-1. [ ] **Token and unsubscribe services.** Write `tests/test_unsubscribe.py` first:
+1. [x] **Token and unsubscribe services.** Write `tests/test_unsubscribe.py` first:
    - `test_minted_link_round_trips_to_user_and_kind`
    - `test_tampered_token_is_invalid`
    - `test_token_under_another_salt_is_invalid`
@@ -76,7 +76,7 @@ Shared files this unit edits, so the conductor can order merges:
    - drop `max_age`, and the 90-day test goes red;
    - drop the mandatory check in `unsubscribe_url`, and the mandatory test goes red.
 
-2. [ ] **Batch preferences.** Write these in `tests/test_preferences.py` first:
+2. [x] **Batch preferences.** Write these in `tests/test_preferences.py` first:
    - `test_set_preferences_applies_a_batch`
    - `test_set_preferences_saves_nothing_when_one_item_is_refused` (the mandatory item comes
      last)
@@ -87,7 +87,7 @@ Shared files this unit edits, so the conductor can order merges:
 
    Mutation check: remove `atomic`, and the saves-nothing test goes red.
 
-3. [ ] **Preferences API.** Write `tests/test_preferences_api.py` first:
+3. [x] **Preferences API.** Write `tests/test_preferences_api.py` first:
    - `test_get_groups_rows_by_kind_with_titles_in_the_request_language` (Arabic
      `Accept-Language`)
    - `test_get_shows_a_mandatory_kind_as_enabled`
@@ -108,7 +108,7 @@ Shared files this unit edits, so the conductor can order merges:
    Then write `PreferencesView` (GET and PUT) and a `PreferenceRowSerializer` in `api/`,
    and add the route `preferences/`.
 
-4. [ ] **Unsubscribe view.** Write `tests/test_unsubscribe_api.py` first:
+4. [x] **Unsubscribe view.** Write `tests/test_unsubscribe_api.py` first:
    - `test_one_click_post_without_session_or_csrf_switches_email_off`
    - `test_post_accepts_form_json_and_empty_bodies`
    - `test_bad_token_is_400_unsubscribe_link_invalid`
@@ -126,7 +126,7 @@ Shared files this unit edits, so the conductor can order merges:
    Mutation check: make GET call `unsubscribe()`, and `test_get_never_changes_state` goes
    red.
 
-5. [ ] **The token stays out of logs.**
+5. [x] **The token stays out of logs.**
    - Write these in `kaleem/platform/tests/test_access_log.py` first:
      - `test_sentry_scrub_drops_query_string_and_url_query`
      - `test_sentry_scrub_leaves_an_event_without_request_unchanged`
@@ -140,7 +140,7 @@ Shared files this unit edits, so the conductor can order merges:
 
    Mutation check: unwire `before_send_transaction`, and the settings test goes red.
 
-6. [ ] **`API_ORIGIN` and the not-configured warning.** Write
+6. [x] **`API_ORIGIN` and the not-configured warning.** Write
    `tests/settings/test_api_origin.py` first:
    - `test_blank_origin_is_not_configured`
    - `test_http_origin_is_not_configured_in_production`
@@ -154,7 +154,7 @@ Shared files this unit edits, so the conductor can order merges:
 
    Add the WARNING in `NotificationsConfig.ready()`.
 
-7. [ ] **Headers and footer in the email adapter.** Write these in
+7. [x] **Headers and footer in the email adapter.** Write these in
    `tests/test_email_adapter.py` first:
    - `test_switchable_notice_has_both_unsubscribe_headers_and_the_footer_line`
    - `test_mandatory_notice_has_no_unsubscribe_header_and_no_footer_line`
@@ -167,7 +167,7 @@ Shared files this unit edits, so the conductor can order merges:
 
    Mutation check: always pass `one_click=False`, and the header test goes red.
 
-8. [ ] **Sample kinds and the e2e seed.**
+8. [x] **Sample kinds and the e2e seed.**
    - Write these first:
      - `test_sample_kinds_registered_only_under_debug` (extending `test_sample_kind.py`);
      - `tests/test_seed_e2e_notification_preferences.py`, which checks that the seed is
@@ -186,12 +186,12 @@ Shared files this unit edits, so the conductor can order merges:
    - Update `kaleem/platform/tests/test_seed_e2e_all.py`.
    - Compile and check the catalog (`test_translation_catalogs.py`).
 
-9. [ ] **Full backend gate.** Run `_tools/backend-gate.sh <wt>`. That covers migrate,
+9. [x] **Full backend gate.** Run `_tools/backend-gate.sh <wt>`. That covers migrate,
    `makemigrations --check`, coverage, ruff, format, `lint-imports` and mypy.
 
 ### Meta
 
-10. [ ] **ADR-0075:** "One-click unsubscribe is the second
+10. [x] **ADR-0075:** "One-click unsubscribe is the second
     unauthenticated callback". It covers:
     - the threat model;
     - the signed, expiring, single-purpose token;
@@ -206,16 +206,16 @@ Shared files this unit edits, so the conductor can order merges:
 
 ### Dashboard (`dashboard/src/features/notifications/`)
 
-11. [ ] **Baseline.** Build once and record the `initial JS:` line.
+11. [x] **Baseline.** Build once and record the `initial JS:` line.
 
-12. [ ] **Client and queries.**
-    - Write these first: `api.test.ts` (paths, the PUT body), `schemas` parse tests, and
+12. [x] **Client and queries.**
+    - Write these first: `api.test.ts` (paths, the PUT body), and
       in `queries.test.tsx`:
       - `test usePreferences fetches once`;
       - `test useSavePreferences writes the response into the cache`.
-    - Then extend `api.ts`, `schemas.ts` and `queries.ts`.
+    - Then extend `api.ts`, `schemas.ts` (types only) and `queries.ts`.
 
-13. [ ] **Card.** Write `components/NotificationPreferencesCard.test.tsx` first:
+13. [x] **Card.** Write `components/NotificationPreferencesCard.test.tsx` first:
     - the loading, error with retry, empty and success states;
     - a mandatory kind renders "Always on" and no checkbox;
     - Save is disabled until something changes;
@@ -230,18 +230,18 @@ Shared files this unit edits, so the conductor can order merges:
     `loadNamespace("notifications")` to the `/account` loader, and place the card after
     `LocalePreferencesCard` in `Account.tsx`.
 
-14. [ ] **Full dashboard gate.** Run `_tools/dashboard-gate.sh <wt>`: tsc, lint, coverage,
+14. [x] **Full dashboard gate.** Run `_tools/dashboard-gate.sh <wt>`: tsc, lint, coverage,
     build, the budget check and `check-colors --built`. The `initial JS:` delta against
     step 11 must be 3,000 bytes or less. If it is over, escalate.
 
 ### e2e (`dashboard/e2e/`)
 
-15. [ ] **Inbox headers.** Add `waitForMailHeaders(request, {to, subject})` to
+15. [x] **Inbox headers.** Add `waitForMailHeaders(request, {to, subject})` to
     `support/inbox.ts`. It reads `GET /api/v1/message/{ID}/headers`, and its header comment
     names mailpit v1.30.1. Add `accounts/notification-preferences.ts`, and spread it into
     `fixtures.ts`.
 
-16. [ ] **`notification-preferences.spec.ts`.** It runs serially. Two flows, as in the
+16. [x] **`notification-preferences.spec.ts`.** It runs serially. Two flows, as in the
     spec: the opt-out persists, and the mailpit unsubscribe link works (with a cookie-less
     `request.newContext()`).
     - The header states what is not covered: real providers, DKIM, Safari.
@@ -252,7 +252,7 @@ Shared files this unit edits, so the conductor can order merges:
     - Re-run `reflow`, `touch-targets` and `arabic-sweep`. `/account` now has a populated
       card.
 
-17. [ ] **Hand-back.** For each worktree:
+17. [x] **Hand-back.** For each worktree:
     - merge `origin/main` (never rebase) and re-run the full gates;
     - run `gitleaks-range.sh`;
     - run the floor-touch grep;

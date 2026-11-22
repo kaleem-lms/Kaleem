@@ -215,7 +215,8 @@ token goes in the **query string**:
   `loadNamespace("notifications")`. That namespace is lazy and comes from `ntf-inapp-feed`.
 - **`src/features/notifications/`:**
   - `api.ts` gains `preferences()` and `savePreferences(changes)`;
-  - `schemas.ts` gains the zod `Row`;
+  - `schemas.ts` gains the `PreferenceRow` type (types only, like the rest of this feature:
+    the API is the contract and the bell's lazy chunk carries no zod);
   - `queries.ts` gains `usePreferences()` (key `["notifications","preferences"]`) and
     `useSavePreferences()`, which writes the PUT's response into the cache;
   - `components/NotificationPreferencesCard.tsx`.
@@ -350,3 +351,21 @@ The two questions and the options not taken, for the record:
     The unit stays size M.
 
 The ADR for the unauthenticated callback is ADR-0075 (allocated by the conductor).
+
+## Implementation notes
+
+What the build found, for the record (2026-11-22):
+
+- **The header was being RFC 2047-encoded.** Python folds an unstructured header over 78
+  columns, and a URL has no whitespace to fold at, so the whole value came out as
+  `=?utf-8?q?=3Chttp...`, which no mail provider reads as a URL. The unit tests read the
+  header before serialisation and could not see it; the e2e read it out of mailpit and did.
+  `kaleem/platform/email.py` now writes `List-Unsubscribe` verbatim on one line
+  (`_UnfoldedHeader`), and `ListUnsubscribe` refuses a URL over 900 characters, which is
+  inside RFC 5322's limit with room to spare. Small and platform-side, so it is in this unit
+  rather than a follow-up.
+- **The card holds edits as overrides of the server's rows**, not a copy an effect must
+  remember not to reset. A refetch with different data therefore cannot overwrite an unsaved
+  edit; the unit test mutation-checks it by adding the reset effect.
+- **Initial JS grew by 58 bytes** (551,308 to 551,366 raw), against the 3,000-byte allowance.
+
