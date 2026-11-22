@@ -2,7 +2,8 @@
 name: adm-teacher-onboarding
 phase: v1 (wave 2, admin stream)
 modules: [identity, scheduling, platform, dashboard features/admin]
-status: draft
+status: approved
+approved: 2026-11-22
 created: 2026-11-22
 closed: null
 ---
@@ -286,7 +287,23 @@ gender, so it can never take an offer from the matching flows. `/staff/teachers`
 the Arabic and reflow sweeps through `e2e/routes/admin.ts`. That a `StaffRead` row is
 written is a backend test.
 
-## Open questions (owner approval: new product behaviour)
+## Open questions: answered 2026-11-22 (owner approval: new product behaviour)
+
+The owner approved this spec and answered Q1 to Q4 as recommended, including making
+matching honour `TeacherProfile.is_in_pool`. Each proposal below is therefore the
+decision. Extra points from the owner:
+
+- Only new accounts become teachers: an address any account already uses is refused.
+- Every staff user may create teachers and change the pool.
+- The set-password link is sent on create (after commit). A resend is allowed only until
+  a password is set. It answers 503 when email is not set up, through one new platform
+  error-to-status mapping.
+- On deploy, existing staging teachers leave the pool until staff tick them in. Every
+  seed whose teacher must receive offers puts that teacher in the pool. After the deploy
+  the conductor ticks the staging pool teachers back in.
+- `adm-manual-match` also edits `matching.py`. Whichever lands second keeps both rules.
+- Build on the local branches `feat/adm-families-and-subscriptions` (`StaffRead`) and
+  `feat/ntf-email-foundation` until they are on main. This unit lands after both.
 
 - **Q1. Who may become a teacher.** The proposal is that staff create a new account,
   with only a name and an email. An address already used by any account is refused, so

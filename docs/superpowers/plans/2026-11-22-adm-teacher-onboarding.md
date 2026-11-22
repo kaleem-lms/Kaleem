@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-adm-teacher-onboarding-design.md
-status: draft
+status: approved
 ---
 
 ## Setup
