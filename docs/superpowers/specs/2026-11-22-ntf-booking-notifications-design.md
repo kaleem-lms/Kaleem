@@ -2,8 +2,9 @@
 name: ntf-booking-notifications
 phase: v1 (wave 4, notifications stream)
 modules: [scheduling, notifications]
-status: draft
+status: approved
 created: 2026-11-22
+approved: 2026-11-22
 closed: null
 ---
 
@@ -26,8 +27,8 @@ in each recipient's language and time zone. No body carries a name.
 - `dec-retention-new-domains` is answered: the log is kept for 90 days.
 - `dec-lesson-outcomes` is answered: a teacher records `student_absent`.
 
-**Two before-spec decisions are still open.** This spec proposes the programme's
-recommended answer for each, and the owner's approval of the spec answers them:
+**Two before-spec decisions, settled by the owner's approval of this spec
+(2026-11-22).** Both were approved as recommended:
 
 - `D-ntf-pii-in-emails`: **no names**. The rule is structural: `ntf-core`'s params accept only
   `int` and `datetime`, so a name cannot reach the row or the template.
@@ -193,16 +194,19 @@ Each half is mutation-checked:
 **What the e2e flow does not prove:** the production provider, spam placement, how the
 HTML renders in a real client, and Arabic in the inbox. The unit tests cover Arabic.
 
-## Open questions
+## Owner answers
 
-All of these are for the owner. Approving the spec answers them:
+The owner approved this spec on 2026-11-22 with every recommendation:
 
-1. `D-ntf-parent-recipients`: is "yes, switchable" right, with every linked parent
-   receiving every notice about their child?
-2. `D-ntf-pii-in-emails`: is "no names" right? The cost is that a teacher with many
-   students, or a parent with several children, has to open `/schedule` to see which
-   lesson the notice is about.
-3. Is the recipient matrix above right? It is the five kinds, the rule that the actor is
-   excluded, and the choice that a held lesson sends nothing.
-4. Should `session_missed` be switchable? It reports a unit that was spent, but it is not
-   one of the mandatory classes (security, payment, cancellation).
+1. `D-ntf-parent-recipients`: yes, switchable. Every linked parent receives their child's
+   lesson notices and can switch off the optional ones.
+2. `D-ntf-pii-in-emails`: no names. Emails never include names. The cost, that a teacher
+   with many students or a parent with several children opens `/schedule` to see which
+   lesson a notice is about, is accepted.
+3. The recipient matrix is right: the five kinds, the actor never notified, and a lesson
+   closed as held sends nothing. The five kinds are weekly time booked (optional), lesson
+   cancelled (always sent), weekly time ended (always sent, one notice and not one per
+   lesson), one-off rebooked (optional) and student marked absent (to the family,
+   optional).
+4. `session_missed` is switchable: it is not one of the mandatory classes (security,
+   payment, cancellation).
