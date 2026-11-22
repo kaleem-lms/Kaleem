@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-rch-mkt-seo-infra-design.md
-status: draft
+status: approved
 ---
 
 Branch `feat/rch-mkt-seo-infra` in marketing, dashboard and meta (worktrees per runbook section

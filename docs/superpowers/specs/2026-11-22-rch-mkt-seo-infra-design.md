@@ -2,8 +2,9 @@
 name: rch-mkt-seo-infra
 phase: v1
 modules: [marketing (seo), dashboard (head, public), meta CI (lighthouse, security-headers check)]
-status: draft
+status: approved
 created: 2026-11-22
+approved: 2026-11-22
 closed: null
 ---
 
@@ -186,5 +187,17 @@ matrix.
 
 ## Open questions
 
-- `dec-indexing` is formally open. This spec takes its recommendation; owner approval of the
-  spec answers it.
+None. The owner approved this spec on 2026-11-22 (commit `b9353a5`) and with it recorded these
+answers:
+
+- `dec-indexing` is settled as this spec recommended: only the production marketing site is
+  indexed; the dashboard app is `noindex` in every environment; the staging marketing site is
+  `noindex`.
+- The marketing JSON-LD is allowed by the Content-Security-Policy as a data block. It never runs
+  as code, so the policy carries no hash and no nonce for it.
+- Lighthouse's `is-crawlable` audit is skipped on staging. That is recorded in ADR-0076, which
+  amends ADR-0030 (number allocated by the conductor). No threshold is lowered.
+- `rch-security-headers` stage 2 (a report-only CSP on marketing, as a static nginx policy) is
+  queued to land shortly. The JSON-LD block needs nothing from that policy, so the two do not
+  conflict; the only shared surface is `check-security-headers.sh`, which this unit narrows
+  (see "JSON-LD and the Content-Security-Policy").
