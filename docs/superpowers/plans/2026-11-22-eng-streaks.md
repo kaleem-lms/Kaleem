@@ -1,12 +1,11 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-eng-streaks-design.md
-status: draft
+status: approved
 ---
 
 This unit is backend only, in `backend-eng-streaks` on branch `feat/eng-streaks`, off backend
-`origin/main` 86140c5. Meta changes are docs only. **Do not start until the owner answers the
-spec's questions** (`dec-eng-streak`). If an answer differs from the recommendation, change the
-rule table in `streaks.py` and its tests. The structure does not change.
+`origin/main` 86140c5. Meta changes are docs only. The owner answered the spec's questions on 2026-11-22 (all eight
+recommended answers), so `dec-eng-streak` is closed and the rules below stand.
 
 The TDD loop is `_tools/backend-gate.sh "${WT}" kaleem/engagement/tests/<file>.py`. Write each
 step's tests first and see them fail, then write the code.

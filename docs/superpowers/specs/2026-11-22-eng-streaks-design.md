@@ -2,7 +2,7 @@
 name: eng-streaks
 phase: v1 (wave 5, engagement stream)
 modules: [engagement]
-status: draft
+status: approved
 created: 2026-11-22
 closed: null
 ---
@@ -17,9 +17,9 @@ becomes the one streak source that `eng-dashboard-ui` (the Home tile), `eng-badg
 analytics student dashboard read.
 
 The streak is about students, and many students are children. What counts, what breaks or
-freezes a streak, and who sees it are product decisions. `dec-eng-streak` is still open, so
-the **Questions for the owner** at the end must be answered before code. The spec below is
-written to the recommended answers.
+freezes a streak, and who sees it are product decisions. The owner approved this spec on
+2026-11-22 together with all eight recommended answers in **Questions for the owner**, which
+answers `dec-eng-streak`. The spec below is written to those answers.
 
 Read for this spec: backend `origin/main` 86140c5 (`eng-points-levels` merged) and meta
 `origin/master` 1c4d492.
@@ -222,8 +222,8 @@ points" row is extended to say so, and the Home tile's flow belongs to `eng-dash
 
 ## Questions for the owner
 
-These answer `dec-eng-streak` and must be settled before implementation. Each has a
-recommended answer, and the spec is written to it.
+These answer `dec-eng-streak`. **Answered 2026-11-22: the owner approved the spec and every
+recommended answer (1 to 8) as written.** The spec is written to them.
 
 1. **What counts?** A week with at least one delivered (`held`) lesson. Weeks run Saturday to
    Friday in the student's own time zone, for every student wherever they live.
