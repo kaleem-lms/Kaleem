@@ -21,26 +21,26 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
 
 ### Backend (`kaleem/messaging/`)
 
-1. [ ] **Models + migration `0002_moderation`.** Tests first in `tests/test_models.py`:
+1. [x] **Models + migration `0002_moderation`.** Tests first in `tests/test_models.py`:
    - the two partial unique constraints, with a duplicate open report raising
      `IntegrityError` and a resolved one plus a new open one allowed;
    - the length checks on `note`, `staff_note` and `snapshot`.
 
    Then add `Message.unsent_at`, `MessageReport` and `MessagingSuspension` exactly as in the
    spec. Run `makemigrations messaging`. The gate's `makemigrations --check` must be clean.
-2. [ ] **Policy.** In `tests/test_policy.py`, add `member_suspended` rows:
+2. [x] **Policy.** In `tests/test_policy.py`, add `member_suspended` rows:
    - a member on POST turns READ;
    - a reading parent stays READ;
    - a non-member stays NONE.
 
    Add the field to `ChatFacts` and the branch to `access`.
-3. [ ] **Suspension facts.** In `tests/test_services.py`, write a batch
+3. [x] **Suspension facts.** In `tests/test_services.py`, write a batch
    `_active_suspended_ids(user_ids, now)` and test it: lifted is ignored, `ends_at` in the
    past is ignored, and `ends_at == now` counts as ended. Wire it into `_facts_for` with one
    query per call. Then extend the access matrix (`test_access_matrix.py`): every chat of a
    suspended teacher is READ for both members. Bound the query count on `GET chats/` again
    with 20 chats.
-4. [ ] **Unsend.** `services.unsend_message(user, chat_id, message_id, now=None)` and
+4. [x] **Unsend.** `services.unsend_message(user, chat_id, message_id, now=None)` and
    `UNSEND_WINDOW = 10 min`. Tests:
    - author only;
    - 9:59 allowed, 10:00 refused;
@@ -52,7 +52,7 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
 
    Then add the view and URL `chats/<id>/messages/<mid>/unsend/`, and add `unsent` to
    `MessageSerializer`.
-5. [ ] **Reports (member).** `services.report(user, chat_id, *, message_id, reason, note)`
+5. [x] **Reports (member).** `services.report(user, chat_id, *, message_id, reason, note)`
    and `services.my_reports(user, chat_id)`. Tests:
    - each reader role may report (member, reading parent, a child);
    - staff are refused with 403;
@@ -67,7 +67,7 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
    Then add the views `chats/<id>/reports/` (201/200) and `reports/mine/`, and the
    `chat-report` throttle: `base.py` 10/hour, raised in `local.py` and `test.py`, with the
    real rate tested via `override_settings`. CSRF is tested with `enforce_csrf_checks=True`.
-6. [ ] **Staff reads.** Services:
+6. [x] **Staff reads.** Services:
    - `staff_report_queue(status, page)`;
    - `staff_get_report(report_id)`, which raises `NotFoundError` unless the chat has an open
      report;
@@ -83,7 +83,7 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
      `transaction=True`;
    - after the last open report is resolved, review is 404;
    - an empty queue writes no row.
-7. [ ] **Resolve, suspend, lift.** `staff_resolve(actor, report_id, outcome, staff_note)`
+7. [x] **Resolve, suspend, lift.** `staff_resolve(actor, report_id, outcome, staff_note)`
    raises `ConflictError` when already resolved. `staff_suspend(actor, report_id, user_id,
    reason, note, ends_at)`:
    - the target must be a member of the report's chat;
@@ -92,7 +92,7 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
 
    `staff_lift(actor, suspension_id)` and `GET suspension/` complete the step. Tests cover
    each rule and the end-to-end effect on `send_message`.
-8. [ ] **Personal data.** Write `personal_data_reports.py`, registered from
+8. [x] **Personal data.** Write `personal_data_reports.py`, registered from
    `MessagingConfig.ready()` as `messaging.reports`. It exports the reports a person filed
    and their own suspensions. Erase refuses (as billing's hook does) while an open report
    names the person as reported; otherwise it blanks the notes and snapshots of their
@@ -100,39 +100,40 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
    - `assert_hooks_honour_contract`;
    - the platform coverage guard;
    - refusal leaves nothing changed.
-9. [ ] **Tasks and hold.** `messaging/tasks.py`: `blank_unsent_messages` (30 days) and
+9. [x] **Tasks and hold.** `messaging/tasks.py`: `blank_unsent_messages` (30 days) and
    `purge_moderation_records` (12 months after resolution or after a suspension ends),
    both batched and idempotent. `services.retention_hold_chat_ids(now)` returns the chats
    with an open report or one resolved in the last 12 months. Tests cover the boundaries
    and a double run. No beat entry yet; it lands in a follow-up release, recorded in
    `ISSUES.md`.
-10. [ ] **i18n.** Every new user-facing string uses gettext with an Arabic entry in
+10. [x] **i18n.** Every new user-facing string uses gettext with an Arabic entry in
     `messaging/locale/ar/LC_MESSAGES/django.po`. Compile the catalogue; the server-strings
     test stays green.
-11. [ ] **Seed.** If `seed_e2e` does not already create the `e2e.guardian`/`e2e.teacher`
+11. [x] **Seed.** (Checked: nothing to add. The e2e opens the parent-and-teacher chat through the
+    UI, as the teacher, in its first flow.) If `seed_e2e` does not already create the `e2e.guardian`/`e2e.teacher`
     parent_teacher chat, the e2e opens it through the API in `beforeAll`. No new seed
     command is planned. Check this first, and if a seed is needed, add it to `seed_e2e_all`.
 
 ### Dashboard
 
-12. [ ] **Schemas and API.** `schemas.ts` gets `unsent`, `unsent_ids`, `Report` and
+12. [x] **Schemas and API.** `schemas.ts` gets `unsent`, `unsent_ids`, `Report` and
     `Suspension`. `api.ts`/`queries.ts` get `reportMessage`, `myReports`, `unsend` and
     `suspension`. The `thread.ts` merge applies `unsent_ids`. Tests come first in
     `thread.test.ts` and `queries.test.tsx`.
-13. [ ] **Member UI.**
+13. [x] **Member UI.**
     - `ReportDialog.tsx` + test: the reasons, the note count at 1,000, submit, the repeat
       state, and each `error_code`.
     - `MessageItem` actions + test: Report only on others' messages, Unsend only on own
       messages inside the window (fake timers), "Message unsent".
     - `ChatThread`'s **Report this chat**, and `SuspendedNotice` in `MessagesLayout`.
     - The `messaging` catalogue keys in `en`/`ar`.
-14. [ ] **Staff UI.** `src/features/admin/messaging/` (`schemas`, `queries`,
+14. [x] **Staff UI.** `src/features/admin/messaging/` (`schemas`, `queries`,
     `ReportQueue`, `ReportReview`, `SuspendDialog`) and the routes `staff/reports.tsx` and
     `staff/reports/{-$reportId}.tsx`, plus a **Reports** link on `StaffHomePage`. Add the
     `staffMessaging` catalogue to `i18n-namespaces.ts` (the parity and lazy-loader tests
     cover it). Tests cover the tabs, the empty, error, 404 and resolved states, the
     highlight, snapshot and unsent marking, and resolve/suspend/lift.
-15. [ ] **e2e.** Write `e2e/msg-moderation.spec.ts` with flows 1 to 4 of the spec, serial,
+15. [x] **e2e.** Write `e2e/msg-moderation.spec.ts` with flows 1 to 4 of the spec, serial,
     with a per-run suffix. The guardian opens the thread before reporting, so no unread
     count is left behind for `messaging.spec.ts`'s badge assertions. Add `/staff/reports`
     to `e2e/routes/admin.ts` for the Arabic and reflow sweeps, and put the review route in
@@ -140,7 +141,7 @@ regression test is mutation-checked: revert the fix and see it red. Focused runs
 
 ### Meta (in `meta-msg-moderation`)
 
-16. [ ] Update `docs/architecture/messaging.md`: owns, public API, the staff surface, and
+16. [x] Update `docs/architecture/messaging.md`: owns, public API, the staff surface, and
     personal data. Add a messaging moderation row to the CLAUDE.md D3 e2e table, stating
     that suspension is unit-tested only. Add an `ISSUES.md` line for the deferred beat
     entries. Write the journal line.

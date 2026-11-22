@@ -3,7 +3,8 @@
 Direct chats between a teacher and a student, or a teacher and a parent. Text only. The
 dashboard polls (ADR-0050); nothing here holds a socket.
 
-**Describes backend `feat/msg-core-backend`** (unit `msg-core-backend`, written 2026-10-18).
+**Describes backend `feat/msg-core-backend`** (unit `msg-core-backend`, written 2026-10-18),
+plus the moderation added by `msg-moderation` (2026-11-22), which has its own section below.
 A change to the module updates the section it touches in the same PR.
 
 Spec: `2026-10-18-msg-core-backend-design.md` · ADRs: 0023 (personal data), 0048 (export and
@@ -15,9 +16,10 @@ decisions applied: `dec-msg-visibility`, `dec-safeguarding-under-18` (option 1 e
 
 ### Owns
 
-Three tables in `kaleem/messaging/models.py`, migration `0001_initial`. No other module reads or
-writes them. None is registered in the Django admin: staff reads arrive audited, in
-`msg-moderation`.
+Three tables in `kaleem/messaging/models.py`, migration `0001_initial`, and two more from
+`msg-moderation` (migration `0002_moderation`, see "Moderation" below). No other module reads or
+writes them. None is registered in the Django admin: staff reads go through the audited
+report review.
 
 - **Chat**: `kind` (`student_teacher` or `parent_teacher`), `teacher`, `counterpart` (the
   student or the parent), `created_at`, `last_message_at`. Unique on `(kind, teacher,
@@ -33,7 +35,8 @@ writes them. None is registered in the Django admin: staff reads arrive audited,
 
 `kaleem.messaging.services`. It returns frozen DTOs (`Contact`, `ChatSummary`, `MessageInfo`,
 `Person`), never models, except `open_direct_chat` and `readable_messages`, which the module's
-own views use. Other modules do not call it yet; `msg-notifications` and `msg-moderation` will.
+own views use. Other modules do not call it yet; `msg-notifications` will. The moderation functions are in the
+"Moderation" section.
 
 | Function | Does |
 | --- | --- |
@@ -82,7 +85,10 @@ up in batches, so each branch is one table row in `tests/test_policy.py`.
 - **Under 18** is evaluated per request from `User.birthdate`. No birthdate counts as under
   18. The 18th birthday itself is an adult; a 29 February birthday turns 18 on 1 March in a
   year with no 29 February.
-- Anyone else, staff included, reads nothing.
+- While staff have **suspended** either member from messaging, the chat is read-only for both
+  members, history intact. A reading parent is unaffected: they never post.
+- Anyone else reads nothing. Staff included: the only way in is the report review below, which
+  `get_access` does not grant.
 
 ## API surface
 
@@ -145,6 +151,115 @@ The dashboard consumes the API above and adds no endpoint. Transport is **pollin
 - **Bundle.** Only `features/messaging/unread.ts` (and `api.ts`) is in the entry chunk, for
   the badge, imported by path from the shell.
 
+## Moderation (`msg-moderation`)
+
+Spec: `2026-11-22-msg-moderation-design.md` · ADR-0069 (staff reads) · decisions
+`dec-msg-moderation`, `dec-safeguarding-under-18`. Owner answers Q1 to Q7 were approved as
+recommended on 2026-11-22; counsel's review of Q5 (the legal basis for keeping reported
+content and refusing erasure while a report is open) is owed and recorded in `ISSUES.md`.
+
+Four things: reports, a staff review of reported chats only, messaging suspension, and unsend.
+
+### Tables (migration `0002_moderation`, additive only)
+
+- **Message** gains `unsent_at` (null). An unsent message keeps its body in the row, hidden
+  from members (`body` reads as `""` with `unsent: true`), for staff to read if the chat is
+  reported. The body is cleared 30 days later.
+- **MessageReport**: `chat`, `message` (null: the whole chat), `reporter`, `reported`, `reason`
+  (`not_for_a_child`, `harassment`, `off_platform`, `spam`, `other`), `note` (at most 1,000),
+  `snapshot` (the reported message's text when it was reported), `status`
+  (`open`, `dismissed`, `actioned`), `staff_note`, `resolved_at`, `resolved_by`. Partial unique
+  constraints allow one open report per reporter per message, and per reporter per chat for a
+  whole-chat report.
+- **MessagingSuspension**: a row over time, never a flag. `user`, `reason`, `note`, `report`,
+  `created_by`, `ends_at` (null: until lifted), `lifted_at`, `lifted_by`. Active means not
+  lifted and not past `ends_at`, evaluated per request.
+
+### Public API (`services`)
+
+| Function | Does |
+| --- | --- |
+| `report(user, chat_id, message_id=, reason=, note=)` | anyone who may read the chat (a member, a reading parent, a child), not staff; `(row, created)`, a repeat returns the open report |
+| `my_reports(user, chat_id)` | the caller's own reports as `{id, message_id, status: open\|closed}` |
+| `unsend_message(user, chat_id, message_id)` | the author, within `UNSEND_WINDOW` (10 minutes) |
+| `my_suspension(user)` | whether the caller is suspended, and until when |
+| `staff_report_queue`, `staff_report_rows`, `staff_get_report`, `staff_reported_messages` | the staff reads; a chat opens only while it has an open report, otherwise `NotFoundError` |
+| `staff_resolve`, `staff_suspend`, `staff_lift` | the staff writes, recorded on the rows themselves |
+| `blank_unsent_messages`, `purge_moderation_records`, `retention_hold_chat_ids` | retention, run by `messaging.tasks`; the hold is `msg-retention`'s to honour |
+
+### API (all under `/api/v1/messaging/`)
+
+| Method and path | Who |
+| --- | --- |
+| `POST chats/<id>/reports/` `{message_id?, reason, note?}` | a reader, not staff; 201 or 200 for a repeat; throttle `chat-report` (10/hour in `base.py`, raised in `local.py` and `test.py`) |
+| `GET chats/<id>/reports/mine/` | the same |
+| `POST chats/<id>/messages/<mid>/unsend/` | the author, within 10 minutes |
+| `GET suspension/` | the caller's own state |
+| `GET staff/reports/?status=open\|closed` | `IsStaff`; an audit row names every reporter and reported person listed |
+| `GET staff/reports/<id>/`, `GET staff/reports/<id>/messages/` | `IsStaff`; 404 once the chat has no open report; an audit row per read naming both members |
+| `POST staff/reports/<id>/resolve/` | `IsStaff`; 409 if already closed |
+| `POST staff/suspensions/`, `POST staff/suspensions/<id>/lift/` | `IsStaff`; the target must be a member of the report's chat; never staff |
+
+The message payload gains `unsent`; the polling form gains `unsent_ids` (ids unsent in the last
+hour); `unread_count` stops counting unsent messages. Staff audit actions:
+`messaging.staff_report_queue_viewed`, `messaging.staff_reported_chat_viewed`,
+`messaging.staff_reported_messages_viewed`. Every staff GET writes its `platform.StaffRead` row
+in the request's transaction, and fails with no body if it cannot (ADR-0069 rule 7). The
+reported person is never told, and the reporter sees only a status.
+
+### Personal data (ADR-0023)
+
+- **What:** who reported whom, about which message, the reason and note, a copy of the reported
+  message's text, staff outcomes and notes, suspensions, and when a message was unsent.
+- **Why:** safeguarding children and adults in teacher and family chat.
+- **How long:** an unsent body is blanked 30 days after unsend (kept while its chat has an
+  open report). A report with its snapshot and notes is deleted 12 months after it was
+  resolved. A suspension is deleted 12 months after it ended or was lifted, whichever was
+  first. A chat with an open report, or one resolved in the last 12 months, is held from
+  `msg-retention`'s purge. Staff reads stay ADR-0069's 12 months.
+- **Who sees it:** the reporter sees their own report's status; staff see the queue and, while
+  a report is open, the chat; the reported person sees nothing; a suspended person sees that
+  they are suspended and until when.
+- **Hooks** (`messaging.reports`, `personal_data_reports.py`): export returns the reports the
+  person filed and their own suspensions, not reports about them, and not staff's notes. Erase
+  runs first (order 100, as billing's does) and is refused with `erasure_on_hold` while a
+  report about the person is open, without saying why; otherwise it blanks the note and
+  snapshot of the reports they filed. The existing `messaging.chats` erase also blanks unsent
+  bodies, since they are the person's own messages.
+
+### Tasks
+
+`messaging.blank_unsent_messages` (30 days) and `messaging.purge_moderation_records` (12
+months) are idempotent and batched. **They ship without beat entries**: the blue-green rule
+deploys a task name one release before anything enqueues it, so the entries follow in a stacked
+release (`ISSUES.md`).
+
+### Dashboard
+
+Member side (`features/messaging`): a `ReportDialog` for a message or the whole chat, Report
+and Unsend on `MessageItem` (Unsend only on the caller's own message younger than 10 minutes,
+and the button goes by itself as the window passes), "Message unsent" in the unsent message's
+place for both sides, a state chip on a reported message ("Reported", then "Closed"), "Report
+this chat" in the thread header, and a `SuspendedNotice` above the chat list. Errors are
+chosen by `error_code`. Staff side (`features/admin/messaging`, routes `/staff/reports` and
+`/staff/reports/$reportId`, the lazy `staffMessaging` catalogue): the queue with Open and
+Closed views, the review with the report, the members, the thread (unsent messages marked, the
+reported one highlighted), Dismiss and Action taken, Suspend and Lift. Resolving replaces the
+page with a confirmation and reads nothing more, because the chat answers 404 once its last
+open report is closed. Staff reads are never refetched on focus: each one is audited.
+
+### Tests
+
+Backend: the policy table rows for `member_suspended`, the access matrix with a suspended
+member, `test_unsend.py`, `test_reports.py`, `test_suspension.py`, `test_staff_api.py`
+(non-staff 403 on every route, the audit rows and their subjects, a failing `record` failing
+the request under `transaction=True`), `test_personal_data_reports.py` and `test_retention.py`.
+Every regression test was mutation-checked. End to end, `dashboard/e2e/msg-moderation.spec.ts`:
+a report persists after reload; staff review, resolve, and the guardian sees it closed; an
+unsend seen by the other side after a reload; the review in Arabic at 320px in both themes with
+axe. Suspension is covered by unit tests only, because it would make the shared seeded chats
+read-only for every other spec.
+
 ## Tests
 
 - `test_access_matrix.py`: every caller by every chat by list, read, post and mark-read, plus
@@ -160,5 +275,6 @@ The dashboard consumes the API above and adds no endpoint. Transport is **pollin
 
 ## Not here
 
-Attachments, push, notifications, reports, staff reads, unsend, the purge, group chats,
-editing, and the privacy notice.
+Attachments, push, notifications (to staff or to a reporter), self-serve blocking, the retention
+purge itself (`msg-retention`, which honours `retention_hold_chat_ids`), group chats, editing,
+and the privacy notice.

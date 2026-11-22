@@ -275,3 +275,27 @@ review is recorded in `ISSUES.md` and on the setup-and-deployment checklist.
 - **Q7. Report reasons** (English, Arabic to `hg-arabic-review`). Recommended: "Not
   appropriate for a child", "Harassment or bullying", "Asking to talk outside Kaleem or for
   contact details", "Spam or advertising", "Something else".
+
+## Build notes (2026-11-22)
+
+Decisions made while building, none of which changes the owner's answers:
+
+- **Unsent bodies held while a report is open.** `blank_unsent_messages` skips a chat that has
+  an open report, so staff reviewing it still see what was unsent. The 30 days then run on
+  once the report is resolved. Without this the 30-day clock could clear a body in the middle
+  of a review.
+- **The erasure refusal does not say why.** It answers `erasure_on_hold` with "We cannot
+  delete this account right now. Please contact support to continue." because the reported
+  person is never told they were reported.
+- **A suspension's retention clock starts at the earlier of its lift and its end date.**
+- **Erase blanks the note and snapshot of the reports the person filed**, and leaves the
+  reports about them (their messages are blanked by `messaging.chats`; the report row and its
+  snapshot live on the 12-month clock). Counsel's review of Q5 covers this too.
+- **Routes.** One route file, `staff/reports/{-$reportId}.tsx`, serves the queue and the
+  review (as the families pages do); there is no separate `staff/reports.tsx` layout.
+  The staff home loads the `staffMessaging` catalogue as well, because its Reports link reads
+  its label from there.
+- **Reports are not refetched.** Every staff read is audited, so the staff queries do not
+  refetch on focus or reconnect, and resolving a report reads nothing more.
+- **Report reasons** are stored as codes; the English and Arabic labels live in the
+  dashboard catalogues (Arabic is a draft until `hg-arabic-review`).
