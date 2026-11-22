@@ -220,7 +220,7 @@ worker), which leaves `booked` holding nothing:
 1. The teacher assigns "Lesson A". As `booked`, Done on Lesson A, then a reload: it is
    pressed and the course reads "1 of 1 lessons done".
 2. **The unit's required flow:** the teacher, after a reload of the course, sees E2E
-   Booked Student at "1 of 1 lessons done" and "Done on …" for Lesson A.
+   Booked Student at "1 of 1 lesson done" and "Done on …" for Lesson A.
 3. As `guardian`: Lesson A shows "Done", and the page has no Done toggle.
 4. As `booked`: undo, then a reload, and it is not pressed (negative control). The
    teacher then withdraws Lesson A, which restores the seed state.

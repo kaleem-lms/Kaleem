@@ -11,7 +11,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
 
 ### Backend (`kaleem/curriculum/`)
 
-1. [ ] **Column and migration.**
+1. [x] **Column and migration.**
    - Test first, in `tests/test_models.py`: a new assignment has `completed_at is None`.
      In `tests/test_migrations.py`: `0006_lessonassignment_completed_at` exists and
      depends on `0005_lessonassignment`.
@@ -19,7 +19,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
      `LessonAssignment` and run `makemigrations curriculum`. The migration must be a single
      `AddField`, nullable, with no default and no data step.
    - Gate: `backend-gate.sh <wt> kaleem/curriculum/tests/test_models.py kaleem/curriculum/tests/test_migrations.py`.
-2. [ ] **Services.**
+2. [x] **Services.**
    - Tests first, in a new `tests/test_completion_services.py`:
      - `test_complete_sets_the_date` and `test_a_second_complete_keeps_the_first_date`
        (freeze time with two different instants);
@@ -36,7 +36,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
      None` the same way. Add type hints for mypy.
    - Mutation check: drop the `completed_at__isnull=True` filter and the keep-first test
      must go red.
-3. [ ] **Reads carry the state.**
+3. [x] **Reads carry the state.**
    - Tests first:
      - `test_assignment_services.py` gains `test_student_curriculum_carries_completed_at`
        and `test_roster_pairs_carry_completed_at`;
@@ -44,7 +44,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
        unchanged.
    - Then add `completed_at` to the lesson dicts in `get_student_curriculum` and to the
      `_roster` pairs, using `values_list("lesson_id", "student_id", "completed_at")`.
-4. [ ] **API.**
+4. [x] **API.**
    - Tests first, in a new `tests/test_completion_api.py`:
      - `test_put_marks_and_answers_with_the_date`, and `test_delete_undoes_with_204`;
      - `test_writes_require_csrf`;
@@ -63,13 +63,13 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
        stays as it is) and a `completed_at` field on `RosterAssignmentSerializer` in
        `api/serializers.py`.
    - `test_api_versioning_is_enforced.py` covers the route without change.
-5. [ ] **Personal data.**
+5. [x] **Personal data.**
    - Test first, in `tests/test_personal_data.py`: the export row carries `completed_at`,
      null and set. `assert_hooks_honour_contract` for `curriculum.lesson_assignments`
      stays green.
    - Then add `"completed_at"` to `export_lesson_assignments`. Update the module docstring
      line on what the hook covers.
-6. [ ] **Catalogue.** Confirm the `error resource` "Lesson" entry exists in
+6. [x] **Catalogue.** Confirm the `error resource` "Lesson" entry exists in
    `locale/ar/LC_MESSAGES/django.po` (it does at 86140c5). Add no new backend strings
    unless a test proves one is needed. Then run the full `backend-gate.sh <wt>`: migrate,
    makemigrations --check, pytest with coverage at or above the floor, ruff, lint-imports
@@ -77,7 +77,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
 
 ### Dashboard (`src/features/curriculum/`)
 
-7. [ ] **Types, API, hooks.**
+7. [x] **Types, API, hooks.**
    - Tests first:
      - `api.test.ts`: PUT and DELETE go to `lessons/<id>/completion/` with CSRF;
      - `queries.test.tsx`: `useCompleteLesson` and `useUndoLessonCompletion` invalidate
@@ -85,7 +85,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
    - Then, in `schemas.ts`: add `completed_at: string | null` on `RosterAssignment` and a
      new `StudentLesson`, `StudentUnit` pair used by `StudentCourse`. Add the two calls in
      `api.ts` and the two hooks in `queries.ts`.
-8. [ ] **Student toggle.**
+8. [x] **Student toggle.**
    - Tests first, in `StudentLessons.test.tsx`:
      - the toggle has the name `Done: Lesson A` and `aria-pressed="false"`; a press sends
        PUT, then it shows `true`; a second press sends DELETE;
@@ -96,7 +96,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
    - Then implement the toggle beside the `<details>` (never inside `<summary>`), at least
      44 px, using tokens and logical properties.
    - Mutation check: render the toggle for `mine={false}` and the parent test must go red.
-9. [ ] **Teacher progress.**
+9. [x] **Teacher progress.**
    - Tests first, in a new `CourseProgress.test.tsx`:
      - loading, error with retry, no students, and success;
      - per-student "1 of 3 lessons done";
@@ -106,13 +106,13 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
      - In `CourseBuilder.test.tsx`: the "Student progress" `h2` renders.
    - Then build `components/CourseProgress.tsx` (the roster from `useCourseAssignments`
      plus the builder's course tree) and mount it in `CourseBuilder`.
-10. [ ] **Copy.** Add the new keys to `src/locales/en/curriculum.json` and
+10. [x] **Copy.** Add the new keys to `src/locales/en/curriculum.json` and
     `src/locales/ar/curriculum.json` only. Write the Arabic draft and list the keys for
     hg-arabic-review. Then run the full `dashboard-gate.sh <wt>`: tsc, lint, coverage at or
     above the floors, build, and the built-CSS colour check. Read the bundle-budget output:
     the entry chunk must not grow (allowance +3,000 bytes, expected 0). The gate forces
     Node 22.
-11. [ ] **e2e.** Write `e2e/curriculum-completion.spec.ts`: the spec's four flows, serial,
+11. [x] **e2e.** Write `e2e/curriculum-completion.spec.ts`: the spec's four flows, serial,
     `timeout: 40_000`, `retries: 0`.
     - Find lessons by name, never by position.
     - Every assertion follows a reload.
@@ -121,7 +121,7 @@ changes (arch doc, D3 row at ship) go in `meta-cur-lesson-completion`. The owner
     - Run it locally in an e2e port slot with `--workers=1`, after
       `curriculum-assignment.spec.ts`, as CI does.
     - Mutation check: stop sending `completed_at` from the roster, and flow 2 must go red.
-12. [ ] **Docs.** In the meta worktree:
+12. [x] **Docs.** In the meta worktree:
     - `docs/architecture/curriculum.md` gains the column, the services, the route and who
       sees what;
     - at ship, the CLAUDE.md D3 table gains the `curriculum — completion` row (3 flows
