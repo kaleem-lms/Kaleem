@@ -87,7 +87,7 @@ membership is something that happens over time, so it is many rows over time, ne
 ```
 User 1──* LeaderboardMembership
   student        FK User, CASCADE
-  alias_noun     char(32)    validated in Python against ALIAS_NOUNS (a closed list)
+  alias_noun     char(32)    drawn only from ALIAS_NOUNS (a closed list), by construction
   alias_number   PositiveSmallInteger, CHECK 100..999
   status         char: pending_consent | active | ended
   needs_consent  bool        (fixed at join: the student was a minor)
