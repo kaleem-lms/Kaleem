@@ -310,6 +310,9 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Payout runs: no teacher picker for adjustments** (2026-11-22, pay-payout-runs). Staff cannot add an adjustment from the UI for a teacher with no sessions in the run; the API supports it. Add a teacher picker to the staff run page.
+- **Backend pre-commit refuses git's default merge message** (2026-11-22, pay-payout-runs). The conventional-commit hook rejects "Merge remote-tracking branch ...", so merges in backend need an explicit `chore: merge ...` message.
+
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser
