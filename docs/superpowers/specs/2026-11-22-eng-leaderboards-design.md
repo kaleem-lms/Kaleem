@@ -145,7 +145,7 @@ Arabic catalogue entry.
 
 | Method and path | Who | Result |
 | --- | --- | --- |
-| `GET leaderboard/membership/` | student | `{status: none\|pending_consent\|active, alias, can_join, blocked_reason: null\|"needs_parent"}` |
+| `GET leaderboard/membership/` | student | `{status: none\|pending_consent\|active, alias, can_join, blocked_reason: null\|"needs_parent", needs_consent}` |
 | `POST leaderboard/membership/` | student | 201 (`active` or `pending_consent`). 403 `leaderboard_needs_parent`. 409 `leaderboard_already_member`. |
 | `DELETE leaderboard/membership/` | student | 204. It leaves or cancels a request, and is idempotent. |
 | `GET leaderboard/?board=all\|level` | active member | `{board, month, too_few, entries: [{rank, alias, points, is_me}], me: {rank, points}\|null}`. 403 `leaderboard_not_member`. 400 `validation_error` for an unknown board. |
@@ -343,3 +343,21 @@ slot. Human gates: `hg-arabic-review` (the alias nouns and all copy). The merge 
   whichever lands second renumbers.
 - **Bundle.** The dashboard's initial-JS allowance for this unit is +3,000 bytes (the lazy
   `/leaderboard` route and the lazy `leaderboard` namespace). The gate runs on Node 22.
+
+## Amendments made while building
+
+- **`needs_consent` on `GET` and `POST leaderboard/membership/`.** The flow says **Join** becomes
+  **Ask my parent** for a minor, but the response in the first draft could not say who is a
+  minor (`can_join` is true for both). The field is the caller's own age band as a boolean,
+  true when the student is under 18 or has no birthdate. It adds no one else's data and no
+  birthdate. Without it the page would have had to guess from the response to a join it had
+  not made yet.
+- **A minor's lapsed membership reads as `pending_consent`.** When the consenting parent is
+  erased or unlinked, the row keeps `status = active` in the table but both the student's and
+  the parent's views read it as `pending_consent`, and a linked parent may approve it again.
+  The board never counts it. This is the lapse rule above, spelled out.
+- **Where the alias nouns live.** The nouns are in `locales/{en,ar}/leaderboard.json`
+  under `alias.<key>`; the closed list lives in `engagement/leaderboard.py::ALIAS_NOUNS`. The
+  dashboard falls back to the key as sent for a noun its build does not know, so adding a noun
+  to the list never shows a raw `alias.xyz`. Adding one still needs its Arabic entry
+  (`hg-arabic-review`).

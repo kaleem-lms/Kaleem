@@ -23,7 +23,7 @@ guard named below: revert the line, see red, restore it.
 
 ### Backend
 
-1. [ ] **Identity: `get_adult_user_ids`.**
+1. [x] **Identity: `get_adult_user_ids`.**
    - Tests first, in `identity/tests/test_services.py`:
      - `test_adult_on_18th_birthday`
      - `test_not_adult_day_before`
@@ -34,7 +34,7 @@ guard named below: revert the line, see red, restore it.
      `filter(id__in=..., birthdate__lte=cutoff)`. It returns a set and never returns the
      birthdate.
 
-2. [ ] **Model and migration.**
+2. [x] **Model and migration.**
    - Tests first, in `engagement/tests/test_models.py`:
      - `test_one_open_membership_per_student` (an IntegrityError on a second pending or
        active row; an `ended` row plus a new row is fine)
@@ -50,7 +50,7 @@ guard named below: revert the line, see red, restore it.
    - Personal-data guard: `tests/test_personal_data_hooks_cover_every_model.py` goes red until
      step 6 registers the model. That is expected.
 
-3. [ ] **Membership service** (`engagement/leaderboard.py`).
+3. [x] **Membership service** (`engagement/leaderboard.py`).
    - Tests first, in `engagement/tests/test_leaderboard_membership.py`:
      - `test_adult_joins_active`
      - `test_no_birthdate_child_with_parent_goes_pending`
@@ -72,7 +72,7 @@ guard named below: revert the line, see red, restore it.
        exceptions with its `error_code`. No bare `except`: catch `IntegrityError` only, around
        the alias insert.
 
-4. [ ] **Board service.**
+4. [x] **Board service.**
    - Tests first, in `engagement/tests/test_leaderboard_board.py`:
      - `test_month_boundary_utc` (points at 23:59:59.999999 on the last day are out; points
        at 00:00 on the first day are in)
@@ -94,7 +94,7 @@ guard named below: revert the line, see red, restore it.
    - The constants live at the top of the module and are each named by a test:
      `MIN_BOARD_SIZE = 5`, `TOP_N = 10`.
 
-5. [ ] **API.** These go in `engagement/api/{views,serializers,urls}.py`, mounted under the
+5. [x] **API.** These go in `engagement/api/{views,serializers,urls}.py`, mounted under the
    existing `engagement/` include.
    - Tests first, in `engagement/tests/test_leaderboard_api.py`:
      - one test per row of the spec's API table, asserting `error_code`
@@ -111,7 +111,7 @@ guard named below: revert the line, see red, restore it.
        files are committed (as in the existing file).
      - `tests/test_api_versioning_is_enforced.py` stays green with no allowlist change.
 
-6. [ ] **Personal data.**
+6. [x] **Personal data.**
    - Tests first, in `engagement/tests/test_personal_data.py`:
      - `assert_hooks_honour_contract("engagement.leaderboard", ...)`
      - `test_export_student_rows_no_ids`
@@ -121,7 +121,7 @@ guard named below: revert the line, see red, restore it.
    - Code: `export_leaderboard` and `erase_leaderboard` in `engagement/personal_data.py`,
      registered alongside `engagement.points`.
 
-7. [ ] **e2e fixtures.**
+7. [x] **e2e fixtures.**
    - Add the accounts in `identity/management/commands/seed_e2e.py` (a shared file; append
      only):
      - `e2e.lb.adult@` (adult birthdate, never a member at seed time);
@@ -134,13 +134,13 @@ guard named below: revert the line, see red, restore it.
    - Add one line to `config/e2e_seeds.txt`.
    - Test: `engagement/tests/test_seed_e2e_engagement.py` (runs twice, same state).
 
-8. [ ] **Full backend gate**: `_tools/backend-gate.sh "${WT}"`, which runs migrate,
+8. [x] **Full backend gate**: `_tools/backend-gate.sh "${WT}"`, which runs migrate,
    `makemigrations --check`, pytest with coverage, ruff, ruff format and lint-imports. mypy
    runs in CI; run it locally if the gate image has it. Do not touch `fail_under`.
 
 ### Dashboard
 
-9. [ ] **Schemas, queries and catalogue.**
+9. [x] **Schemas, queries and catalogue.**
    - `src/features/engagement/schemas.ts` (zod) and `queries.ts` (TanStack Query; the
      mutations invalidate membership and board).
    - `locales/{en,ar}/leaderboard.json`, holding the copy and the alias nouns under
@@ -153,7 +153,7 @@ guard named below: revert the line, see red, restore it.
        namespace
      - `i18n-namespaces.test.ts`, which must stay green (no static import)
 
-10. [ ] **Leaderboard page.**
+10. [x] **Leaderboard page.**
     - Add `src/routes/_authed/leaderboard.tsx`, whose loader awaits
       `loadNamespace("leaderboard")`, and `-pages/LeaderboardPage.tsx`.
     - Tests first, in `leaderboard.test.tsx`:
@@ -165,7 +165,7 @@ guard named below: revert the line, see red, restore it.
     - The alias is rendered as `t("alias.<noun>")` and `Intl.NumberFormat(lng)` on the
       number.
 
-11. [ ] **Nav.**
+11. [x] **Nav.**
     - Add the `Trophy` item with `requires: "student"` to `src/features/shell/nav.ts` (a
       shared file; a conflict is resolved by merge, never by dropping the other unit's
       item).
@@ -174,13 +174,13 @@ guard named below: revert the line, see red, restore it.
     - **Grep the e2e suite for nav item counts** (as with the call bar) and update any that
       hardcode one.
 
-12. [ ] **Family consent.**
+12. [x] **Family consent.**
     - `src/features/engagement/components/ChildLeaderboardConsent.tsx`, rendered per child
       in `Family.tsx`. The `/family` loader also loads `leaderboard`.
     - Tests first: none, pending (approve, decline), active (remove behind a `Dialog`), and
       the 404 path.
 
-13. [ ] **e2e.**
+13. [x] **e2e.**
     - Write `e2e/accounts/engagement.ts` and `e2e/leaderboard.spec.ts` with the spec's 2
       flows.
     - Flow 1 asserts the alias row and `expect(page.locator("body")).not.toContainText(name)`
@@ -191,20 +191,20 @@ guard named below: revert the line, see red, restore it.
     - Add `/leaderboard` to the existing sweeps where they list authed routes: `reflow`,
       `touch-targets` and the rendered-contrast routes, if those specs enumerate routes.
 
-14. [ ] **Full dashboard gate**: `_tools/dashboard-gate.sh "${WT}"` (Node 22). It runs tsc,
+14. [x] **Full dashboard gate**: `_tools/dashboard-gate.sh "${WT}"` (Node 22). It runs tsc,
     lint, coverage, build, the bundle budget and the built-CSS check. The initial JS must
     grow by 3,000 bytes or less against `origin/main`; quote both numbers in the hand-back.
 
 ### Meta
 
-15. [ ] **Docs.**
+15. [x] **Docs.**
     - Add the D3 table row "`engagement` — leaderboards ✅ 2 flows" to `CLAUDE.md`, saying
       what the flows do not prove (no real-browser check of a minor's own sign-in path
       beyond the seeded child).
     - Add a leaderboard section to `docs/architecture/engagement.md`.
     - Add the ISSUES line for parent notification of requests, owed to the `ntf` stream.
 
-16. [ ] **Hand-back.**
+16. [x] **Hand-back.**
     - `git merge --no-edit origin/main` in each worktree (never rebase), then re-run both
       full gates.
     - Run `gitleaks-range.sh` and the floor-touch grep (runbook section 3).

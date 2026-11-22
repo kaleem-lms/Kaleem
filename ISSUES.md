@@ -183,6 +183,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
+- **The privacy notice and DPIA do not yet cover the leaderboard (found 2026-11-22,
+  eng-leaderboards).** Students who opt in are shown to each other under a generated alias with
+  their month's points, and a minor joins only with a parent's recorded approval. The data, who
+  sees it and how long it is kept are in `docs/architecture/engagement.md`. The owner deferred
+  legal work, so the unit merges without it: `msg-privacy-docs` adds a DPIA addendum and the
+  notice text, counsel reviews them (`hg-counsel-review`). Before real users.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
@@ -309,6 +316,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - Dunning UX beyond mirroring `past_due` (retry/notice flow) is deferred.
 
 ## Someday
+
+- **A parent is not told when their child asks to join the leaderboard (found 2026-11-22,
+  eng-leaderboards).** They see the request only by opening the Family page. A notification
+  belongs to the `ntf-*` stream: the request is `engagement.LeaderboardMembership` in status
+  `pending_consent`, and the unit would add an event for it.
+- **The leaderboard's alias nouns and all of its copy, in both languages, are drafts until
+  `hg-arabic-review`** (`dashboard/src/locales/{en,ar}/leaderboard.json`).
 
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
