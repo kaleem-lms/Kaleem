@@ -63,8 +63,10 @@ It imports no producer. Producers fill the registry from their own `ready()`.
 ### Depended on by
 
 Six producers, by ADR-0059: scheduling, billing, assessment, curriculum, content and
-messaging. None calls it yet. identity, platform, engagement and analytics may not. A
-mirror contract per producer forbids `kaleem.notifications.models`.
+messaging. **Scheduling is the first to call it** (`ntf-booking-notifications`, below); the
+other five do not yet. identity, platform, engagement and analytics may not. A mirror contract
+per producer forbids `kaleem.notifications.models`; scheduling's lets its own tests through,
+so the close-out matrix can read the rows.
 
 ## How `notify()` works
 
@@ -123,10 +125,38 @@ gets `True`, and a second call changes nothing.
 
 `purge_expired(now=None)` deletes notifications older than 90 days in batches of 1,000
 (deliveries cascade) and returns how many it deleted. Idempotent. The Celery task
-`kaleem.notifications.tasks.purge_expired_notifications` wraps it. **It has no beat entry**:
-a task name is deployed one release before anything enqueues it. **The first producer unit to
-merge adds `notifications-purge-expired` to `CELERY_BEAT_SCHEDULE`** in a slot the conductor
-assigns. Until then nothing writes a row.
+`kaleem.notifications.tasks.purge_expired_notifications` wraps it and runs daily at 04:53 UTC
+as the beat entry `notifications-purge-expired`, added by `ntf-booking-notifications` as the
+first producer. Its sibling `notifications-sweep-pending-email` (the email sweep) runs at
+minutes 5, 15, ... 55, never on the `:00` of the event bus's `*/10` sweep.
+
+## Producers and their kinds
+
+Kinds are registered from the producer's `AppConfig.ready()`, and the email body of each is a
+template in the producer's own app at `templates/notifications/email/kinds/<kind>.{txt,html}`.
+Without one the email says only "Open kaleem to see the details."
+
+### scheduling (`ntf-booking-notifications`)
+
+Spec `2026-11-22-ntf-booking-notifications-design.md`. `kaleem/scheduling/notices.py` holds the
+registrations and one helper per trigger; `booking.py` calls them inside the booking's
+transaction. The recipients are the PARTIES to the session (its teacher, its student and every
+parent linked to the student) except the person who acted. No body carries a name, and every
+link is `/schedule`.
+
+| Kind | Sent by | Mandatory | Param | Dedupe key |
+| --- | --- | --- | --- | --- |
+| `scheduling.weekly_time_booked` | `claim_slot` | no | `weekly_at` | `slot:{id}:booked` |
+| `scheduling.session_cancelled` | `cancel_session` | **yes** | `starts_at` | `session:{id}:cancelled` |
+| `scheduling.weekly_time_ended` | `end_slot` (and `end_slot_as_family`) | **yes** | `weekly_at` | `slot:{id}:ended` |
+| `scheduling.session_rebooked` | `reschedule_session` | no | `starts_at` | `session:{new id}:rebooked` |
+| `scheduling.session_missed` | `_close_out`, step 9, `student_absent` only | no | `starts_at` | `session:{id}:missed` |
+
+`session_missed` goes to the student and their parents only. A session closed as held sends
+nothing. Ending a weekly time sends ONE `weekly_time_ended`: the cancellation notice is sent
+from `cancel_session`, not from `_apply_cancellation`, which `end_slot` calls once per future
+session. `weekly_at` is the slot's next occurrence, one instant that each recipient sees as a
+weekday and time in their own zone.
 
 ## Tests
 
@@ -134,7 +164,9 @@ assigns. Until then nothing writes a row.
 services, personal data and retention. `test_notify_concurrency.py` runs two real threads on a
 barrier through `notify()` with one key and asserts one row, one delivery and one dispatch; it
 goes red with the unique constraint removed. The root `tests/test_notifications_producer_edges.py`
-pins the producer set. e2e: none, because this unit has no user-facing behaviour.
+pins the producer set. `test_beat_schedule.py` pins the two beat entries. e2e: none for
+`ntf-core` itself, which has no user-facing behaviour; the first producer's flow is
+`booking-notices.spec.ts`.
 
 ## Not here
 
@@ -142,5 +174,5 @@ pins the producer set. e2e: none, because this unit has no user-facing behaviour
   (`ntf-email-foundation`), and the push sender (a follow-up unit; `ISSUES.md`).
 - The feed API and bell (`ntf-inapp-feed`), the preferences UI and unsubscribe
   (`ntf-preferences`), reminder scheduling (`ntf-reminders`).
-- Every concrete kind and its `notify()` call: the producer units.
+- Every concrete kind and its `notify()` call: the producer units, listed above as they land.
 - WhatsApp and SMS (`D-ntf-channels`: not in v1).

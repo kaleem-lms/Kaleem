@@ -64,16 +64,18 @@ their own action, because the screen already confirmed it.
   `lb-recurring-dst-anchoring`'s concern, not this unit's.
 
 **Copy.** These are English drafts. The Arabic entries go to `hg-arabic-review`, which
-holds spec closure, not the merge. The title is the subject line and the in-app item. The
-body sits in the email only, because `ntf-inapp-feed` exposes no params.
+holds spec closure, not the merge. **The wording says "session", not "lesson"**:
+`dec-cur-terminology` settled that a live, booked occurrence is a session everywhere a user
+meets one, and the first draft of this table said "lesson". The title is the subject line and
+the in-app item. The body sits in the email only, because `ntf-inapp-feed` exposes no params.
 
 | Kind | Title | Email body |
 | --- | --- | --- |
-| `weekly_time_booked` | A weekly lesson time was booked | Your weekly lesson is on {weekday} at {time} ({zone}). |
-| `session_cancelled` | A lesson was cancelled | The lesson on {date} at {time} ({zone}) was cancelled. |
-| `weekly_time_ended` | A weekly lesson time was ended | The weekly lesson on {weekday} at {time} ({zone}) has ended, and its upcoming lessons were cancelled. |
-| `session_rebooked` | A lesson was booked | A one-off lesson was booked for {date} at {time} ({zone}). |
-| `session_missed` | A lesson was marked as missed | The lesson on {date} at {time} ({zone}) was marked as missed. It still counts toward this cycle. |
+| `weekly_time_booked` | A weekly time was booked | Your weekly session is on {weekday} at {time} ({zone}). |
+| `session_cancelled` | A session was cancelled | The session on {date} at {time} ({zone}) was cancelled. |
+| `weekly_time_ended` | A weekly time was ended | The weekly session on {weekday} at {time} ({zone}) has ended, and its upcoming sessions were cancelled. |
+| `session_rebooked` | A session was booked | A one-off session was booked for {date} at {time} ({zone}). |
+| `session_missed` | A session was marked as missed | The session on {date} at {time} ({zone}) was marked as missed. It still counts toward this cycle. |
 
 **Failure cases.** Each is decided by `ntf-core` or `ntf-email-foundation`, and none of
 them fails the booking request:
@@ -168,22 +170,32 @@ not used. ADR-0059 chose direct calls so that the notice commits with the bookin
   - the subject is the title;
   - the time is in the recipient's zone (Africa/Cairo in one case and UTC in the other);
   - the Arabic version has `dir="rtl"` and an Arabic month name;
-  - **neither part contains the other party's name or email address.** This test must go
-    red if a template prints `{{ user }}`.
+  - **neither part contains the other party's name or email address.** `{{ user }}` is not
+    in the email's template context, so a template that printed it would print nothing and
+    this rendered check would stay green. The guard that can go red is a second test: no
+    kind body may read anything from the template context but `params`. It goes red if a body
+    reaches for `{{ user.full_name }}`.
 - **Catalogs:** `tests/test_translation_catalogs.py` passes with the new scheduling msgids.
-- **Beat:** both entries are present and name the existing tasks.
+- **Beat:** both entries are present, name the existing tasks and sit in the slots the
+  conductor assigned (`notifications-purge-expired` daily at 04:53 UTC;
+  `notifications-sweep-pending-email` at minutes 5, 15, ... 55).
 - **Gates:** `lint-imports` with the one pre-approved ignore, `mypy .`, ruff, and the
   coverage floor (set by the conductor).
+
+**Seeds that now send mail.** The e2e seeds, `seed_staging_pool_lessons` and
+`seed_load_scheduling` all call `claim_slot`. The pool domain is suppressed. The load harness
+runs only in a private local stack (its seed refuses any database whose name lacks
+`loadtest`, and its accounts are on `.test`), so it needs no suppression.
 
 **e2e (D3)** is one flow in `dashboard/e2e/booking-notices.spec.ts`. Its time budget is
 about 15 s. It has its own pair of accounts, seeded by `seed_e2e_booking_notices`:
 
 1. Clear the teacher's mailpit inbox. The student cancels their farthest lesson on
    `/schedule`.
-2. Mail to the teacher arrives with the subject "A lesson was cancelled". Its text names
+2. Mail to the teacher arrives with the subject "A session was cancelled". Its text names
    neither the student nor the teacher and contains no address. It contains the
    `/schedule` link.
-3. The teacher logs in and reloads. The bell shows "A lesson was cancelled", which proves
+3. The teacher logs in and reloads. The bell shows "A session was cancelled", which proves
    the in-app row persisted.
 
 Each half is mutation-checked:

@@ -118,13 +118,17 @@ kaleem.content.services`, because curriculum may now call content and scheduling
 curriculum; a direct `scheduling -> content` import still breaks it.
 
 **No other module imports scheduling today.** It is wired in only from `config` (the API
-router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The roadmap's planned
-`scheduling -> notifications` edge does not exist yet; `ntf-*` opens it.
+router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The roadmap's
+`scheduling -> notifications` edge exists since `ntf-booking-notifications`: scheduling calls
+`kaleem.notifications.services` (ADR-0059) and only that. The mirror contract `scheduling does
+not reach past notifications' public API` forbids `notifications.models`, and exempts
+scheduling's own tests (the close-out matrix reads the rows).
 
 ### Does not do
 
-- **Notifications.** Nothing emails or pushes about a match, a cancellation or a reminder. That
-  is `ntf-*` work, and the producers will call `notifications`.
+- **Most notifications.** Five booking notices exist (see "Notices", below). Nothing yet
+  emails or pushes about a match, a reminder, a teacher no-show or a report; those are other
+  `ntf-*` units, and each calls `notifications` the same way.
 - **Trials.** Dropped in ADR-0046. The roadmap's old `TrialRequest` / `TrialSession` entry is stale.
 - **Group lessons.** A room holds exactly two participants (ADR-0034).
 - **Session reports and ratings.** `assessment`.
@@ -389,8 +393,9 @@ dec-lesson-outcomes. `completed` means "closed out", and `Session.outcome` says 
   (1) lock the row, (2) the actor is the lesson's teacher (403), (3) the lesson is `scheduled`
   (409), (4) the window (409, a message per side), (5) write status, outcome and
   `outcome_recorded_at`, (6) the earning line, written through `billing.services.record_lesson_earning` in this same transaction (ADR-0066; billing decides what the outcome earns), (7) end the
-  lesson's rooms, (8) publish `scheduling.session_completed` (the domain event bus, below;
-  *notices are still reserved for the notification units*). The refusal order is the order of steps 2 to 4, so a non-party learns
+  lesson's rooms, (8) publish `scheduling.session_completed` (the domain event bus, below),
+  (9) when the outcome is `student_absent`, `notices.session_missed` tells the student and their
+  parents (a lesson closed as held sends nothing). The refusal order is the order of steps 2 to 4, so a non-party learns
   nothing about another person's lesson. Each later unit adds its step in its slot and extends
   `tests/test_close_out_matrix.py`, the one table of action x actor x prior status x clock.
 - **Closing ends the call.** The window opens at the start, so a teacher can close a lesson
@@ -469,6 +474,38 @@ names).
 - Pinned by `tests/test_events.py` (payloads) and the `events` column of
   `tests/test_close_out_matrix.py` (which type each of the 216 cells publishes, `()` for every
   refusal).
+
+## Notices
+
+Files: `notices.py`, `booking.py`, `templates/notifications/email/kinds/`. Spec
+`2026-11-22-ntf-booking-notifications-design.md`. Scheduling is `notifications`' first producer
+(ADR-0059): `SchedulingConfig.ready()` registers five kinds, and `booking.py` calls one helper per
+trigger inside the booking's own transaction, so the notice commits with the booking and a
+rollback sends nothing. Delivery (in-app row, then email on commit) is `notifications`'; the full
+table of kinds, dedupe keys and parameters is in `notifications.md`.
+
+- **Who is told.** The parties to the session (its teacher, its student, every parent linked to
+  the student) except the person who acted, whose own screen already confirmed it.
+  `notices.parties()` is the one place that rule is written.
+- **One notice per action.** `cancel_session` notifies; `_apply_cancellation` does not, because
+  `end_slot` calls it for every future session and the family must hear about one ending once,
+  as `weekly_time_ended`.
+- **Mandatory.** `session_cancelled` and `weekly_time_ended` ignore the person's switches
+  (`D-ntf-mandatory-kinds`). The other three can be switched off once `ntf-preferences` ships.
+- **No names, structurally.** The kinds' params are `datetime` only, so a name cannot reach the
+  row or the template. A test also fails if a body template reads anything but `params`. Copy
+  says "session", never "lesson" (`dec-cur-terminology`). The Arabic is a draft held for
+  `hg-arabic-review`.
+- **Time.** `weekly_at` is the slot's next occurrence, one instant, shown in each recipient's
+  zone as a weekday and a time. Its DST behaviour is `lb-recurring-dst-anchoring`'s.
+- **Not notified:** sessions the nightly `generate_sessions` creates, a session closed as held,
+  and `teacher_absent`.
+- **Seeds now send mail.** `seed_e2e_*` call `claim_slot`, so each e2e booking writes notices and
+  one email to mailpit. `seed_staging_pool_lessons` is on the suppressed pool domain.
+  `seed_load_scheduling` runs only in the load harness's private local stack (the seed refuses
+  any database whose name lacks `loadtest`), whose accounts are on `.test` and which has no
+  mail host, so it needs no suppression.
+- **e2e:** `booking-notices.spec.ts` (see the D3 table in `CLAUDE.md`).
 
 ## Rooms
 
@@ -670,6 +707,7 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `sync_match_requests` | management command | By hand, for staff. Production never strictly needs it: the same reconcile runs on read |
 | `seed_e2e_matching` | management command | Fixture for the e2e suite; separate from identity's `seed_e2e` because identity may not import curriculum or billing |
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
+| `seed_e2e_booking_notices` | management command | Fixture for the booking-notices flow: one student, one teacher, a weekly time with four sessions |
 
 Beat times are crontab hours in the Celery timezone, which `config/settings/base.py` sets from
 `TIME_ZONE` (UTC). The task bodies stay thin wrappers so the logic is testable without a broker
@@ -766,13 +804,14 @@ runs, which `ship.sh` uses to leave the container alone when nothing it runs cha
 
 ## Deliberately not here
 
-- **Notifications** on match, cancel or reminder (`ntf-*`).
+- **Notifications** on match, reminder, no-show or report (other `ntf-*` units). The five
+  booking notices are in "Notices".
 - **Trials** (ADR-0046) and **group lessons** (ADR-0034).
 - **Moving a single occurrence in place.** A cancelled session's refunded unit can be rebooked
   onto a one-off (see Booking and quota), but an occurrence is never moved: it is cancelled and
   a new session is made (OQ-C2-1 stays unbuilt).
 - **Carrying a unit into the next cycle** (BR-02), and telling the teacher about a rebooked
-  session (`ntf-booking-notifications`).
+  session (built: `session_rebooked`, see "Notices").
 - **Session reports and ratings** (`assessment`). The outcome itself lives here.
 - **Setting `teacher_absent`** and its remedy (`sched-teacher-no-show`).
 - **Teacher earnings** (`billing`).
