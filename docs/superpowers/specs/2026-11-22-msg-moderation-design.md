@@ -116,7 +116,7 @@ in place (`erase_account`), so rows survive an erasure. Not registered in Django
   while a report is open, the chat. The reported person sees nothing. A suspended person
   sees that they are suspended and until when.
 - *Export* (new hook `messaging.reports`): reports the person filed (reason, note, time,
-  status) and their own suspensions (reason, dates). Reports *about* the person are not
+  open or closed, never the outcome) and their own suspensions (reason, dates). Reports *about* the person are not
   exported while open (Q5, counsel). *Erase:* refused while a report naming the person as
   reported is open, the way billing's hook refuses during a live subscription (Q5).
   Otherwise their reports' notes and snapshots are blanked. The existing `messaging.chats`
@@ -296,6 +296,12 @@ Decisions made while building, none of which changes the owner's answers:
   The staff home loads the `staffMessaging` catalogue as well, because its Reports link reads
   its label from there.
 - **Reports are not refetched.** Every staff read is audited, so the staff queries do not
-  refetch on focus or reconnect, and resolving a report reads nothing more.
+  refetch on focus or reconnect, and resolving a report reads nothing more. Each flag is
+  tested on its own, against data made stale, since fresh data is never refetched anyway.
+- **The export shows what the app shows.** A filed report is exported as `open` or `closed`,
+  the same coarse status the reporter sees, so the data export does not reveal whether staff
+  acted against the other person.
+- **The queue's under-18 flag costs one identity query per page**, not one per parent:
+  `identity.services.get_children_birthdates` answers for every parent on the page at once.
 - **Report reasons** are stored as codes; the English and Arabic labels live in the
   dashboard catalogues (Arabic is a draft until `hg-arabic-review`).
