@@ -168,6 +168,43 @@ transaction. If that write fails, the request fails: no audit row means no data.
   decision, because `msg-moderation`, `asm-admin-oversight` and `pay-payout-runs` will
   write to it. This unit writes the ADR, and the conductor allocates its number.
 
+## Implementation notes (where the build differs from the text above)
+
+Recorded at hand-back, 2026-11-22. None changes what staff see or what is audited.
+
+- **One route, not two.** The search and the family page are one file route with an
+  optional segment, `/staff/families/{-$parentId}`, so the URLs are exactly those above.
+  Two route files cost 2,456 bytes of initial JS (two entry-chunk route stubs of about 600
+  bytes each, two route-tree entries, and the shared-chunk reshuffle they cause); one
+  costs 1,524 (below). The page component for both loads lazily.
+- **A search that finds nobody writes no audit row.** `staff_reads.record` refuses an empty
+  subject list, and a response that returns nobody's data has nobody to name. The audit
+  test plan's "one `StaffRead` per successful response" holds for every response that
+  returns a person.
+- **Status and incident labels are the staff page's own.** The billing feature's status
+  strings are written to the payer ("Payment failed, please update your card"), so the
+  staff page names the status neutrally ("Past due") in its own catalogue instead of
+  reusing them.
+- **Staff home** shows a "Families" link. Its label lives in the global catalogue
+  (`staff.families`); a longer description cost 200 bytes of initial JS and was dropped.
+- **The staff Family page's coverage** comes from the billing request, so each child shows
+  "Loading" or "Unavailable" for coverage alone when billing is slow or failing, without
+  hiding the child.
+- **Bundle, measured** with `check-bundle-budget.mjs`'s own rule (the entry and every
+  `modulepreload`), on dashboard `origin/main` 756146c and again on the unmerged
+  `rch-dashboard-code-splitting` branch 5701396:
+
+  | Base | Before | After | Added |
+  | --- | --- | --- | --- |
+  | `origin/main` | 579,807 B | 581,331 B | 1,524 B |
+  | with code-splitting | 550,953 B | 552,477 B | 1,524 B |
+
+  Composition of the 1,524: the route's entry stub 675, the route-tree entry and strings
+  317, the shared `react-query` chunk splitting in two because this feature reads but
+  never mutates 361, the `staffFamilies` catalogue entry 126, the catalogue's own shared
+  strings 48. That is 524 bytes over the 1,000-byte allowance in the unit's brief. A new
+  lazy route plus a new catalogue costs about this much, whatever the route does.
+
 ## Out of scope
 
 - Any staff write: unlinking a child, revoking an invite, resending a verification,

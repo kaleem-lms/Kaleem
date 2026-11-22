@@ -3,7 +3,7 @@
 The cross-cutting module. Every business module may import `kaleem.platform`; platform
 imports none of them (the forbidden contract in `pyproject.toml`, which
 `tests/test_import_contracts_cover_every_module.py` keeps in step with the installed
-modules). Its only tables are the event bus's (`DomainEvent`, `HandledEvent`, below).
+modules). Its only tables are the event bus's (`DomainEvent`, `HandledEvent`, below) and the staff-read audit log's (`StaffRead`, below).
 
 Spec for the personal-data registry: `docs/superpowers/specs/2026-10-18-plat-dsar-registry-design.md`.
 Decision: `docs/adr/0048-export-erase-hook-contract.md`.
@@ -30,6 +30,7 @@ Decision: `docs/adr/0063-domain-event-bus.md`.
 | Personal-data registry | `personal_data.py`, `personal_data_contract.py` | below |
 | Teaching-link port | `teaching.py` | below |
 | Domain event bus | `events.py`, `models.py`, `tasks.py`, `event_probe.py`, `events_personal_data.py`, `management/commands/replay_events.py`, `event_bus_probe.py` | below |
+| Staff-read audit log | `staff_reads.py`, `staff_reads_personal_data.py`, `models.py` (`StaffRead`), `tasks.py` (`purge_expired_staff_reads`) | below |
 
 ## The domain event bus
 
@@ -99,6 +100,37 @@ admin: server code reads it, and the user sees their own rows through the export
 `platform.events` hooks (ADR-0048) export every event whose `user_ids` contains the user
 (`{type, version, occurred_at, payload}`, any counterpart as an id only) and erase them,
 cascading the `HandledEvent` rows.
+
+## The staff-read audit log
+
+Decision: `docs/adr/0069-one-shared-staff-read-audit-log.md`. Spec:
+`docs/superpowers/specs/2026-11-22-adm-families-and-subscriptions-design.md`.
+
+Every staff endpoint that returns a person's data records the read (ADR-0057 puts staff work
+in the dashboard, behind `IsStaff`). One table, `platform.StaffRead`, written by one function:
+
+```python
+from kaleem.platform import staff_reads
+staff_reads.record(request.user.pk, "identity.staff_family_viewed", [parent_id, *child_ids])
+```
+
+- **Row:** `actor_id`, `action` (`<app_label>.<name>`), `subject_user_ids` (GIN-indexed) and
+  `occurred_at`. Ids only: never a name, an email or search text. No foreign keys, so
+  platform imports no business module.
+- **Same transaction as the read.** `ATOMIC_REQUESTS` is on, so a failing `record` fails the
+  request and nothing is returned. `record` refuses a malformed action and an empty subject
+  list; a read that returns nobody has nothing to record, so the view skips the call.
+- **Retention:** 365 days (`staff_reads.RETENTION`). `purge_expired_staff_reads`
+  (`tasks.py`) deletes in batches of 1,000 and is idempotent. It ships with **no beat
+  entry**: the entry (daily, 04:23) lands one release later, per the blue-green rule.
+- **Personal-data registry:** `platform.staff_reads` (`staff_reads_personal_data.py`).
+  Export lists a person's reads as `{action, occurred_at}` and never names the staff member.
+  Erase deletes every row that names the person as subject or as actor.
+- **Who reads it:** nobody in the app. There is no endpoint; the owner reads it through the
+  Django shell on request.
+- **Writers so far:** `identity.staff_family_search`, `identity.staff_family_viewed`,
+  `billing.staff_family_billing_viewed`. Later staff units add an action name and a test, not
+  a table.
 
 ## Access-log policy
 

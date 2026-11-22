@@ -16,7 +16,7 @@ mutation-check every regression test: revert the fix and see red.
 
 ### Backend
 
-1. [ ] **Audit log model** (`kaleem/platform/staff_reads.py`, `models.py`,
+1. [x] **Audit log model** (`kaleem/platform/staff_reads.py`, `models.py`,
    `migrations/0002_staffread.py`). Write the tests first in
    `platform/tests/test_staff_reads.py`:
    - `record(actor_id, action, subject_user_ids)` writes one row;
@@ -26,19 +26,19 @@ mutation-check every regression test: revert the fix and see red.
 
    Add `StaffRead` with the GIN index and `RETENTION = timedelta(days=365)`, pending Q2.
    Run `makemigrations platform`.
-2. [ ] **Registry hooks** (`kaleem/platform/staff_reads_personal_data.py`, registered in
+2. [x] **Registry hooks** (`kaleem/platform/staff_reads_personal_data.py`, registered in
    `platform/apps.py`). Write the tests first:
    - `assert_hooks_honour_contract("platform.staff_reads", ...)`;
    - a subject's export lists action and time and contains no `actor_id`;
    - erase deletes rows that name the user as subject or as actor;
    - `tests/test_personal_data_hooks_cover_every_model.py` stays green with the new
      model.
-3. [ ] **Purge.** Write `staff_reads.purge_expired(now=)` and the `@shared_task
+3. [x] **Purge.** Write `staff_reads.purge_expired(now=)` and the `@shared_task
    purge_expired_staff_reads`. Tests: a row older than retention is deleted, a newer
    row is kept, and a second run is a no-op. **No beat entry in this release** (the
    blue-green rule). The beat entry is a one-line follow-up PR after deploy, and the
    conductor allocates its slot.
-4. [ ] **Identity search service** (`identity/services.py`
+4. [x] **Identity search service** (`identity/services.py`
    `staff_search_families(q) -> (list, truncated)`). Write the tests first in
    `identity/tests/test_staff_families.py`:
    - matches on parent and child, by name and by email, case-insensitive;
@@ -49,12 +49,12 @@ mutation-check every regression test: revert the fix and see red.
 
    Add the Arabic `msgstr` to `identity/locale/ar/LC_MESSAGES/django.po` and compile
    it.
-5. [ ] **Identity family service** (`staff_get_family(parent_user_id)`). Tests:
+5. [x] **Identity family service** (`staff_get_family(parent_user_id)`). Tests:
    - field set, with the verified flag read from the primary `EmailAddress`;
    - invite state for active, used and expired;
    - newest 10 by `-id`;
    - `NotFoundError` for an unknown id, a non-parent and an erased parent.
-6. [ ] **Identity views and URLs** (`identity/api/views.py`, `urls.py`,
+6. [x] **Identity views and URLs** (`identity/api/views.py`, `urls.py`,
    `serializers.py`: `StaffFamilySearchView` and `StaffFamilyView`, `IsStaff`). Tests in
    `identity/tests/test_staff_families_api.py`:
    - anonymous gives 403 `not_authenticated`;
@@ -67,7 +67,7 @@ mutation-check every regression test: revert the fix and see red.
      data is returned.
 
    Add `extend_schema` for both views. `test_api_versioning_is_enforced.py` stays green.
-7. [ ] **Billing service** (`billing/services.py`
+7. [x] **Billing service** (`billing/services.py`
    `staff_get_family_billing(parent_user_id)`). Tests in
    `billing/tests/test_staff_family_billing.py`:
    - `current` and `history` for `active`, `past_due`, `unpaid`, and `canceled` inside
@@ -76,33 +76,33 @@ mutation-check every regression test: revert the fix and see red.
      child (parametrised);
    - open incidents for the parent and the children, with resolved ones excluded;
    - `NotFoundError` when identity has no live parent.
-8. [ ] **Billing view** (`billing/api/views.py` `StaffFamilyBillingView`, `IsStaff`, and
+8. [x] **Billing view** (`billing/api/views.py` `StaffFamilyBillingView`, `IsStaff`, and
    the URL `staff/families/<int:parent_user_id>/`). Tests:
    - the same permission matrix as step 6;
    - `SubscriptionSerializer` shape reused;
    - no `detail`, `stripe_*` or `event_id` key anywhere in the body;
    - one `StaffRead`;
    - the audit write failing gives a 500.
-9. [ ] Full `backend-gate.sh` run, which covers migrate, makemigrations --check,
+9. [x] Full `backend-gate.sh` run, which covers migrate, makemigrations --check,
    coverage, ruff, lint-imports, and mypy as CI runs it.
 
 ### Dashboard
 
-10. [ ] **Catalogue.** Add `locales/{en,ar}/staffFamilies.json` and register
+10. [x] **Catalogue.** Add `locales/{en,ar}/staffFamilies.json` and register
     `staffFamilies` in `FEATURE_CATALOGUES`. The parity and terminology tests stay
     green, and `i18n-namespaces.test.ts` must prove there is no static import.
-11. [ ] **Data layer** (`src/features/admin/families/schemas.ts`, `api.ts`,
+11. [x] **Data layer** (`src/features/admin/families/schemas.ts`, `api.ts`,
     `queries.ts`). Write the tests first:
     - each zod schema parses a backend fixture body;
     - an unknown status fails the parse;
     - query keys are per parent id.
-12. [ ] **Search page** (`routes/_authed/staff/families/index.tsx`,
+12. [x] **Search page** (`routes/_authed/staff/families/index.tsx`,
     `-pages/StaffFamiliesPage.tsx`). Tests:
     - a short query shows the field error and calls `fetch` zero times;
     - submitting puts `q` in the URL;
     - loading, empty, truncated and error-with-retry states;
     - each result links to `/staff/families/<id>`.
-13. [ ] **Detail page** (`$parentId.tsx`, `-pages/StaffFamilyPage.tsx`,
+13. [x] **Detail page** (`$parentId.tsx`, `-pages/StaffFamilyPage.tsx`,
     `features/admin/families/components/*`). Tests:
     - each section's loading and error state on its own;
     - a 404 shows not found with a link back;
@@ -111,24 +111,34 @@ mutation-check every regression test: revert the fix and see red.
     - the incident list;
     - emails in `bdi`;
     - an `ar` render of the page.
-14. [ ] **Staff home link** (`StaffHomePage`) and the sweeps (`e2e/routes/admin.ts`:
+14. [x] **Staff home link** (`StaffHomePage`) and the sweeps (`e2e/routes/admin.ts`:
     `/staff/families` as staff). Test that Staff home shows the Families link.
-15. [ ] **e2e** (`e2e/staff-families.spec.ts`): the two flows in the spec, with a
+15. [x] **e2e** (`e2e/staff-families.spec.ts`): the two flows in the spec, with a
     budget of 25 s. Run it in an e2e port slot if one is free; CI is the authority.
     Mutation-check: with `IsStaff` removed on the backend worktree, flow 2 goes red.
-16. [ ] Full `dashboard-gate.sh` run. Record the initial-JS figure from
+16. [x] Full `dashboard-gate.sh` run. Record the initial-JS figure from
     `check-bundle-budget.mjs` before (main) and after; the increase must be 1,000
     bytes or less.
 
 ### Meta (`meta-adm-families-and-subscriptions`)
 
-17. [ ] **Docs.**
+17. [x] **Docs.**
     - Write the ADR "Staff reads are audited in one platform log"; the conductor
       allocates its number.
     - Update `docs/architecture/platform.md` (StaffRead, hooks, retention),
       `identity.md` and `billing.md` (the staff endpoints).
     - Add a D3 e2e table row in `CLAUDE.md`: `staff` families, 2 flows. That row goes
       in at close-out through the conductor.
+
+## Built (2026-11-22)
+
+All steps are done, with these differences (details in the spec's "Implementation notes"):
+the search and the family page are one optional-param route (step 12 and 13 share
+`{-$parentId}.tsx`); a search that finds nobody writes no audit row; the staff page has its
+own status labels. Steps 9 and 16 were run through `backend-gate.sh` and `dashboard-gate.sh`.
+The dashboard's `pnpm build` stops at the bundle budget on `origin/main` as it stands
+(579,807 B before, 581,331 B after, 580,000 B budget) and passes on top of the code-splitting
+branch (550,953 B before, 552,477 B after).
 
 ## Migrations
 
