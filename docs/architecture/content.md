@@ -174,8 +174,10 @@ The services (`content.services`) return frozen dataclasses, never models:
 Every query filters on `owner_id`, so another teacher's id is the same `not_found` as an id
 that does not exist. Rules: a title of 1 to 200 characters, a description of at most 2,000,
 an `http` or `https` address of at most 2,000 characters (checked again on the way out in the
-dashboard), an active category, and **at most 500 resources per teacher** (reported on
-`title`, counted under a per-owner advisory lock so two concurrent creates cannot both pass).
+dashboard), an active category (an update may keep the one a resource already has after it is
+retired, but not move to one), and **at most 500 resources per teacher** (reported on
+`title`, counted under a per-owner advisory lock so two concurrent creates cannot both pass; a test asserts the lock is taken before the
+insert).
 
 Routes, all under `/api/v1/content/`, teacher profile required (403 `permission_denied`
 otherwise), errors carry `error_code`:

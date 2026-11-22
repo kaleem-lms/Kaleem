@@ -231,7 +231,9 @@ temp directory, never live S3. The fixtures are real files of the right shape
   - The description: 2,001 characters is refused.
   - The URL: `javascript:`, `ftp:` and a relative URL are refused, and so is a URL of 2,001
     characters.
-  - An inactive or unknown category is refused.
+  - An inactive or unknown category is refused, except that an edit naming the category the
+    resource already has is accepted: a retired category stays on its resources, which can
+    still be renamed. The dashboard's edit sends only the fields that changed.
   - `url` on a file is refused.
   - A link's download is 404.
 - **Upload path.**
