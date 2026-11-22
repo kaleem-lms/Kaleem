@@ -185,8 +185,15 @@ Recorded at hand-back, 2026-11-22. None changes what staff see or what is audite
   strings are written to the payer ("Payment failed, please update your card"), so the
   staff page names the status neutrally ("Past due") in its own catalogue instead of
   reusing them.
-- **Staff home** shows a "Families" link. Its label lives in the global catalogue
-  (`staff.families`); a longer description cost 200 bytes of initial JS and was dropped.
+- **Staff home** shows a "Families" link. Its label is `staffFamilies:title`, and the
+  `staffFamilies` catalogue loads on the `/staff` layout route (after the guard) rather than
+  on the families route, so no staff text stays in `common.json`. That saved 97 bytes of
+  initial JS against keeping the label in the global catalogue; a second loader on the staff
+  index instead saved only 17. A longer description cost 200 bytes and was dropped.
+- **The search announces its outcome** (WCAG 4.1.3, found at review): an always-mounted
+  polite status region says how many families were found, that none matched, or that only
+  the first 20 are shown. The empty state has no role, and the truncation notice is a live
+  region inserted at the moment it speaks, which screen readers often skip.
 - **The staff Family page's coverage** comes from the billing request, so each child shows
   "Loading" or "Unavailable" for coverage alone when billing is slow or failing, without
   hiding the child.
@@ -198,12 +205,15 @@ Recorded at hand-back, 2026-11-22. None changes what staff see or what is audite
   | --- | --- | --- | --- |
   | `origin/main` | 579,807 B | 581,331 B | 1,524 B |
   | with code-splitting | 550,953 B | 552,477 B | 1,524 B |
+  | dashboard `origin/main` c7bce31 (code-splitting landed), after review | 550,953 B | 552,380 B | 1,427 B |
 
   Composition of the 1,524: the route's entry stub 675, the route-tree entry and strings
   317, the shared `react-query` chunk splitting in two because this feature reads but
   never mutates 361, the `staffFamilies` catalogue entry 126, the catalogue's own shared
   strings 48. That is 524 bytes over the 1,000-byte allowance in the unit's brief. A new
-  lazy route plus a new catalogue costs about this much, whatever the route does.
+  lazy route plus a new catalogue costs about this much, whatever the route does. The
+  conductor has since raised the per-unit allowance to 3,000 bytes (the 580,000 budget is
+  unchanged); moving the staff-home label out of `common.json` took the unit to 1,427.
 
 ## Out of scope
 
