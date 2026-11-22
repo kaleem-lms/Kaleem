@@ -142,6 +142,12 @@ the bundle budget (a ratchet; raising it needs an ADR). It is imported by path, 
 travels with the lazy routes that use it. Splitting the rest of the barrel is not done
 here (`rch-dashboard-code-splitting` listed it as out of scope).
 
+The barrel is tree-shaken under the `sideEffects` allowlist in the dashboard's
+`package.json`: the entry keeps only the `@/ui` members it imports. A module that runs
+code when it loads (a top-level call, the zod error map, an interceptor) must be added to
+that list, or the bundler may drop it once its export is no longer used.
+`src/lib/side-effects.test.ts` fails and names the file when one is missing.
+
 ### Target size (SC 2.5.8)
 
 The criterion measures the **target** — the region that accepts a pointer — not the ink.
