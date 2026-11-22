@@ -124,10 +124,10 @@ gets `True`, and a second call changes nothing.
 
 `purge_expired(now=None)` deletes notifications older than 90 days in batches of 1,000
 (deliveries cascade) and returns how many it deleted. Idempotent. The Celery task
-`kaleem.notifications.tasks.purge_expired_notifications` wraps it. **It has no beat entry**:
-a task name is deployed one release before anything enqueues it. **The first producer unit to
-merge adds `notifications-purge-expired` to `CELERY_BEAT_SCHEDULE`** in a slot the conductor
-assigns. Until then nothing writes a row.
+`kaleem.notifications.tasks.purge_expired_notifications` wraps it. It runs daily at 04:53 UTC as
+`notifications-purge-expired`, and `sweep_pending_email_deliveries` runs at minutes 5, 15, ... 55
+as `notifications-sweep-pending-email`: `msg-notifications`, the first producer to merge, added
+both entries once the task names had deployed.
 
 ## Tests
 
