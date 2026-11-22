@@ -2,7 +2,7 @@
 name: adm-manual-match
 phase: v1 (wave 2, admin stream)
 modules: [scheduling, curriculum, identity, platform, dashboard admin]
-status: draft
+status: approved (owner, 2026-11-22)
 created: 2026-11-22
 closed: null
 ---
@@ -152,6 +152,19 @@ New strings use `gettext` and get Arabic entries.
 - **Bundle.** Allowance +3,000 bytes of initial JS. Report before and after from the build
   budget line.
 
+## Build notes (conductor, 2026-11-22)
+
+- **Base.** `platform.staff_reads` is not on `main`, so the backend branch is built on the
+  local `feat/adm-families-and-subscriptions` (ADR-0069). The unit lands after it
+  (`merge_after`).
+- **Shared `matching.py`.** `adm-teacher-onboarding` makes matching honour
+  `TeacherProfile.is_in_pool`. Whichever lands second merges `matching.py` and keeps both
+  rules. Because staff eligibility goes through `_passes_hard_filters`, a pool rule added
+  there reaches staff too.
+- **Migration number.** `scheduling/0015` is provisional: `sched-teacher-no-show` also adds
+  `0015`, and whichever lands second renumbers and re-points `dependencies`.
+- **Dashboard bundle.** Allowance +3,000 bytes of initial JS; the gate forces Node 22.
+
 ## Module boundaries
 
 `scheduling` owns the feature. It calls `curriculum.services`, `identity.services` and
@@ -199,20 +212,22 @@ widens. There are no new events: matching notices belong to `ntf-matching-notifi
   - Budget: 25s or less.
 - **D9:** an agent Playwright click-through on staging (`dec-d9-substitute`).
 
-## Open questions (owner approval: changes who teaches a child)
+## Decisions (owner approval: changes who teaches a child)
 
-- **Q1. May staff assign a teacher the matching rule refuses?** For example, a teacher of
+The owner approved the spec and answered Q1-Q3 as recommended on 2026-11-22.
+
+- **Q1. May staff assign a teacher the matching rule refuses?** Answered: **No**, as recommended. For example, a teacher of
   the other gender, or one with no overlapping hours.
   - *Recommended:* **No.** Staff assign only teachers who pass the same rule as a teacher's
     accept. The gender preference is the family's stated wish, and with no overlap no
     lesson can be booked. A student nobody can take stays waiting, marked "No teacher can
     take this student", so staff know to recruit or talk to the family.
 - **Q2. May staff assign a teacher who declined this student, and does the teacher have to
-  agree in the app?**
+  agree in the app?** Answered: **Yes, and no in-app consent**, as recommended.
   - *Recommended:* **Yes, and no in-app consent.** The decline is shown, and staff agree
     it with the teacher outside the platform first. A decline already means "not now"
     rather than a ban (ISSUES, C1: closed as intended).
 - **Q3. Is it acceptable that nobody is notified until `ntf-matching-notifications`
-  ships?** The family sees the teacher on `/account`, and the teacher sees the student in
+  ships?** Answered: **Yes**, as recommended. The family sees the teacher on `/account`, and the teacher sees the student in
   their assignments.
   - *Recommended:* **Yes.** Staff tell the teacher directly.
