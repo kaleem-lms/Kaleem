@@ -111,6 +111,12 @@ All under `/api/v1/messaging/`.
   `{id, name}` for groups, `null` for direct chats). For a group, `counterpart` and `student`
   are `null`. `parent_visible` is true when any current member is under 18 and has a linked
   parent.
+- The chat summary also gains `can_manage` (true only for a group's own teacher, false for
+  every direct chat and every other viewer) and `age_group` (`minor` if any current student
+  is under 18, else `adult`; `null` for a direct chat or a group with no student). Both are
+  built, not in the first draft of this spec. `age_group` is read from the group's current
+  seats, not from the viewer's contacts, so the members dialog can disable a candidate of the
+  other age group even after a member's teaching link ended. The server stays the authority.
 - `GET chats/contacts/` gains `age_group` (`minor` or `adult`) on a teacher's student
   contacts, `null` elsewhere, so the dialog can keep one age group (Q3) instead of failing on
   submit. A teacher is already told which students need a guardian, so this adds little.
