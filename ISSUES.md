@@ -190,6 +190,17 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   originally required it). Before real users: counsel confirms it with the privacy texts
   (`hg-counsel-review`). Also on the programme's setup-and-deployment checklist.
 
+- **Counsel has not reviewed the moderation retention and erasure rules (msg-moderation, owner
+  question Q5).** Staff may read a chat while it has an open report (every read audited,
+  ADR-0069), reports and their text snapshots are kept 12 months after resolution, a reported
+  chat is held from the messaging purge for as long, and erasing an account is refused while an
+  open report names it as the reported person. The legal basis for each is for counsel to
+  confirm together with the privacy texts (`msg-privacy-docs`, `hg-counsel-review`). Legal work
+  is deferred by the owner, so the unit ships without it; **before real users**, counsel's answer
+  is recorded here. If counsel rejects the erasure refusal, the contained change is
+  `messaging/personal_data_reports.py::erase_reports`: keep the reports and blank only the
+  person's notes.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
@@ -317,15 +328,17 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
-- **`msg-moderation`'s unsend must also delete the message's attachment.** `msg-attachments` stores a
+- **`msg-retention`'s purge must also delete a message's attachment.** `msg-attachments` stores a
   photo or PDF with its message (`messaging.MessageAttachment`, content's upload id as a plain
-  integer). Nothing in that unit can delete one: the sender has no delete, and the author's erasure
-  and `msg-retention`'s purge are the only ways out. When `msg-moderation` unsends or purges a
-  message it reaches the attachment through the message id and must call
-  `content.services.delete_upload(upload_id)` in the same transaction (its object goes after commit),
-  otherwise the file stays stored, counted against the sender's 1 GiB and reachable by a signed URL
-  only through a message that no longer exists. `msg-retention`'s purge has the same duty.
+  integer). An unsend (`msg-moderation`) and an author's erasure already remove it; the retention
+  purge will not unless it calls `content.services.delete_upload(upload_id)` for each attachment in
+  the same transaction as the message (its object goes after commit). Otherwise the file stays
+  stored, counted against the sender's 1 GiB, and reachable by a signed URL only through a message
+  that no longer exists.
 
+- **`platform.tasks.send_templated_email` takes the recipient address as its `to` kwarg**, so Celery's worker records (`record.args`/`data`) and any future error tracker's Celery integration can hold it. No caller exists yet; the first caller (ntf-identity-emails-relayout) must pass a redacted `kwargsrepr` or the task should take a user id instead. ADR-0023. Found 2026-11-22 by ntf-email-foundation review fixes.
+- **`signaling/tests/test_app.py::test_media_state_is_never_echoed_back_to_its_sender` can hang in `receive_json`** under machine load (a 28-minute stall in a full gate while other gates ran; 41/41 alone). Add a receive timeout. Found 2026-11-22.
+- **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser
@@ -1184,6 +1197,14 @@ proves; all are robustness of an unattended job.
   service worker unit measured +1,934 bytes against `main`, of which the bundler's extra shared
   chunks were about two thirds. The next unit that adds to the entry graph should expect to pay for
   it by moving something out, not by raising the budget.
+
+- **msg-moderation's two cleanup tasks have no beat entry yet.** `messaging.blank_unsent_messages`
+  (unsent bodies, 30 days) and `messaging.purge_moderation_records` (reports and suspensions,
+  12 months) ship in the unit's release; their `CELERY_BEAT_SCHEDULE` entries follow in the next
+  release (branch `feat/msg-moderation-beat`), because a new task name must be deployed one
+  release before anything enqueues it (ADR-0069's blue-green rule). Until the entries land,
+  unsent bodies stay in the table past 30 days (hidden from members either way) and nothing is
+  purged.
 
 ## Known-good gotchas (not bugs — read before panicking)
 
