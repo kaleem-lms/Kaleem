@@ -177,7 +177,11 @@ instead mutation-checked, which is the check that a test can fail:
 | e2e flow 1 | the member endpoint answers text instead of a redirect | red |
 | e2e flow 2 | the content type check skipped | red |
 | e2e flow 3 | the chat list offers photos to everyone | red |
+| e2e flow 1, under nginx with the CSP enforced | `img-src` without the API origin (the dashboard hook as on origin/main) | red: the image is blocked |
+| `MessageItem` fallback label | a photo's fallback named "PDF" | red |
 
-The e2e ran locally in a one-off topology (Django from the gate image, `vite preview`,
-Chromium): the four new flows and `messaging.spec.ts` and `msg-moderation.spec.ts` after them,
-13 passed, 33 s. CI is the authority.
+The e2e ran locally in a one-off topology (Django from the gate image, the build served by the
+shipped `nginx:alpine` with `nginx.conf` and the hook, `KALEEM_CSP_MODE=enforce`, Chromium): the
+four new flows, `messaging.spec.ts` and `msg-moderation.spec.ts`, 13 passed (`csp.spec.ts` ran too: 6 of 7, its socket
+test needs signaling, which this topology does not start). An earlier run on `vite preview` sent
+no CSP and so never tested the policy CI enforces. CI is the authority.

@@ -153,7 +153,8 @@ entry chunk). Same routes as today (`/messages`, `/messages/$chatId`), every rol
 - The retention purge itself (`msg-retention`), push and notifications, several files in one
   message, previews or thumbnails, PDF rendering inside the page, video and audio.
 - Attachments in any chat kind beyond the two direct kinds.
-- A CSP `img-src` entry (no CSP sets `img-src` today; ADR-0062 follow-ups).
+- The CSP `img-src` entry for the object store's own origin (setup checklist, row 11). The API
+  origin entry is NOT out of scope: see "As built".
 
 ## Test plan
 
@@ -230,8 +231,15 @@ differs from the text above:
   `messaging.spec.ts` on purpose, and the five `Send` button queries in `messaging.spec.ts` and
   `msg-moderation.spec.ts` became exact: an own message younger than ten minutes carries an
   "Unsend" button whose name also contains "send", so the substring match found four buttons.
-- **CSP.** The dashboard's `img-src` must name the origin images come from; that is the setup
-  checklist's row 11 (`cur-profile-photo` adds the API origin, the credentials step adds the
-  bucket). Until it is enforced the browser only reports.
+- **CSP.** The shipped nginx sets `img-src 'self' data:` and CI serves the e2e build through
+  it with the policy ENFORCED, so a photo whose address is on the API's origin (a sibling
+  subdomain) is blocked unless that origin is in `img-src`. The unit therefore carries the
+  one-word change in `docker/40-kaleem-runtime-config.sh` and its `test-runtime-config.sh`
+  line, identical to `cur-profile-photo`'s commit `c98c7ce`, so either lands first and the other
+  merges cleanly. Reverting it turns flow 1 red under nginx with the policy enforced (checked:
+  `img-src 'self' data:` only, the image blocked, flow 1 failed). Production still ships the
+  policy report-only until the owner flips it; the object store's own origin (the 302 lands there
+  once credentials exist) is added at the credentials step, setup checklist row 11.
+- **A photo that fails to load** becomes the file row, named "name, image, size" (not "PDF").
 
 Mutation checks are recorded in the plan.

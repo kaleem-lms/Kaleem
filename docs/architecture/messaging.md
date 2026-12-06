@@ -354,9 +354,10 @@ empty; it opens the shared `FileUpload` (progress, Cancel, Retry) with an `accep
 what this person may send, and a finished upload becomes a message and closes the panel with
 focus back on Attach. `MessageItem` draws a photo inline (`alt` "Image: name", lazy, never wider
 than the bubble) or a PDF as a link row; both go to the API's redirect, so a thread left open
-for an hour still loads. A photo that fails to load becomes the file row. Refusals are worded by
+for an hour still loads. A photo that fails to load becomes the file row, named as an image. Refusals are worded by
 `error_code`. The staff review shows each file as a link to the audited staff route and never
-loads one by itself. The CSP `img-src` for the stored object's origin follows the credentials
+loads one by itself. The dashboard's `img-src` names the API's origin (the unit carries that entry; it is
+identical to `cur-profile-photo`'s); the stored object's own origin follows the credentials
 step (the setup checklist, row 11).
 
 ### Tests
