@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-pay-lesson-completion-design.md
-status: draft
+status: in-progress
 ---
 
 Paths use `R=/home/abdulkhalek/Projects/kaleem-worktrees`. Worktrees:
@@ -10,7 +10,7 @@ floor edits, no migrations, no ADR.
 
 ## Steps
 
-0. [ ] **Branches.**
+0. [x] **Branches.**
    - Create both worktrees from `origin/main`.
    - In each repo, merge the local `feat/sched-teacher-no-show`, then `feat/ana-foundation`.
      Merge, never rebase. Resolve `routeTree.gen.ts` by regenerating it, and the locales by
@@ -18,7 +18,7 @@ floor edits, no migrations, no ADR.
    - Run the focused gates on `features/booking`, `features/home` and the absence tests to
      prove the merge.
 
-1. [ ] **Schema and API: tests first.**
+1. [x] **Schema and API: tests first.**
    - `schemas.test.ts`: `may_complete` and `outcome` parse, including all three outcomes and
      null; a payload with no `may_complete` is rejected.
    - `api.test.ts`: `markStudentAbsent(3)` posts `scheduling/sessions/3/no-show/`, and
@@ -27,14 +27,14 @@ floor edits, no migrations, no ADR.
    - Update every `Session` fixture the type change breaks, for example the tests listed by
      `grep -rl "may_join" src`.
 
-2. [ ] **Queries: tests first.** In `queries.test.tsx`:
+2. [x] **Queries: tests first.** In `queries.test.tsx`:
    - `useSessionsToClose({ enabled: false })` never calls the API.
    - `useMarkStudentAbsent` and `useCompleteSession` invalidate `["sessions"]` and
      `["to-close"]` both on success and on a rejected call. Use a plain async function for
      the rejection, not `mockRejectedValue`, which vitest always marks as handled.
    - Then `queries.ts` and the exports in `index.ts`, with `index.test.ts` extended.
 
-3. [ ] **`closeout` catalogue.**
+3. [x] **`closeout` catalogue.**
    - Add `locales/{en,ar}/closeout.json` and register the namespace in `FEATURE_CATALOGUES`.
    - The loaders in `routes/_authed/schedule.tsx` and `routes/_authed/index.tsx` both await
      `loadNamespace("closeout")`.
@@ -43,7 +43,7 @@ floor edits, no migrations, no ADR.
    - Tests: the existing catalogue parity and no-static-import tests, plus the route loader
      tests (`schedule.test.tsx`, `index.test.tsx`).
 
-4. [ ] **`CloseOutControl`: tests first.** `CloseOutControl.test.tsx` covers:
+4. [x] **`CloseOutControl`: tests first.** `CloseOutControl.test.tsx` covers:
    - `may_complete` false renders nothing, while the same fixture set to true renders both
      buttons.
    - The accessible names include the subject and date.
@@ -55,7 +55,7 @@ floor edits, no migrations, no ADR.
    - `onClosed` fires once on success.
    - Then the component. Use `AlertDialog`, the `md` Button and tokens only.
 
-5. [ ] **`ToCloseList`: tests first.** `ToCloseList.test.tsx` covers:
+5. [x] **`ToCloseList`: tests first.** `ToCloseList.test.tsx` covers:
    - The skeleton, the error alert, and nothing rendered when the list is empty.
    - The server's order is kept.
    - With `endedOnly`, a running session (end after now) is hidden and an ended one is
@@ -64,7 +64,7 @@ floor edits, no migrations, no ADR.
    - Then the component, plus `hasScheduledEnd` in `SessionList.tsx` with its own unit test
      at the boundary instant.
 
-6. [ ] **`SessionCard` and `SchedulePage`: tests first.**
+6. [x] **`SessionCard` and `SchedulePage`: tests first.**
    - `SessionCard.test.tsx`:
      - The control appears on a started card with `may_complete`.
      - There is no control on a future card, a cancelled card, a past card, or when the flag
@@ -76,12 +76,12 @@ floor edits, no migrations, no ADR.
      - A student or a parent gets neither, checked by asserting no request was made.
    - Then the code.
 
-7. [ ] **Home Panel: tests first.**
+7. [x] **Home Panel: tests first.**
    - `index.test.tsx`: a teacher's Teaching section renders the To close rows, including a
      running one. A parent-only person makes no to-close request.
    - Then set the `Panel` on the teacher entry in `features/home/sections.ts`.
 
-8. [ ] **Backend e2e seed: tests first.**
+8. [x] **Backend e2e seed: tests first.**
    - `seed_e2e.py` gains the three `e2e.closeout.*` accounts, with the parent linked to the
      student, and `identity/tests/test_seed_e2e.py` is extended.
    - The new `scheduling/management/commands/seed_e2e_close_out.py` follows the
@@ -97,7 +97,7 @@ floor edits, no migrations, no ADR.
    - `test_seed_e2e_close_out.py` asserts each state, and that a second run converges. The
      manifest test is `platform/tests/test_seed_e2e_all.py`.
 
-9. [ ] **e2e.**
+9. [x] **e2e.**
    - Add `e2e/accounts/close-out.ts` and register it in `e2e/fixtures.ts`.
    - Add `e2e/close-out.spec.ts` with the spec's flows. Each negative is paired with a
      positive on the same locator. Writes are retry-safe: if the button has gone, assert
@@ -105,12 +105,12 @@ floor edits, no migrations, no ADR.
    - The signed-in check for each account fails loudly on a drifted email.
    - Run in an e2e port slot (runbook §2) if one is free. CI is the authority.
 
-10. [ ] **Docs (meta worktree).**
+10. [x] **Docs (meta worktree).**
     - Add the CLAUDE.md D3 row "`scheduling` — close-out", stating exactly what is covered.
     - Add a `docs/architecture/scheduling.md` note on the dashboard close-out surface.
     - Mark the spec `in-progress`.
 
-11. [ ] **Freshness and hand-back.**
+11. [x] **Freshness and hand-back.**
     - Merge `origin/main` into both branches (merge, never rebase).
     - Run the full `dashboard-gate.sh` and `backend-gate.sh`, and
       `gitleaks-range.sh` over `origin/main..feat/pay-lesson-completion`.

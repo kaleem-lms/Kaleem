@@ -2,7 +2,7 @@
 name: pay-lesson-completion
 phase: v1 (wave 3, scheduling stream)
 modules: [booking (dashboard), scheduling (e2e seed only)]
-status: draft
+status: in-progress
 created: 2026-11-22
 closed: null
 ---
