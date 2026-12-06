@@ -70,6 +70,8 @@ The roadmap's "1-on-1 and group sessions" (line 48) is 1-on-1 only in v1. Two ro
 with group sessions:
 
 - **Group chats** ("Group chats (class group)", line 553). `msg-group-chats` stays parked.
+  *Amended 2026-11-22 by ADR-0072: group chats alone are unparked, teacher-owned, with no
+  class entity. Group sessions and per-class leaderboards stay deferred as written here.*
 - **Per-class leaderboards** ("Leaderboards: per-class and optional global", line 563). There are
   no classes, so `eng-leaderboards` builds global and cohort boards, with the cohort defined in
   its spec.
