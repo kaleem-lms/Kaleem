@@ -43,7 +43,8 @@ private ops record for this unit. A terminal on standard input is refused.
 
 It stops with an error before writing anything for the failing unit when: the host of
 `FRONTEND_URL` has no `staging` label (production and local development are refused); the
-password is empty or under 16 characters; no `--unit`, a repeated or a malformed one; or the
+password is empty, under 16 characters, or fails the password policy
+(`AUTH_PASSWORD_VALIDATORS`; the refusal names the reason, never the password); no `--unit`, a repeated or a malformed one; or the
 fixture subscription stops yielding exactly four lessons. Earlier units in the same run stay
 committed.
 

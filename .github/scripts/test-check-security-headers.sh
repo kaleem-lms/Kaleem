@@ -100,6 +100,25 @@ printf '<script src="/x.js"></script><p class="a">z</p>\n' >>"$work/ok2/about.ht
 expect "an external script and a class are not inline code" 0 "OK:" \
 	"$check" "$work/good.conf" "$work/ok2" "$work/expected" "$image"
 
+# A JSON-LD block is a DATA block: a browser never runs it and a Content-Security-Policy
+# never inspects it, so the inline-script rule exempts exactly that type and nothing else.
+rm -rf "$work/ld" && cp -r "$work/site" "$work/ld"
+printf '<script type="application/ld+json">{"@type":"Organization"}</script>\n' >>"$work/ld/about.html"
+expect "a JSON-LD data block is not inline code" 0 "OK:" \
+	"$check" "$work/good.conf" "$work/ld" "$work/expected" "$image"
+
+# The exemption must not widen: a different type, a type that only CONTAINS the word, and a
+# data attribute that merely mentions it are all still inline scripts.
+for bad in '<script type="module">x()</script>' \
+	'<script type="text/javascript">x()</script>' \
+	'<script type="application/ld+json-x">x()</script>' \
+	'<script type="module" data-type="application/ld+json">x()</script>'; do
+	rm -rf "$work/ld-bad" && cp -r "$work/site" "$work/ld-bad"
+	printf '%s\n' "$bad" >>"$work/ld-bad/about.html"
+	expect "inline code is still caught: $bad" 1 "about.html has an inline <script>" \
+		"$check" "$work/good.conf" "$work/ld-bad" "$work/expected" "$image"
+done
+
 printf 'server { this is not nginx }\n' >"$work/broken.conf"
 expect "a conf nginx refuses is rc=2, not a pass" 2 - \
 	"$check" "$work/broken.conf" "$work/site" "$work/expected" "$image"
