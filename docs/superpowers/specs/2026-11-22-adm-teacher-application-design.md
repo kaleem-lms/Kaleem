@@ -93,8 +93,10 @@ on the public `/apply` form.** The build follows the answers below.
    language.
 2. They give: full name, email, one or more subjects, the video link (`https://` only),
    one CV (PDF), up to three certificates (PDF or image), and an answer to each question.
-   A line under the form says how the application is used and links to the privacy
-   notice (wording owed, see Legal).
+   A line under the form says how the application is used. It carries no link to the
+   privacy notice for now: the dashboard has no marketing URL variable, and a URL is not
+   hardcoded (CLAUDE.md "don't" 10). The link and the wording are owed (see Legal,
+   `ISSUES.md` "Blocks launch").
    When the CAPTCHA is configured, the security check sits above Submit with the
    fallback line; Submit without a completed check reports it on the check.
 3. **Submit** sends everything in one request, with a progress meter.
@@ -331,7 +333,12 @@ whether an account exists. Real rates in `base.py`; `local.py` raises them for e
   `UploadThrottle`) and `platform` (`staff_reads`, `permissions.IsStaff`, `throttling`,
   `tasks.send_templated_email`). This is curriculum's first call into `content.services`;
   the scheduling contract's existing ignore (`kaleem.curriculum.** ->
-  kaleem.content.services`) already covers the transitive path. **No contract changes.**
+  kaleem.content.services`) already covers the transitive path. **The one contract change
+  is test-only:** curriculum's "does not reach past content's public API" contract gains
+  `ignore_imports = ["kaleem.curriculum.tests.* -> kaleem.content.models"]`, the same
+  shape as its identity exemption, because the application tests assert on the stored
+  upload rows and keys. Production code in curriculum still cannot import content's
+  models.
 - **content:** the two kinds, `UNOWNED_KINDS`, the nullable owner. Nothing else.
 - **platform:** `subject_refs` and `forget_refs`, recorded as an amendment to ADR-0069.
 - **identity:** no change (the programme's `identity/models.py` shared file is not touched).
@@ -362,7 +369,7 @@ whether an account exists. Real rates in `base.py`; `local.py` raises them for e
 - Cloudflare Turnstile as a processor of the check's request metadata, once the keys are
   set (the owner deferred legal; this is owed, not blocking).
 
-The items above go to `hg-counsel-review`; until then the line links to the current notice. The
+The items above go to `hg-counsel-review`; until then the line is plain text with no link. The
 Arabic copy and both email templates go to `hg-arabic-review`. Those reviews hold this
 spec's closure, not its merge.
 
