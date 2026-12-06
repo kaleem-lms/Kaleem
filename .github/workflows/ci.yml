@@ -384,10 +384,21 @@ jobs:
   # topology rather than serving both halves from localhost: cookies ignore ports, so
   # `localhost:4173` + `localhost:8000` would share a session by accident and prove
   # nothing about the cross-subdomain cookie that production actually depends on.
-  e2e:
+  # Two shards since 2026-12-06: the serial suite reached Playwright's 9-minute
+  # globalTimeout (212 tests in 8.8-8.9 min on main) and the config says crossing 9
+  # means sharding, not raising the number. Each shard is its own runner with its own
+  # Postgres, seed, API and nginx, so the shards share no state. `fullyParallel` lets
+  # `--shard` split by test, not by file. The required check is still named `e2e`: it
+  # is the aggregator job below, so branch protection did not change.
+  e2e-shard:
+    name: e2e (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: triage
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     # `verified != 'true'` and not `== 'false'`: the guard step is skipped on
     # pull_request events, so this output is the EMPTY STRING there, not "false".
     #
@@ -678,7 +689,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Run e2e
         working-directory: dashboard
-        run: pnpm e2e
+        run: pnpm e2e --shard=${{ matrix.shard }}/2
 
       # A red e2e job with no artefact is a guessing game.
       - name: Collect the nginx log
@@ -688,7 +699,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             dashboard/playwright-report/
             dashboard/test-results/
@@ -697,6 +708,22 @@ jobs:
             /tmp/celery.log
             /tmp/nginx.log
           retention-days: 7
+
+  # The required `e2e` check. It mirrors the old single job: skipped when the shards
+  # were skipped (a docs-only change, a verified tree, Dependabot) -- so jobs that need
+  # `e2e` still see a skip and record-verified-tree still refuses an unproved tree --
+  # and red unless every shard passed. `always()` so a red or cancelled shard reports
+  # here as red, not as a skip that branch protection would accept.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    needs: e2e-shard
+    if: always() && needs.e2e-shard.result != 'skipped'
+    steps:
+      - name: Every shard passed
+        run: |
+          echo "e2e shards: ${{ needs.e2e-shard.result }}"
+          test "${{ needs.e2e-shard.result }}" = success
 
   # ADR-0030. The Definition of Done has asked for a security pass since 2026-06-17
   # and nothing ever ran one: `pip-audit`, `semgrep`, `trivy` and `gitleaks`-as-CI were
