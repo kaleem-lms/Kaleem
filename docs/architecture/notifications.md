@@ -5,10 +5,11 @@ Producers call `notify()`; this module stores the in-app item, hands email and p
 channel adapters after the producer's transaction commits, respects the person's switches,
 and forgets after 90 days.
 
-**Describes backend `feat/ntf-core`** (unit `ntf-core`, written 2026-10-25). A change to the
-module updates the section it touches in the same PR.
+**Describes backend `feat/ntf-core`** (unit `ntf-core`, written 2026-10-25), plus the in-app
+feed (unit `ntf-inapp-feed`, 2026-11-22). A change to the module updates the section it
+touches in the same PR.
 
-Spec: `2026-10-25-ntf-core-design.md` · ADRs: 0023 (personal data), 0046 §5 (email copy lives
+Specs: `2026-10-25-ntf-core-design.md`, `2026-11-22-ntf-inapp-feed-design.md` · ADRs: 0023 (personal data), 0046 §5 (email copy lives
 in code), 0048 (export and erase hooks), 0059 (who may call this module). Product decisions
 applied: `D-ntf-channels` (email, in-app and push), `D-ntf-mandatory-kinds`,
 `dec-retention-new-domains`.
@@ -23,7 +24,7 @@ creates them. No other module reads or writes them. None is registered in the Dj
 - **Notification**: `recipient`, `kind`, `link`, `params`, `dedupe_key`, `in_app`,
   `created_at`, `read_at`. Unique on `(recipient, kind, dedupe_key)`: that is the idempotency
   key. Index `(recipient, -created_at)` for the feed. `read_at` is written by the in-app feed
-  unit, not here.
+  (`feed.py`).
 - **Delivery**: `notification`, `channel`, `status` (`pending`, `sent`, `failed`,
   `suppressed`), `error_code`, `updated_at`. Unique on `(notification, channel)`. The in-app
   channel is the `Notification` row itself and has no delivery row.
@@ -48,6 +49,8 @@ a unit that adds a channel, adds no migration here.
 | `get_pending_email_delivery(id)`, `record_delivery_result(id, *, sent, error_code="")` | what an email adapter builds on |
 | `get_pending_push_delivery(id)`, `record_push_delivery_result(id, *, sent, error_code="")` | the same for push |
 | `purge_expired(*, now=None)` | the 90-day retention, in batches |
+| `list_feed(user_id)`, `feed_item(row) -> FeedItem`, `unread_count(user_id)` | the in-app feed's reads: see "The in-app feed" |
+| `mark_read(user_id, notification_id)`, `mark_all_read(user_id, *, up_to_id) -> int` | the feed's two writes. `mark_read` raises `NotFoundError` |
 
 `UnknownKindError` and `InvalidNotificationError` are programming errors raised to the
 producer; no client ever sees them.
@@ -93,7 +96,7 @@ is an app-relative path matching `^/[A-Za-z0-9/_-]*$`, with no `//`, scheme or q
 
 | Channel | State in `ntf-core` |
 | --- | --- |
-| `in_app` | the `Notification` row. The feed API and the bell are `ntf-inapp-feed` |
+| `in_app` | the `Notification` row, read by the feed API and the topbar bell (below) |
 | `email` | a `Protocol` and two services, implemented by `EmailChannelAdapter` (`ntf-email-foundation`, below). `settings.NOTIFICATIONS_EMAIL_CHANNEL` names it, and is `None` in production until the SMTP variables are set |
 | `push` | the same shape, fixed now. `settings.NOTIFICATIONS_PUSH_CHANNEL` is `None` and **no sender ships**. v1 push is web push for the PWA, which needs VAPID keys (an owner step on the VPS) and `rch-pwa-service-worker`; a follow-up unit builds the adapter and owns the subscription table, its personal-data hooks and its erase |
 
@@ -157,7 +160,42 @@ error carries an address.
   read or not. **An unread item can disappear.** Preferences live as long as the account.
 - **Export and erase** (`notifications.records`, `personal_data.py`): export is the person's
   notifications with their deliveries, and their switches. Erase deletes all of it.
-- **Who sees it:** the recipient, through the feed (later). No staff surface.
+- **Who sees it:** the recipient, through the feed, and only the recipient. A child's account
+  sees its own rows; a parent's bell never shows a child's. No staff surface, no admin
+  registration. The feed sets `read_at` (already listed above); nothing new is collected.
+
+## The in-app feed
+
+`kaleem/notifications/feed.py`, served by `api/` (mounted at `/api/v1/notifications/`, ADR-0029).
+Every route is `IsAuthenticated`, scoped to `request.user`, with CSRF on POST.
+
+| Method | Path | Answer |
+| --- | --- | --- |
+| GET | `notifications/` | cursor page (`-id`, 20, `page_size` up to 100) of `{id, kind, title, link, created_at, read_at}` |
+| GET | `notifications/unread-count/` | `{"count": n}` |
+| POST | `notifications/<id>/read/` | 204, idempotent: the first `read_at` stays |
+| POST | `notifications/read-all/` `{"up_to_id": n}` | 204; marks the caller's unread feed rows with `id <= n` |
+
+- **One queryset** (`_feed_rows`) backs the list, the count and both writes: the caller's rows
+  with `in_app=True` and a kind that is still registered. A row outside it (another person's,
+  switched off, or of a retired kind) gives the same 404 as a missing id, with an identical
+  body. Each write is one conditional `UPDATE ... WHERE read_at IS NULL`, so racing callers
+  keep the first timestamp.
+- `title` is `str(kind.title)` in the request's language (`Accept-Language`). `params` are
+  not exposed.
+- A bad `up_to_id` (missing, `0`, negative, text, `true`, a non-object body) is a 400
+  `validation_error` with `field="up_to_id"`. No throttle: the poll is one indexed count
+  every 30 s per open tab.
+- **Sample kind.** `notifications.sample` (in-app only, no params) is registered by
+  `NotificationsConfig.ready()` only when `settings.DEBUG` is true, so local development and
+  the CI e2e job have it and staging and production never do. `seed_e2e_notifications`
+  (DEBUG-guarded, in `config/e2e_seeds.txt`) gives the two accounts `seed_e2e` makes for it
+  three sample notices each, the oldest read.
+- **The feed is empty in production until a producer calls `notify()`.**
+- **Dashboard.** A topbar bell on every authed route, for every role: an unread badge polled
+  every 30 s and a panel. It is loaded lazily by `features/shell/NotificationBellSlot.tsx`
+  and its own `notifications` copy namespace, so the entry chunk grows by a wrapper only. At
+  320px the language toggle shows its icon only (`LocaleToggle compact`) to make room.
 
 ## Retention
 
@@ -171,16 +209,20 @@ assigns. Until then nothing writes a row.
 ## Tests
 
 `kaleem/notifications/tests/`: the registry, models, `notify()`, preferences, the delivery
-services, personal data and retention, and `test_email_adapter.py` and `test_email_tasks.py` for the email adapter, its tasks and the sweep, each in both locales where language matters. `test_notify_concurrency.py` runs two real threads on a
+services, personal data, retention, the feed (`test_feed.py`, `test_feed_api.py`), the sample
+kind and its seed, and `test_email_adapter.py` and `test_email_tasks.py` for the email adapter,
+its tasks and the sweep, each in both locales where language matters. `test_notify_concurrency.py` runs two real threads on a
 barrier through `notify()` with one key and asserts one row, one delivery and one dispatch; it
 goes red with the unique constraint removed. The root `tests/test_notifications_producer_edges.py`
-pins the producer set. e2e: none, because this unit has no user-facing behaviour.
+pins the producer set. e2e: `dashboard/e2e/notifications.spec.ts` (four flows) covers the
+bell; `ntf-core` itself has no user-facing behaviour.
 
 ## Not here
 
 - The push sender (a follow-up unit; `ISSUES.md`). The email adapter is above, and the
   layout it renders through is platform's.
-- The feed API and bell (`ntf-inapp-feed`), the preferences UI and unsubscribe
-  (`ntf-preferences`), reminder scheduling (`ntf-reminders`).
+- The preferences UI and unsubscribe (`ntf-preferences`), reminder scheduling
+  (`ntf-reminders`). Deleting, archiving or un-reading a notice, live (websocket) updates, and
+  a full-page `/notifications` route are not in v1.
 - Every concrete kind and its `notify()` call: the producer units.
 - WhatsApp and SMS (`D-ntf-channels`: not in v1).
