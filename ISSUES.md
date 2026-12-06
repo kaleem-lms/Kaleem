@@ -311,6 +311,11 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 ## Someday
 
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
+- **The router's default not-found page is not translated.** Any unknown URL, and now the
+  removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
+  not-found component, translated in `en` and `ar` (spotted 2026-11-22 by `ana-foundation`,
+  which removed `/insights` and left stale bookmarks on that page).
+
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser
