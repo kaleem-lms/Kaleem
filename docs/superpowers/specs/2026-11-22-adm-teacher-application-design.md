@@ -56,7 +56,8 @@ on the public `/apply` form.** The build follows the answers below.
   `DJANGO_TURNSTILE_SITE_KEY` and `DJANGO_TURNSTILE_SECRET_KEY` (`hg-vps-env`; a row is
   added to the programme's setup-and-deployment checklist). Without **both**, the form
   works behind the other protections, the form endpoint returns `"captcha": null`, and
-  startup logs one WARNING naming the missing variables (`PlatformConfig`, as email does).
+  startup logs one WARNING naming the missing variables (`CurriculumConfig`: the form is
+  curriculum's, and `PlatformConfig`'s own warning test must stay silent when email is set).
   The dashboard needs **no new variable**: the site key arrives from the form endpoint.
 - **Accessible alternative.** Turnstile has no puzzle to solve, and the form states, next to
   the check, that someone who cannot complete it can email their application to the support
@@ -159,7 +160,8 @@ erDiagram
   Reference config with no personal data: listed in `NOT_PERSONAL` in
   `tests/test_personal_data_hooks_cover_every_model.py`, with that reason.
 - **TeacherApplication:** `full_name` (255), `email` (254), `language` (`en`/`ar`, from the
-  request's active language), `video_url` (500), `subjects` (M2M to `Subject`, PROTECT),
+  request's active language), `video_url` (500), `subjects` (plain M2M to `Subject`: Django cannot say PROTECT on the automatic through table,
+  and subjects are retired, never deleted),
   `status` (`pending`/`approved`/`rejected`), `submitted_at`, nullable `decided_at` and
   `decided_by` (user FK, SET_NULL), `rejection_reason` (1,000, blank), nullable
   `teacher_user` (user FK, PROTECT) set on approval. Index on `(status, submitted_at)`.
@@ -281,7 +283,10 @@ whether an account exists. Real rates in `base.py`; `local.py` raises them for e
   label_en, label_ar, kind, required, is_active`.
 - Unknown id, or a document of another application: 404 `not_found`.
 - A decision on a non-Pending application, or erasing an Approved one: 409 `conflict`. The
-  row is locked with `select_for_update`.
+  row is locked with `select_for_update`; the test asserts the locking read (`SELECT ... FOR
+  UPDATE`) rather than racing two connections, because a real commit (`transaction=True`)
+  flushes the subjects, site and levels that migrations seed and breaks every later test that
+  needs one.
 - Approve calls `staff_create_teacher(full_name, email)` (its 400 on `email` passes
   through) then `set_teacher_subjects`. `password_link` mirrors onboarding's
   `POST staff/teachers/`.
@@ -380,7 +385,9 @@ written by Pillow.
   configured gives 503 without parsing the body; over 85 MB gives 400 `upload_too_large`
   without parsing; the receipt is queued only on commit and only with delivery configured,
   in the application's language; the 201 body is identical whether or not the email has an
-  account.
+  account. A refused file is a 400 with the server's message on the file's field and its
+  stable code under `field_codes` (the platform handler gained `field_errors` and
+  `field_codes` for this).
 - **CAPTCHA:** with it configured, a missing token is 400 `captcha_required`, a refused one
   400 `captcha_failed`, an unreachable provider 503 `captcha_unavailable`, each with nothing
   stored and no file read; a valid token reaches the file step; the secret and the client

@@ -16,6 +16,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Blocks launch
 
+- **The teacher application form's privacy line has no link yet, and the privacy notice has no section for it (legal deferred, `hg-counsel-review`).** Owed before real applicants: a teacher-applications section in the notice (purpose, lawful basis, the 6 and 12 month retention, how someone with no account exercises their rights by emailing support) and Cloudflare Turnstile named as a processor once its keys are set; then a link from `/apply`'s privacy line (the dashboard has no marketing URL variable yet). Found 2026-12-06 by adm-teacher-application.
 - **No minimum age for self-registration, by owner decision (2026-10-17).** Registration takes
   a birthdate and refuses only one in the future or more than 120 years back
   (`backend/kaleem/identity/api/serializers.py`, `validate_birthdate`), so a person of any age can
@@ -314,6 +315,11 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Application questions cannot be reordered** (position is set once, at creation, and the editor has no handles). Found 2026-12-06 by adm-teacher-application.
+- **No "Teach with us" link on the marketing site** points at `/apply`; the form is reachable only by its address until marketing adds one (a full page load, which also brings the `/apply`-only policy). Found 2026-12-06 by adm-teacher-application.
+- **`purge_expired_teacher_applications` has no beat entry yet**: the task name ships in the adm-teacher-application release and the entry follows in the next backend release (blue-green rule), so nothing applies the 6 and 12 month retention until then. Found 2026-12-06.
+- **A client-side navigation to `/apply` keeps the previous page's Content-Security-Policy**, so the security check's script is blocked until a full load (the form offers a reload). Nothing in the dashboard links to `/apply` today; whoever adds an in-app link must make it a full page load. Found 2026-12-06 by adm-teacher-application.
+- **`.env.production.example` in infra does not list `DJANGO_TURNSTILE_SITE_KEY` and `DJANGO_TURNSTILE_SECRET_KEY`** (optional; without both the application form runs behind its other protections). Add them with the next infra change; the VPS step is row 12 of the setup checklist. Found 2026-12-06.
 - **`platform.tasks.send_templated_email` takes the recipient address as its `to` kwarg**, so Celery's worker records (`record.args`/`data`) and any future error tracker's Celery integration can hold it. No caller exists yet; the first caller (ntf-identity-emails-relayout) must pass a redacted `kwargsrepr` or the task should take a user id instead. ADR-0023. Found 2026-11-22 by ntf-email-foundation review fixes.
 - **`signaling/tests/test_app.py::test_media_state_is_never_echoed_back_to_its_sender` can hang in `receive_json`** under machine load (a 28-minute stall in a full gate while other gates ran; 41/41 alone). Add a receive timeout. Found 2026-11-22.
 - **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
