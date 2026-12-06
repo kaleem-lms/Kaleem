@@ -817,6 +817,19 @@ None blocks the phase; each was reviewed and consciously deferred.
 Logged 2026-09-05 from C1's task reviews and its final whole-branch review. None blocks the
 phase; each was reviewed and consciously deferred rather than missed.
 
+**Spotted by ntf-matching-notifications (2026-11-22):**
+
+- **The stale-request staff alert does not run on its own yet.** `scheduling.tasks.sweep_match_requests`
+  shipped without a beat entry, because the blue-green rule deploys a task name one release before
+  anything enqueues it. The follow-up pin bump adds `scheduling-sweep-match-requests` to
+  `CELERY_BEAT_SCHEDULE` (daily, `crontab(hour="5", minute="11")`), after which the 72-hour alert to
+  staff is automatic. Until then it runs by hand:
+  `python manage.py shell -c "from kaleem.scheduling.tasks import sweep_match_requests; sweep_match_requests()"`.
+- **A teacher who becomes eligible after a request opens is not emailed.** The notice goes out once,
+  when the reconciler opens the request. A teacher who later adds the subject or availability sees the
+  request in their inbox (offers are computed on read) but gets no email. Fixing it needs a per-teacher
+  trigger on a subject or availability change, which is its own unit.
+
 **Worth doing sooner than the rest:**
 
 - ~~**The accept race's lock is unproven by any test.**~~ **FIXED 2026-09-13** (backend #63) —
