@@ -66,7 +66,8 @@ It imports no producer. Producers fill the registry from their own `ready()`.
 ### Depended on by
 
 Six producers, by ADR-0059: scheduling, billing, assessment, curriculum, content and
-messaging. None calls it yet. identity, platform, engagement and analytics may not. A
+messaging. Messaging calls it (`messaging.new_message`, see `messaging.md`); the others do not
+yet. identity, platform, engagement and analytics may not. A
 mirror contract per producer forbids `kaleem.notifications.models`.
 
 ## How `notify()` works
@@ -201,10 +202,10 @@ Every route is `IsAuthenticated`, scoped to `request.user`, with CSRF on POST.
 
 `purge_expired(now=None)` deletes notifications older than 90 days in batches of 1,000
 (deliveries cascade) and returns how many it deleted. Idempotent. The Celery task
-`kaleem.notifications.tasks.purge_expired_notifications` wraps it. **It has no beat entry**:
-a task name is deployed one release before anything enqueues it. **The first producer unit to
-merge adds `notifications-purge-expired` to `CELERY_BEAT_SCHEDULE`** in a slot the conductor
-assigns. Until then nothing writes a row.
+`kaleem.notifications.tasks.purge_expired_notifications` wraps it. It runs daily at 04:53 UTC as
+`notifications-purge-expired`, and `sweep_pending_email_deliveries` runs at minutes 5, 15, ... 55
+as `notifications-sweep-pending-email`: `msg-notifications`, the first producer to merge, added
+both entries once the task names had deployed.
 
 ## Tests
 

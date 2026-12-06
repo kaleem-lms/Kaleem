@@ -326,6 +326,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 - **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
 
+- **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
 - **The router's default not-found page is not translated.** Any unknown URL, and now the
   removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
   not-found component, translated in `en` and `ar` (spotted 2026-11-22 by `ana-foundation`,
