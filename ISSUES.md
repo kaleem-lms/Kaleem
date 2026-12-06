@@ -135,11 +135,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   BEFORE the row is updated and a first-time activation stays silent; that guard is
   mutation-checked. Adding two actions also forced the `else` fallback below to become an
   exhaustive match that raises.
-- **allauth templates still echo an email address in the body** —
-  `account_already_exists_message.txt`, `unknown_account_message.txt`,
-  `email_changed_message.txt` (ADR-0023 violation). Currently unreachable: `RegisterView`
-  raises `ValidationError` for duplicates and we do not use allauth's native signup/change
-  flows. **Override these before enabling any allauth-native signup or social-auth path.**
 - **The staging VPS filled its disk and a deploy died mid-swap (2026-09-12).**
   Root cause and all three code defects are FIXED (infra `ship.sh`, PR #11): no disk
   precheck, a non-atomic state write that left `.active-color` EMPTY rather than stale,
@@ -182,6 +177,16 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   exercised end to end. What remains is narrower: the harness proves that machine against
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
+
+- **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
+  2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
+  DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
+- **The privacy notice and DPIA do not yet cover the leaderboard (found 2026-11-22,
+  eng-leaderboards).** Students who opt in are shown to each other under a generated alias with
+  their month's points, and a minor joins only with a parent's recorded approval. The data, who
+  sees it and how long it is kept are in `docs/architecture/engagement.md`. The owner deferred
+  legal work, so the unit merges without it: `msg-privacy-docs` adds a DPIA addendum and the
+  notice text, counsel reviews them (`hg-counsel-review`). Before real users.
 
 ## Blocks a phase close
 
@@ -306,11 +311,42 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   gender) — they are only set at child creation (`POST children/`). Needs its own endpoint
   and UI.
 - Plan/Price creation is manual in Stripe; no programmatic sync (B1 scope).
-- Dunning UX beyond mirroring `past_due` (retry/notice flow) is deferred.
+- Dunning notices shipped (`ntf-billing-notifications`): a payment-failed, an on-hold and
+  a subscription-ended notice, to the payer only. Still deferred: a mid-retry reminder
+  between `past_due` and `unpaid` (would be a fourth kind), and Stripe's own emails
+  (receipts, renewal reminders) are not bilingual. Stripe's failed-payment and 3-D Secure
+  emails stay on until the owner flips the dashboard switches
+  (`docs/runbook/stripe-billing.md` section 3e).
 
 ## Someday
 
+- **`send_email_message` and the CI worker probe are to be removed in a later release (found 2026-11-22, ntf-identity-emails-relayout).** Nothing in identity calls the task now. It stays one release because a web process of the previous colour may still enqueue it during a blue-green window, and the CI worker probe uses it.
+- **`ACCOUNT_EMAIL_SUBJECT_PREFIX` (`DJANGO_EMAIL_SUBJECT_PREFIX`) is dead (found 2026-11-22, ntf-identity-emails-relayout).** No sent mail reads it any more, because kaleem's own subjects replaced allauth's. Remove the setting and its variable with the next settings sweep.
+- **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
+- **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
+- **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
+
+- **The router's default not-found page is not translated.** Any unknown URL, and now the
+  removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
+  not-found component, translated in `en` and `ar` (spotted 2026-11-22 by `ana-foundation`,
+  which removed `/insights` and left stale bookmarks on that page).
+
+- **The uploads bucket origin is not in the dashboard CSP `img-src` yet** (2026-11-22, cur-profile-photo). `img-src` names the API origin, which covers local-disk storage; once uploads move to S3 the signed URL is on the bucket origin, so profile photos and inline images would not draw under the enforced policy. Owed at the setup-and-deployment step with the S3 credentials (a new optional dashboard variable passed through the infra compose); then check one photo draws on staging.
+
+- **`seed_e2e_notifications` registers `notifications.sample` in the process-global kind registry**, so tests that run the e2e manifest (`tests/test_dev_seed_dataset.py`) leave it registered for the rest of the session. Nothing reads it today; give that file an autouse fixture that swaps in a fresh `KindRegistry` (as `notifications/tests/conftest.py::fresh_kinds` does). Found 2026-11-22 by ntf-inapp-feed review.
+- **`platform.tasks.send_templated_email` takes the recipient address as its `to` kwarg**, so Celery's worker records (`record.args`/`data`) and any future error tracker's Celery integration can hold it. No caller exists yet; the first caller (ntf-identity-emails-relayout) must pass a redacted `kwargsrepr` or the task should take a user id instead. ADR-0023. Found 2026-11-22 by ntf-email-foundation review fixes.
+- **`signaling/tests/test_app.py::test_media_state_is_never_echoed_back_to_its_sender` can hang in `receive_json`** under machine load (a 28-minute stall in a full gate while other gates ran; 41/41 alone). Add a receive timeout. Found 2026-11-22.
+- **A parent is not told when their child asks to join the leaderboard (found 2026-11-22,
+  eng-leaderboards).** They see the request only by opening the Family page. A notification
+  belongs to the `ntf-*` stream: the request is `engagement.LeaderboardMembership` in status
+  `pending_consent`, and the unit would add an event for it.
+- **The leaderboard's alias nouns and all of its copy, in both languages, are drafts until
+  `hg-arabic-review`** (`dashboard/src/locales/{en,ar}/leaderboard.json`).
+
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
+- **Payout runs: no teacher picker for adjustments** (2026-11-22, pay-payout-runs). Staff cannot add an adjustment from the UI for a teacher with no sessions in the run; the API supports it. Add a teacher picker to the staff run page.
+- **Backend pre-commit refuses git's default merge message** (2026-11-22, pay-payout-runs). The conventional-commit hook rejects "Merge remote-tracking branch ...", so merges in backend need an explicit `chore: merge ...` message.
+- **A person's name interpolated into translated copy is not bidi-isolated (found 2026-11-22, asm-report-views review).** `Booking for {{name}}`, `Teacher: {{name}}`, `Session reports for {{name}}` and their Arabic forms drop the name in raw, so a name in the other script that starts or ends with punctuation or digits ("Omar (Abu Ali)" in the Arabic UI) can reorder the line around it. asm-report-views isolates only its own detail header (U+2068…U+2069). A fix is one helper applied to every `{{name}}` value, plus test strings that name the isolates.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser
@@ -321,6 +357,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`just seed` is described as "reset DB" but converges (found 2026-11-22, plat-dev-seed).** The `justfile` comment, the rebuild roadmap and CLAUDE.md's command list say it resets the database. `seed basic` runs the e2e manifest, which converges only its own accounts and resets nothing. CLAUDE.md needs an ADR to edit; not tidied there (D10).
 - **A reseed grows `platform.DomainEvent` and `billing.TeacherEarning` (found 2026-11-22, plat-dev-seed).** Running `seed basic` twice doubled both tables (3 to 6 each) while users, sessions and reports stayed equal, because the manifest closes its lessons out again and the event bus and earnings ledger are append-only. Harmless for a developer database, and `tests/test_dev_seed_dataset.py` checks only users, sessions and reports for that reason. Left alone (D10).
 - **`kaleem/platform/access_log.py`'s comment says allauth's credential paths are "Mounted at /accounts/"**; since lb-allauth-surface-lockdown nothing is mounted there (the masking stays as defence in depth). Owner: lb-access-log-redaction. Found 2026-11-22.
+- **`sched-teacher-no-show` must freeze the week of a lesson upheld as `teacher_absent` (`eng-streaks`).** Engagement's streak handlers write a `student_absent` fact when a lesson is closed out as a student absence. When staff later uphold the lesson as the teacher's absence, that unit's own handler change has to remove or neutralize the fact so the week freezes instead of breaking. Engagement ignores unknown event versions, so nothing breaks in the meantime; a delivered lesson later ruled `teacher_absent` keeps counting. Found 2026-11-22 by eng-streaks.
 - **Two identity tests accept 401 or 403 for a signed-out caller**, so they cannot catch a dropped permission: `kaleem/identity/tests/test_data_export.py:155` and `kaleem/identity/tests/test_account_delete.py:217`. The API answers 403 with error_code `not_authenticated` (SessionAuthentication sends no WWW-Authenticate); pin both, as `engagement/tests/test_api.py::test_anonymous_refused` now does. Found 2026-11-22 by eng-points-levels review.
 - **`AvailabilityPage` unmounts the editor when a background refetch fails (found 2026-11-08,
   fix/availability-load-race).** `dashboard/src/routes/_authed/-pages/AvailabilityPage.tsx` checks
@@ -377,9 +414,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`SessionAdmin` still lets staff edit `status`.** Moving a closed lesson back to `scheduled`
   in the admin now violates `session_outcome_only_when_completed` and returns a 500 rather
   than a form error. Found 2026-10-18 by ana-session-outcomes.
-- **The allauth confirmation email greets "Hello from !"** — the site name is empty, so the
-  greeting has nothing after "from". Seen in the first real e2e inbox mail. Found 2026-10-18 by
-  ntf-mail-e2e-harness.
 - **`dashboard/public/icons.svg` is dead.** It is Vite's template sprite of social icons and
   nothing references it (seen in `rch-pwa-manifest-head`). It ships in every build. Delete it
   in a unit that already touches `public/`.
@@ -877,6 +911,10 @@ just below these, so none of them is red today — each is what stops a category
   it measured 0.94/0.95/0.95 and is the one noisy category. Raising a global floor to
   marketing's own 1.00 needs per-URL assertions (`assertMatrix`), which is a config change
   worth making only if the two sites' scores keep diverging.
+  **Per-URL floors now exist (rch-mkt-seo-infra, ADR-0076):** `assertMatrix`, marketing SEO
+  0.82 → **1.00**, and the app's `robots.txt` is a real file instead of the SPA shell (the
+  defect that held the global SEO floor at 0.82). The app's own SEO floor stays 0.82 until the
+  first weekly run on the new matrix measures it; the conductor raises it from that run.
 - ~~**Marketing has no type-check in CI.**~~ **ALREADY FIXED — entry was stale, verified
   2026-09-13.** `marketing-build` runs a `Type-check` step (`pnpm check` → `astro check`) ahead
   of the build; it landed with design-system v2's gate G7.
@@ -898,8 +936,8 @@ just below these, so none of them is red today — each is what stops a category
   request and JavaScript cannot suppress it, so `errors-in-console` cannot pass while the
   probe exists. **Not a defect.** Changing the endpoint to answer 200 with
   `{authenticated:false}` would silence it at the cost of a worse API contract — don't,
-  unless something else wants that shape. `robots.txt` for an authed app remains a real
-  decision nobody has made.
+  unless something else wants that shape. `robots.txt` for an authed app: **decided
+  2026-11-22** (dec-indexing; the app is `noindex`, with a permissive `robots.txt`).
 - ~~**Both sites: `deprecations` fails** (best-practices).~~ **STALE — no longer failing.**
   Checked in the 2026-09-13 report, which is what the entry asked for: marketing scores 1.00
   with nothing failing, and `app-staging`'s only best-practices failures are
@@ -948,7 +986,7 @@ proves; all are robustness of an unattended job.
   subscription table with its own personal-data hooks, the sender and a settings opt-in).
   Kinds opt into push explicitly (`DEFAULT_CHANNELS` omits it), so nothing logs an error
   until a producer asks for push.
-- Email security alerts dispatch via `send_email_message.delay(...)` *inside*
+- Email security alerts dispatch via `emails.queue_email` (`send_templated_email.delay(...)`) *inside*
   `@transaction.atomic` (`identity.services.add_email_address` / `set_primary_email`). In
   prod the worker can pick the task up before commit. The clean fix is
   `transaction.on_commit(...)`, but that breaks pytest-django's non-committing test
