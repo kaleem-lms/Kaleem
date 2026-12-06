@@ -222,8 +222,11 @@ reference week of a given date, so DST is resolved per week. A local time that d
 (a spring gap) or happens twice (an autumn overlap) resolves with `fold=0`: the offset from
 before the switch, and the first occurrence. `claim_slot` and `slot_options` check the shared
 window for the week of their `reference_date` only, so a claim valid this week can fall outside
-both people's declared hours after one of them switches. Pinned, with the measurements, by
-`test_dst_characterization.py`; the options are in the lb-recurring-dst-spike spec.
+both people's declared hours after one of them switches. **Kept on purpose (ADR-0071):** a weekly
+lesson stays at its UTC instant all year, so a person whose zone changes its clocks sees it move
+on their clock. Pinned, with the measurements, by `test_dst_characterization.py`, which now guards
+that decision; the options are in the lb-recurring-dst-spike spec. People are warned ahead of time
+(see Clock-change warnings), and nothing prevents or moves the lesson.
 
 **Saturday-first.** `weekday` 0 is Saturday and 6 is Friday (`WEEKDAY_LABELS`). Python's
 Monday-0 weekday is converted at the edges (`_kaleem_weekday`, `_week_saturday`).
@@ -858,6 +861,16 @@ has a PRICED earning line) and `scheduled` (now - 2 hours, nobody closed it). Bo
 re-run deletes the student's sessions (their reports with them) and `grant_dev_subscription`
 clears their credits, so it converges after the flows ran.
 
+`seed_e2e_close_out` (pay-lesson-completion) gives the close-out teacher (`e2e.closeout.teacher`) one
+student (`e2e.closeout.student`, Quran, with a linked parent `e2e.closeout.parent`) and the four
+lessons a close-out flow starts from, repositioned onto offsets from the seed's run: `deliver`
+(now - 20 min, scheduled), `absent` (now - 10 min, scheduled), `cancelled` (now - 5 min, cancelled
+by the teacher while it was still in the future, then moved) and `future` (now + 2 days). `deliver`
+and `absent` overlap on purpose: `GET sessions/` drops a lesson at its end and no read returns
+ended ones, so two lessons still running 40 minutes after the seed are the only way both outcomes
+stay readable after a reload. Both parties are available Wednesday 21:00-23:00 UTC, a window no
+other seeded account uses. It converges on a re-run, including after a flow closed the lessons.
+
 `seed_e2e_match_notices` is the matching-notices flows' fixture: a parent on a family plan, the
 child it covers (a password, availability, a preference for a female teacher, and **no** subject
 interest, request or assignment) and a female Quran teacher whose window overlaps the child's.
@@ -921,7 +934,7 @@ The dashboard uses the module through four routes, each a thin page over a featu
 | --- | --- |
 | `/availability` | `features/scheduling` (weekly editor, timezone bar, unsaved-changes guard) |
 | `/match-requests` | `features/matching` (teacher offer list, student's teacher card, parent's children's teachers) |
-| `/schedule` | `features/booking` (a "Booking for" picker, a booking panel per child or self, one claim card per subject, a "Sessions to rebook" card with its reschedule dialog, session list with a "Rebooked" chip, cancel dialog, quota badge, join button) and a parent's per-child availability editor from `features/identity`. The rebook copy is the lazily loaded `reschedule` catalogue, loaded by the route |
+| `/schedule` | `features/booking` (a "Booking for" picker, a booking panel per child or self, one claim card per subject, a "Sessions to rebook" card with its reschedule dialog, session list with a "Rebooked" chip, cancel dialog, quota badge, join button, the teacher's close-out control and To close list) and a parent's per-child availability editor from `features/identity`. The rebook copy is the lazily loaded `reschedule` catalogue, loaded by the route |
 | `/sessions/$sessionId/room` | `features/call` (lobby, call room, controls, diagnostics reporter) |
 
 The folder names diverge from the backend, which keeps booking inside `scheduling`
@@ -956,6 +969,25 @@ When both peers rejoin, the relay sends `peer-joined` and the teacher re-offers 
 runs, which `ship.sh` uses to leave the container alone when nothing it runs changed. It is a CLI
 (`python -m signaling.fingerprint`) and adds no route, wire change or stored data.
 
+**The teacher's close-out surface** (`pay-lesson-completion`). One control, `CloseOutControl` in
+`features/booking`, is the only way the dashboard closes a lesson: **Delivered** and **Student
+absent**, each behind one confirmation (closing is final, and ends a live call, `_close_out` step
+7). It renders only when the server set `may_complete` on the row, never from the viewer's role,
+because one person can be a parent and the teacher on the same row. It calls
+`POST sessions/<id>/complete/` and `POST sessions/<id>/no-show/`; a 409 (already closed, not
+started, window passed) is read from the status alone and keeps the dialog open with its own
+message, and both mutations invalidate `sessions` and `to-close` on success **and** failure,
+since a refusal means the cache is stale. It appears in three places that share it: on the
+session card of a lesson that has started, in the **To close** list (`GET sessions/to-close/`,
+oldest first, fetched only for a person holding a teacher profile because the endpoint answers
+403 to anyone else), and as the Teaching panel on Home. On `/schedule` the list shows only rows
+whose booked end has passed (`hasScheduledEnd`, the instant the server drops a lesson from
+`GET sessions/`), so a running lesson is not shown twice; Home shows every row. A teacher's past
+card shows the recorded outcome (Delivered, Student absent, Teacher absent); students and
+parents keep **Completed** until the owner decides families see attendance. The copy is the lazy
+`closeout` catalogue, loaded by the `/schedule` and `/` route loaders. The teacher sees no pay
+figure here: closing a lesson already writes the earning line on the server (ADR-0066).
+
 ## Deliberately not here
 
 - **Notifications** on match, cancel or reminder (`ntf-*`).
@@ -974,6 +1006,35 @@ runs, which `ship.sh` uses to leave the container alone when nothing it runs cha
 - **Captions, real-time text and an audio-activity indicator in the call.** None exist, and
   the call has no data channel. A stated launch gap, not an oversight (ADR-0054).
 - **Joining the personal-data registry** (see above).
+
+## Clock-change warnings
+
+Files: `clock_change.py`, the task in `tasks.py`, the email bodies under
+`templates/notifications/email/kinds/`. Spec `lb-recurring-dst-anchoring`, ADR-0071.
+
+A weekly lesson keeps its UTC instant, so a clock change in one person's zone moves the lesson on
+their clock. `send_clock_change_notices(now)` tells people first. It reads the tz database through
+`zoneinfo` and never lists zones: an occurrence is *shifted* when its offset in the person's zone
+differs from the occurrence a week earlier, the switch instant `T` is found by bisection to the
+minute, and the warning is due from `T - 72 h` until that first shifted lesson `F` starts.
+
+- **`scheduling.clock_change`** goes to the student, each linked parent and the teacher, but only
+  to a person whose *own* `User.timezone` is about to change (a Riyadh teacher is not told about a
+  London student's switch). `starts_at` is the earliest `F` among that person's weekly times, and
+  the dedupe key is per switch, so a person with two weekly times gets one notice. A slot claimed
+  after `T` is skipped: it was claimed against the new hours.
+- **`scheduling.lesson_outside_hours`** goes to the student, their linked parents and the teacher
+  alike when the lesson fitted a person's declared availability the week before `F` and does not
+  fit at `F`. The lesson stands; the link is `/schedule`, where the existing cancel-and-rebook
+  flow lives. The dedupe key is per lesson and switch.
+- Both kinds use the default channels (in-app and email) and are not mandatory, so preferences
+  apply. Everything goes through `notifications.services.notify()`; the module does not edit
+  `booking.py`.
+- **Release order.** The task is idempotent and ships with **no beat entry**: a new task name
+  deploys one release before the schedule that enqueues it (blue-green). A test asserts the entry
+  is absent, and the follow-up PR that adds the daily 05:37 UTC entry flips it.
+- The dashboard's "Your weekly time" card applies the same rule with a 7-day lead in the browser's
+  zone, and prints the next real occurrence (`weekly-time.ts`), so it agrees with the Schedule page.
 
 ## Personal-data export
 
