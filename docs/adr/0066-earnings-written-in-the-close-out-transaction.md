@@ -3,6 +3,7 @@ number: 0066
 title: Lesson earnings are written in the close-out transaction through billing.services
 status: proposed
 date: 2026-10-26
+amended_by: ADR-0073 (clauses 3 and 4: an unpriced line may be priced once)
 ---
 
 ## Context
