@@ -51,7 +51,8 @@ Not product surfaces, and covered by Django without code:
 
 - **allauth** mounts no HTTP route (`config/urls.py`). Its forms call
   `adapter.clean_password`, which runs the same `validate_password`, so they would apply the
-  same policy if one were ever mounted.
+  same policy if one were ever mounted. A backend test calls the adapter directly, so an
+  override of `clean_password` on the project adapter turns it red.
 - **Django admin** password forms and `createsuperuser` run the configured validators.
 
 Seeding commands write passwords directly with `set_password` or a hash, not through the
