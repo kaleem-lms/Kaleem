@@ -129,6 +129,10 @@ labels go in `booking.json`, beside the existing `statusCompleted`.
   - "Ended" means scheduled start plus `duration_minutes` is at or before now. That is the
     same instant at which the server drops the session from `GET sessions/`. The rule is
     written once, as `hasScheduledEnd` in `SessionList.tsx`, next to `hasEnded`.
+  - With `endedOnly` the list re-renders at the next booked end among the rows it hides
+    (a timeout re-armed per row), because neither a refetch of identical data nor anything
+    else would: a schedule left open across that instant would otherwise show the card gone
+    and the row not yet there.
 
 - `SessionCard.tsx`:
   - The actions area renders `CloseOutControl` for cards that are not past.
@@ -181,7 +185,12 @@ accounts change. There are no import-linter changes, no new events and no servic
 - `ToCloseList`:
   - It covers the loading, error and empty states, and oldest-first order.
   - `endedOnly` hides a running session and keeps an ended one.
-  - It never fetches when `enabled` is false.
+  - The hook never fetches while disabled (`useSessionsToClose`, in `queries.test`); the
+    list itself has no `enabled` prop and is requested only where a teacher profile mounts
+    it (`SchedulePage` and the Home panel, below).
+  - With `endedOnly`, a row whose booked end passes while the page is open appears at that
+    moment, with no refetch and no change in the data. The list sleeps until the next
+    booked end among the rows it hides.
 - `SchedulePage`:
   - The list is rendered, and requested, only for a teacher profile, including a
     teacher-and-parent.
