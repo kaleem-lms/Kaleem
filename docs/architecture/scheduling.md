@@ -823,6 +823,16 @@ has a PRICED earning line) and `scheduled` (now - 2 hours, nobody closed it). Bo
 re-run deletes the student's sessions (their reports with them) and `grant_dev_subscription`
 clears their credits, so it converges after the flows ran.
 
+`seed_e2e_close_out` (pay-lesson-completion) gives the close-out teacher (`e2e.closeout.teacher`) one
+student (`e2e.closeout.student`, Quran, with a linked parent `e2e.closeout.parent`) and the four
+lessons a close-out flow starts from, repositioned onto offsets from the seed's run: `deliver`
+(now - 20 min, scheduled), `absent` (now - 10 min, scheduled), `cancelled` (now - 5 min, cancelled
+by the teacher while it was still in the future, then moved) and `future` (now + 2 days). `deliver`
+and `absent` overlap on purpose: `GET sessions/` drops a lesson at its end and no read returns
+ended ones, so two lessons still running 40 minutes after the seed are the only way both outcomes
+stay readable after a reload. Both parties are available Wednesday 21:00-23:00 UTC, a window no
+other seeded account uses. It converges on a re-run, including after a flow closed the lessons.
+
 ## Personal data held
 
 Described here, not changed by this doc (ADR-0023). Scheduling holds, per person:
@@ -867,7 +877,7 @@ The dashboard uses the module through four routes, each a thin page over a featu
 | --- | --- |
 | `/availability` | `features/scheduling` (weekly editor, timezone bar, unsaved-changes guard) |
 | `/match-requests` | `features/matching` (teacher offer list, student's teacher card, parent's children's teachers) |
-| `/schedule` | `features/booking` (a "Booking for" picker, a booking panel per child or self, one claim card per subject, a "Sessions to rebook" card with its reschedule dialog, session list with a "Rebooked" chip, cancel dialog, quota badge, join button) and a parent's per-child availability editor from `features/identity`. The rebook copy is the lazily loaded `reschedule` catalogue, loaded by the route |
+| `/schedule` | `features/booking` (a "Booking for" picker, a booking panel per child or self, one claim card per subject, a "Sessions to rebook" card with its reschedule dialog, session list with a "Rebooked" chip, cancel dialog, quota badge, join button, the teacher's close-out control and To close list) and a parent's per-child availability editor from `features/identity`. The rebook copy is the lazily loaded `reschedule` catalogue, loaded by the route |
 | `/sessions/$sessionId/room` | `features/call` (lobby, call room, controls, diagnostics reporter) |
 
 The folder names diverge from the backend, which keeps booking inside `scheduling`
@@ -901,6 +911,25 @@ When both peers rejoin, the relay sends `peer-joined` and the teacher re-offers 
 "signaling imports neither kaleem nor django" contract stays) prints a SHA-256 of what the relay
 runs, which `ship.sh` uses to leave the container alone when nothing it runs changed. It is a CLI
 (`python -m signaling.fingerprint`) and adds no route, wire change or stored data.
+
+**The teacher's close-out surface** (`pay-lesson-completion`). One control, `CloseOutControl` in
+`features/booking`, is the only way the dashboard closes a lesson: **Delivered** and **Student
+absent**, each behind one confirmation (closing is final, and ends a live call, `_close_out` step
+7). It renders only when the server set `may_complete` on the row, never from the viewer's role,
+because one person can be a parent and the teacher on the same row. It calls
+`POST sessions/<id>/complete/` and `POST sessions/<id>/no-show/`; a 409 (already closed, not
+started, window passed) is read from the status alone and keeps the dialog open with its own
+message, and both mutations invalidate `sessions` and `to-close` on success **and** failure,
+since a refusal means the cache is stale. It appears in three places that share it: on the
+session card of a lesson that has started, in the **To close** list (`GET sessions/to-close/`,
+oldest first, fetched only for a person holding a teacher profile because the endpoint answers
+403 to anyone else), and as the Teaching panel on Home. On `/schedule` the list shows only rows
+whose booked end has passed (`hasScheduledEnd`, the instant the server drops a lesson from
+`GET sessions/`), so a running lesson is not shown twice; Home shows every row. A teacher's past
+card shows the recorded outcome (Delivered, Student absent, Teacher absent); students and
+parents keep **Completed** until the owner decides families see attendance. The copy is the lazy
+`closeout` catalogue, loaded by the `/schedule` and `/` route loaders. The teacher sees no pay
+figure here: closing a lesson already writes the earning line on the server (ADR-0066).
 
 ## Deliberately not here
 
