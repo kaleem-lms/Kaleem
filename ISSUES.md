@@ -1215,6 +1215,16 @@ proves; all are robustness of an unattended job.
   chunks were about two thirds. The next unit that adds to the entry graph should expect to pay for
   it by moving something out, not by raising the budget.
 
+- **`seed_e2e_booking_notices` cannot clear the notices an earlier run wrote.** Scheduling may not
+  import `notifications.models`, and `notifications.services` has no "delete one user's notices"
+  call, so a long-lived development database keeps every earlier run's notices in the teacher's
+  bell. CI starts empty, and `booking-notices.spec.ts` finds its notice by title, so nothing fails;
+  it only means the "bell keeps it" step proves less on a reused database.
+
+- **The "weekly time booked" email says "Your weekly session", to the teacher and parents too.**
+  It is the owner-approved copy, written for the student. A teacher or parent reads it as about
+  themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
+
 ## Known-good gotchas (not bugs — read before panicking)
 
 - **Dashboard tests look catastrophically broken under memory pressure.** During the billing

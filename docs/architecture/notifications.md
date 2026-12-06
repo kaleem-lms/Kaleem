@@ -66,9 +66,10 @@ It imports no producer. Producers fill the registry from their own `ready()`.
 ### Depended on by
 
 Six producers, by ADR-0059: scheduling, billing, assessment, curriculum, content and
-messaging. billing (below) and messaging (`messaging.new_message`, see `messaging.md`) call
-it; identity, platform, engagement and analytics may not. A
-mirror contract per producer forbids `kaleem.notifications.models`.
+messaging. billing (below), messaging (`messaging.new_message`, see `messaging.md`) and
+scheduling (`ntf-booking-notifications`, below) call it; identity, platform, engagement and
+analytics may not. A mirror contract per producer forbids `kaleem.notifications.models`;
+scheduling's lets its own tests through, so the close-out matrix can read the rows.
 
 ## How `notify()` works
 
@@ -152,6 +153,10 @@ error carries an address.
 
 ## Producers
 
+Kinds are registered from the producer's `AppConfig.ready()`, and the email body of each is a
+template in the producer's own app at `templates/notifications/email/kinds/<kind>.{txt,html}`.
+Without one the email says only "Open kaleem to see the details."
+
 **billing** registers three mandatory kinds from `BillingConfig.ready()`, each on the
 default channels (in-app and email) and linking to `/billing`. Its email bodies are the
 `billing.<name>.{txt,html}` templates under `kaleem/billing/templates/notifications/email/kinds/`.
@@ -165,6 +170,28 @@ default channels (in-app and email) and linking to `/billing`. Its email bodies 
 The recipient is the payer only, and the dedupe key is
 `subscription:<id>:<status>:<period end timestamp>`. The transition rules are in
 `docs/architecture/billing.md`.
+
+**scheduling** (`ntf-booking-notifications`).
+
+Spec `2026-11-22-ntf-booking-notifications-design.md`. `kaleem/scheduling/notices.py` holds the
+registrations and one helper per trigger; `booking.py` calls them inside the booking's
+transaction. The recipients are the PARTIES to the session (its teacher, its student and every
+parent linked to the student) except the person who acted. No body carries a name, and every
+link is `/schedule`.
+
+| Kind | Sent by | Mandatory | Param | Dedupe key |
+| --- | --- | --- | --- | --- |
+| `scheduling.weekly_time_booked` | `claim_slot` | no | `weekly_at` | `slot:{id}:booked` |
+| `scheduling.session_cancelled` | `cancel_session` | **yes** | `starts_at` | `session:{id}:cancelled` |
+| `scheduling.weekly_time_ended` | `end_slot` (and `end_slot_as_family`) | **yes** | `weekly_at` | `slot:{id}:ended` |
+| `scheduling.session_rebooked` | `reschedule_session` | no | `starts_at` | `session:{new id}:rebooked` |
+| `scheduling.session_missed` | `_close_out`, step 9, `student_absent` only | no | `starts_at` | `session:{id}:missed` |
+
+`session_missed` goes to the student and their parents only. A session closed as held sends
+nothing. Ending a weekly time sends ONE `weekly_time_ended`: the cancellation notice is sent
+from `cancel_session`, not from `_apply_cancellation`, which `end_slot` calls once per future
+session. `weekly_at` is the slot's next occurrence, one instant that each recipient sees as a
+weekday and time in their own zone.
 
 ## Personal data (ADR-0023)
 
@@ -290,9 +317,10 @@ kind and its seed, and `test_email_adapter.py` and `test_email_tasks.py` for the
 its tasks and the sweep, each in both locales where language matters. `test_notify_concurrency.py` runs two real threads on a
 barrier through `notify()` with one key and asserts one row, one delivery and one dispatch; it
 goes red with the unique constraint removed. The root `tests/test_notifications_producer_edges.py`
-pins the producer set. e2e: `dashboard/e2e/notifications.spec.ts` (four flows) covers the
-bell, and `ntf-preferences` adds `notification-preferences.spec.ts` (see the D3 table in
-`CLAUDE.md`); `ntf-core` itself has no user-facing behaviour.
+pins the producer set. `test_beat_schedule.py` pins the two beat entries. e2e:
+`dashboard/e2e/notifications.spec.ts` (four flows) covers the bell, `booking-notices.spec.ts`
+the booking notices, and `ntf-preferences` adds `notification-preferences.spec.ts` (see the D3
+table in `CLAUDE.md`); `ntf-core` itself has no user-facing behaviour.
 
 ## Not here
 
