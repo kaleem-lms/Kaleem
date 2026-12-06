@@ -55,6 +55,7 @@ into a model or `save()` one. The DTOs carry ids, times, status, subject and peo
 | User-scoped reads | `upcoming_sessions`, `sessions_between`, `session_history`, `next_sessions`, `next_session_per_child`, `active_assignments`, `sessions_to_close` |
 | Rebooking | `sessions_to_rebook` (id-scoped: the caller authorizes) |
 | Close-out window | `CLOSE_OUT_WINDOW`, `close_out_window`, `may_close` |
+| Staff queue sizes (counts and ids only, for `analytics`) | `staff_queue_counts(*, now)` returns the frozen `StaffQueueCounts`: open match requests, open teacher no-show reports, and scheduled lessons whose close-out window has ended (`starts_at <= now - CLOSE_OUT_WINDOW`), in three `COUNT`s. `held_session_ids_in_window(*, now)` returns the ids of `held` lessons still inside the window (`now - CLOSE_OUT_WINDOW < starts_at <= now`), at most a window of lessons. Both refuse a naive `now`. The match count is what the last reconcile opened: the staff waitlist reconciles before it lists, a read here may not write, so the count can run a little behind that list. |
 | Id-scoped reads | `get_session`, `sessions_by_id` (several ids, one query, an unknown id has no entry), `is_session_party`, `is_assignment_party`, `is_active_teacher_of` |
 
 `services.py` keeps two rules apart, and so must a caller:
