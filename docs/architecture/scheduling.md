@@ -124,8 +124,9 @@ curriculum; a direct `scheduling -> content` import still breaks it.
 
 **No other module imports scheduling today.** It is wired in only from `config` (the API
 router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The roadmap's
-`scheduling -> notifications` edge exists since `ntf-matching-notifications` and `ntf-booking-notifications`: `notices.py` calls
-`kaleem.notifications.services` (ADR-0059) and only that. The mirror contract `scheduling does
+`scheduling -> notifications` edge exists since `ntf-matching-notifications` and
+`ntf-booking-notifications`: scheduling calls `kaleem.notifications.services` (ADR-0059) and
+only that. The mirror contract `scheduling does
 not reach past notifications' public API` forbids `notifications.models`, and exempts
 scheduling's own tests (the close-out matrix reads the rows).
 
