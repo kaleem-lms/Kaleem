@@ -20,7 +20,7 @@ Specs: `2026-06-25-scheduling-availability-design.md` (availability) ·
 `2026-09-07-shared-signaling-service-design.md` · `2026-09-12-call-fixes-design.md` (C5) ·
 `2026-09-12-schedule-call-audit-fixes-design.md` (C6) · `2026-10-18-ana-scheduling-read-api-design.md` ·
 `2026-10-18-ana-session-outcomes-design.md` (lesson close-out) · `2026-10-25-eng-event-bus-design.md`
-(domain events).
+(domain events) · `2026-11-22-ntf-matching-notifications-design.md` (matching notices).
 ADRs: 0033 (depends on curriculum and billing) · 0034 (custom WebRTC, group lessons deferred) ·
 0035 (signaling as a separate service) · 0036 (feature components split hook and presentation) ·
 0037 (signaling is shared, not blue-green) · 0064 (a deploy no longer ends a call) · 0039 (pre-negotiated transceivers) · 0046 (v1
@@ -92,6 +92,10 @@ tasks and management commands call them. Their import direction is one way: they
 - **`signaling.tokens`**, one token codec shared with the signaling service (ADR-0035). The
   arrow runs one way: `kaleem.scheduling` imports `signaling`, and a contract forbids the
   reverse.
+- **`notifications`, through `notifications.services` only** (ADR-0059: scheduling is a producer).
+  It registers four kinds in `ready()` and calls `notify()` from `matching.py`. The mirror contract
+  keeps it off `notifications.models`, which is why scheduling's tests watch the public call
+  through a spy fixture instead of reading the rows.
 - `kaleem.platform` (typed exceptions), as every module does.
 
 Held by five import-linter contracts in `pyproject.toml`:
@@ -119,8 +123,8 @@ kaleem.content.services`, because curriculum may now call content and scheduling
 curriculum; a direct `scheduling -> content` import still breaks it.
 
 **No other module imports scheduling today.** It is wired in only from `config` (the API
-router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The roadmap's planned
-`scheduling -> notifications` edge does not exist yet; `ntf-*` opens it.
+router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The
+`scheduling -> notifications` edge now exists, used by `notices.py` (ntf-matching-notifications).
 
 ### Does not do
 
@@ -285,6 +289,38 @@ assignment is created. A non-open request is a `ConflictError` (409), an ineligi
 `PermissionDeniedError`, an unknown id a `NotFoundError`. `unique_active_assignment` is the
 backstop, and an `IntegrityError` from it is translated into the same 409 rather than leaking
 as a 500. `decline_offer` has the same guards and is idempotent (`get_or_create`).
+
+**Matching tells people (ntf-matching-notifications).** Four notification kinds, all sent through
+`notifications.services.notify()` from `scheduling/notices.py` and registered in
+`SchedulingConfig.ready()`. None is mandatory, so a person may switch any off. No notice holds a
+name, an email address or a subject (`D-ntf-pii-in-emails`); the copy says what happened and the
+link says where to look.
+
+| Kind | Sent when | To | Link |
+| --- | --- | --- | --- |
+| `scheduling.match_offered` | `sync_match_requests` opens a request | every teacher `eligible_teacher_ids` returns | `/match-requests` |
+| `scheduling.match_made` | `accept_offer` commits | the student | `/account` |
+| `scheduling.child_match_made` | `accept_offer` commits | each linked parent | `/account` |
+| `scheduling.match_request_waiting` | `alert_stale_match_requests` | every active staff user | `/staff` |
+
+`eligible_teacher_ids(request, reference_date)` is the inverse of `list_offers_for` and calls the
+same `_passes_hard_filters`, so who is told and who is shown cannot disagree; a matrix test
+asserts they agree. Its queries are bulk (`curriculum.teacher_ids_for_subject`,
+`identity.get_teacher_genders`, `get_users`, `to_utc_intervals_for`), so their number does not
+grow with the teachers. The notice is sent after each request's savepoint, in the reconciler's
+transaction, and the email leaves only after the commit. A teacher who becomes eligible later
+gets no email; their inbox still shows the request, because offers are computed when read.
+
+Every kind dedupes on `match-request:<id>:offered|matched|waiting`, so a repeated reconcile,
+sweep or retry sends nothing twice. `accept_offer` notifies inside its atomic block, after the
+assignment exists, so a refused accept (409, 403, 404) rolls back and writes nothing. The
+accepting teacher gets no notice, and teachers who were also offered the request get no
+"withdrawn" notice.
+
+A request still `open` after `STALE_AFTER` (72 hours) is announced once to every active staff
+user (BR-09). With no staff user, `alert_stale_match_requests` logs a WARNING and returns 0
+rather than dropping the alert silently. A staff user added later is told about requests still
+waiting, because the dedupe key is the request.
 
 `list_assignments_for` is role-aware: each side sees the other's name, never their email, and a
 parent also sees their children's active assignments.
@@ -848,12 +884,14 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `scheduling-generate-sessions` | `tasks.generate_sessions` -> `booking.generate_sessions` | Beat, `crontab(hour="2", minute="43")`. Retries only on `OperationalError`, for lock contention with an interactive `claim_slot` |
 | `scheduling-purge-call-diagnostics` | `tasks.purge_call_diagnostics` -> `diagnostics.purge_expired` | Beat, `crontab(hour="4", minute="11")`, after the other nightly jobs |
 | `platform-sweep-pending-events`, `platform-purge-old-events` | `kaleem.platform.tasks` (the bus, `platform.md`) | Beat, `crontab(minute="*/10")` and `crontab(hour="4", minute="41")`. Listed here because the events they deliver are scheduling's |
+| `sweep_match_requests` | `tasks.sweep_match_requests` -> `matching.sync_match_requests`, then `alert_stale_match_requests` | **No beat entry yet.** The blue-green rule deploys a task name one release before anything enqueues it; the `scheduling-sweep-match-requests` entry (daily, 05:11 UTC) lands in a follow-up pin bump. Until then it can be run by hand. No autoretry: both halves are idempotent and it runs again the next day |
 | `sync_match_requests` | management command | By hand, for staff. Production never strictly needs it: the same reconcile runs on read |
 | `seed_e2e_matching` | management command | Fixture for the e2e suite; separate from identity's `seed_e2e` because identity may not import curriculum or billing |
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
 | `seed_e2e_manual_match` | management command | Fixture for the staff manual-match flow; see "E2E fixtures" below |
 | `seed_e2e_absence` | management command | Fixture for the teacher no-show flows; see "E2E fixtures" below |
 | `seed_e2e_teacher_change` | management command | Fixture for the staff teacher-change flow: `e2e.change.student` with a Quran assignment to `e2e.change.teacher.old`, a claimed weekly time and four sessions, and an eligible `e2e.change.teacher.new`. Converges on re-run |
+| `seed_e2e_match_notices` | management command | Fixture for the matching-notices flows; see "E2E fixtures" below |
 
 Beat times are crontab hours in the Celery timezone, which `config/settings/base.py` sets from
 `TIME_ZONE` (UTC). The task bodies stay thin wrappers so the logic is testable without a broker
@@ -902,6 +940,20 @@ ended ones, so two lessons still running 40 minutes after the seed are the only 
 stay readable after a reload. Both parties are available Wednesday 21:00-23:00 UTC, a window no
 other seeded account uses. It converges on a re-run, including after a flow closed the lessons.
 
+`seed_e2e_match_notices` is the matching-notices flows' fixture: a parent on a family plan, the
+child it covers (a password, availability, a preference for a female teacher, and **no** subject
+interest, request or assignment) and a female Quran teacher whose window overlaps the child's.
+The flow's own first step adds the subject interest, which is what opens the request and sends
+the teacher's email. The seed never calls the reconciler, so seeding sends nothing. The female
+preference keeps every other seeded teacher out of this request, and the Friday 06:00-08:00 UTC
+window is one no other seed uses, so none of those teachers' requests reach this inbox either.
+It resets the child's state on every run, so a re-run after the flow starts clean.
+
+Seeds that do call `sync_match_requests` (`seed_load_scheduling`, `seed_staging_pool_lessons`,
+the e2e seeds) now write notices as a side effect. They stay idempotent, because every kind
+dedupes. The staging pool's and the load fixture's addresses are in
+`EMAIL_SUPPRESSED_DOMAINS`, so those notices are recorded as suppressed and never sent.
+
 ## Personal data held
 
 Described here, not changed by this doc (ADR-0023). Scheduling holds, per person:
@@ -930,6 +982,11 @@ Described here, not changed by this doc (ADR-0023). Scheduling holds, per person
   a teacher missed a lesson, who said it, and the staff decision with who made it. The reporter
   may be a child. Kept for the life of the lesson (also the teacher's pay record). Visible to
   the student and linked parents, to staff, and, without who reported or when, to the teacher.
+- **Matching notices** are held by `notifications`, not by scheduling: which user was told that a
+  student is waiting, that they have a teacher, or that a request has waited too long, and when.
+  They hold no name, address or subject, and the staff notice also holds when the request opened.
+  Some recipients (`match_made`) are children. The 90-day notification purge applies, and the
+  recipient and nobody else sees them. The `notifications.records` hooks cover export and erase.
 
 The signaling service keeps user ids in process memory for the life of a socket and persists
 nothing.
