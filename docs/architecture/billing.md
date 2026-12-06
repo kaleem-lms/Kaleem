@@ -180,9 +180,9 @@ erDiagram
 | `set_teacher_rate` | `(teacher, *, amount_minor, currency, effective_from) -> TeacherRate` | Refuses (`ValidationError` naming its field) an amount outside `1..2147483647`, a currency that is not three lowercase letters, a naive datetime, a currency different from the rates already set, and a second rate at the same instant. A user without a teacher profile is a `NotFoundError`. |
 
 The owner enters rates with `manage.py set_teacher_rate --teacher <id> --amount-minor <n>
---currency <iso> --effective-from <ISO-8601 with offset>` until `pay-payout-runs` adds a staff
-screen (ADR-0057 rules out the Django admin). Real amounts are entered on the server and never
-committed.
+--currency <iso> --effective-from <ISO-8601 with offset>`, or from a payout run's page (see
+**Monthly payout runs** below; ADR-0057 rules out the Django admin). Real amounts are entered
+on the server and never committed.
 
 **What earns** (`dec-lesson-outcomes`, the owner's answers of 2026-10-26): `held`,
 `student_absent` and a family cancellation inside the 24-hour notice (the unit is spent) earn
@@ -253,8 +253,83 @@ student's credits, so a re-seed converges.
 **Personal data.** `billing.earnings` covers both models. The export is the teacher's own
 rates and lines (amounts, currency, basis, the two instants; no ids, no session reference).
 The erase hook is a deliberate no-op: the rows hold no name or free text and are kept for the
-statutory accounting period (`dec-retention-new-domains`). Refusing erasure while a line is
-unpaid needs a "paid" state, which `pay-payout-runs` adds.
+statutory accounting period (`dec-retention-new-domains`). It refuses erasure while a line is
+unpaid: see **Monthly payout runs**.
+
+## Monthly payout runs (`billing/payouts.py`)
+
+Turns the ledger into money paid, once a month, with a record of who did what
+(`pay-payout-runs`; spec `docs/superpowers/specs/2026-11-22-pay-payout-runs-design.md`,
+Flow 8, BR-05/07/13). Re-exported from `billing/services.py`. Money moves **outside kaleem**:
+staff pay through their own channel and mark the run paid. Automatic transfer (Stripe Connect
+or a bank file) is **not configured** (setup checklist row 9) and kaleem stores no bank
+details.
+
+```mermaid
+erDiagram
+    PayoutRun ||--o{ TeacherPayout : "has a row per teacher"
+    PayoutRun ||--o{ PayoutRunEvent : "audit trail"
+    TeacherPayout ||--o{ PayoutLine : claims
+    TeacherEarning ||--o| PayoutLine : "claimed by at most one run"
+    TeacherPayout ||--o{ PayoutAdjustment : "adjusted by"
+    TeacherPayout ||--o| PayoutAdjustment : "carried_from (once)"
+```
+
+- **PayoutRun** — `period_start` (the first of a UTC month, unique), `status` `draft` ->
+  `approved` -> `paid`, `revision`. At most **one run is open** (draft or approved) at a time,
+  a partial unique index. A paid run is never deleted or changed.
+- **TeacherPayout** — one row per teacher per run, with `lines_minor`, `adjustments_minor`,
+  `net_minor` (may be negative) and `payable_minor` (`max(net, 0)`, a `CHECK`). Recomputed on
+  every draft write, frozen at approval.
+- **PayoutLine** — a ledger line a run has claimed; unique on `earning`, so **one run per
+  line** is a fact of the database. **PayoutAdjustment** — a signed non-zero amount with a
+  required reason (`manual`, by staff) or the system's `carry_forward`. **PayoutRunEvent** —
+  append-only: action, actor (null for the nightly job), instant, counts and ids.
+
+**The claim rule.** A run claims every ledger line no run has claimed whose **lesson started
+before the month ended**. That one rule handles a lesson closed out late (it lands in the next
+run), a reversal of a line paid last month (it copies its original's lesson start, so it lands
+in the next run and is subtracted there) and "paid once". A teacher's net is their original
+lines, minus their reversals (`TeacherEarning.reverses`), plus or minus adjustments.
+
+**The one permitted ledger write.** `earnings.price_unpriced_lines` fills a line written before
+its teacher had a rate: an original takes the rate in effect when its lesson started, a
+reversal takes its original's price. It is a conditional update on `rate IS NULL`, so a priced
+line is never changed (ADR-0073, which amends ADR-0066 clauses 3 and 4). Everything else about the ledger stays
+append-only.
+
+**The settle window.** A run can be approved from **7 days after the month ends**
+(`PAYOUT_SETTLE_DAYS`), when every close-out and every no-show report for the month is in. It
+equals scheduling's `CLOSE_OUT_WINDOW`; `tests/test_payout_settle_covers_close_out.py` fails if
+they drift. Staff aim to pay by the 10th; anything later rolls into the next run.
+
+**Refusals** (all 409 with an `error_code`, translated): `payout_period_not_ended`,
+`payout_run_exists`, `payout_run_open`, `payout_period_before_latest`, `payout_unpriced_lines`,
+`payout_period_not_settled`, `payout_run_stale` (the revision staff saw, or a new eligible
+line), `payout_run_locked` (any write to an approved or paid run), `payout_not_approved`,
+`payout_adjustment_not_removable` (a carry-forward).
+
+**Negative net.** When reversals outweigh earnings the teacher is paid 0 and the negative
+balance carries into the next run as an automatic `carry_forward` adjustment (once; unique on
+`carried_from`). A teacher is never asked to pay money back through kaleem.
+
+**Who sees what.** Staff (`IsStaff`) see every run and act through `/api/v1/billing/staff/payout-runs/`
+(list, prepare, detail, refresh, adjustments, rates, approve, mark-paid). Any staff user may do
+each step, one person may do all of them, and every step is recorded with its actor. A teacher
+reads only their **approved and paid** months, status and amount, at `me/payouts/` (never a
+draft, a line or a reason). The dashboard has `/staff/payouts[/<id>]` and `/earnings`.
+
+**The nightly job.** `tasks.prepare_payout_runs` prepares the month just ended if no run is
+open and refreshes an open draft; idempotent under double dispatch (the period is unique, one
+run is open at a time, the run row is locked while refreshed). Its beat entry
+(`billing-prepare-payout-runs`, 05:23 UTC) ships one release after the task, per the blue-green
+rule.
+
+**Personal data.** `billing.payouts` covers the four row models: a teacher's export is their own
+payout rows (every status) and adjustments with reasons but without the staff author; a staff
+member's is their own run actions. The erase hook is a no-op (statutory retention).
+`PayoutRun` is `NOT_PERSONAL`. The `billing.earnings` erase hook now **refuses** (409
+`earnings_unpaid`) while the teacher has a ledger line that no **paid** run holds.
 
 ## Provider abstraction (`billing/providers/`)
 
@@ -297,11 +372,33 @@ Session auth + CSRF like the rest of the API, **except the webhook**. Mounted at
 | `me/subscription/` | GET | session | `{ current: {...} \| null, history: [...] }`, each item `{ id, plan_type, sessions_per_cycle, status, current_period_end, cancel_at_period_end }` |
 | `me/subscription/cancel/` | POST | session | the updated subscription (same shape as above); 404 if no *live* subscription |
 | `me/subscription/resume/` | POST | session | the updated subscription; 404 if no live subscription; 400 if it is not set to cancel or is not `active`/`past_due` |
+| `staff/families/<parent_user_id>/` | GET | **staff** (`IsStaff`) | `{ current, history, children: [{ user_id, covered_by: "family" \| "own" \| null }], open_incidents: [{ kind, severity, occurrences, first_seen_at, last_seen_at }] }`; 404 `not_found` when identity has no live parent for the id |
 | `webhook/` | POST | **Stripe signature only** | `{ received: true }` |
 
 `GET me/subscription/` history is `request.user.subscriptions.select_related("plan")`
 ordered newest-first; `current` reuses `get_current_subscription` (see the
 `select_related` note in `ISSUES.md` — it costs one extra query there).
+
+### Staff read of a family's billing (adm-families-and-subscriptions)
+
+`services.staff_get_family_billing(parent_user_id)` backs the staff endpoint above. It is
+read-only: no refund, comp, plan change or cancel (each is a later, separately approved
+unit). It asks identity for the family (`staff_get_family_user_ids`, which raises the same
+`NotFoundError` as identity's own family view) and returns a `StaffFamilyBilling`:
+
+- `current` and `history` are the parent's own rows, in the existing `SubscriptionSerializer`
+  shape (`current` is the live row, else a `canceled` row still inside its paid period, as
+  for `me/subscription/`).
+- `children[].covered_by` follows `is_entitled_to`: `own` when the child has a paid-through
+  subscription of their own, else `family` when a linked parent has a paid-through **family**
+  plan, else `null`. A test agrees with `is_entitled_to` for every combination.
+- `open_incidents` are the unresolved `BillingIncident` rows for the parent and the children,
+  most severe first, as `StaffIncident` (kind, severity, occurrences, first and last seen).
+  The incident's `detail` payload, its event id and every provider object id are not fields
+  of the type, so they cannot reach the response.
+
+The view writes `billing.staff_family_billing_viewed` (the parent and the children as
+subjects) to the platform audit log before it answers (ADR-0069).
 
 ## Webhook: signature auth and CSRF exemption (ADR-0025)
 
@@ -455,10 +552,11 @@ family plan's children, and bilingual Stripe emails.
 ## Module boundaries
 
 `billing` may import `kaleem.platform`, call `kaleem.identity.services`
-(`get_parent_profile`, `get_student_profile`, `get_parent_user_ids`) and, as a
-notifications producer (ADR-0059), call `kaleem.notifications.services` — nothing else.
-A mirror contract keeps it off `kaleem.notifications.models`, so its tests read the rows a
-notice leaves through the app registry.
+(`get_parent_profile`, `get_student_profile`, `get_parent_user_ids`,
+`staff_get_family_user_ids`) and, as a notifications producer (ADR-0059), call
+`kaleem.notifications.services` — nothing else. A mirror contract keeps it off
+`kaleem.notifications.models`, so its tests read the rows a notice leaves through the app
+registry.
 Enforced by two import-linter `forbidden` contracts in `pyproject.toml`: "billing
 imports no business modules except identity" lists every other business module as
 forbidden, and "billing does not import identity models directly" names
