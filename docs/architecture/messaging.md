@@ -33,7 +33,7 @@ writes them. None is registered in the Django admin: staff reads arrive audited,
 
 `kaleem.messaging.services`. It returns frozen DTOs (`Contact`, `ChatSummary`, `MessageInfo`,
 `Person`), never models, except `open_direct_chat` and `readable_messages`, which the module's
-own views use. Other modules do not call it yet; `msg-notifications` and `msg-moderation` will.
+own views use. Other modules do not call it yet; `msg-moderation` will.
 
 | Function | Does |
 | --- | --- |
@@ -43,7 +43,7 @@ own views use. Other modules do not call it yet; `msg-notifications` and `msg-mo
 | `get_access(user, chat_id)` | `Access.READ` or `Access.POST`; anything else is `NotFoundError` |
 | `readable_messages(user, chat_id)` | an authorised queryset for cursor paging |
 | `messages_after(user, chat_id, after_id)` | polling: newer messages, ascending, at most 100, plus `has_more` |
-| `send_message(user, chat_id, body)` | needs `Access.POST` |
+| `send_message(user, chat_id, body)` | needs `Access.POST`; tells the other member (see Notices) |
 | `mark_read(user, chat_id, up_to_message_id)` | members only; forward only; another chat's id is ignored |
 
 Every one of them answers a chat the caller may not read exactly like an unknown id
@@ -60,10 +60,30 @@ Every one of them answers a chat the caller may not read exactly like an unknown
   `scheduling.models`.
 - `platform`: `exceptions`, `pagination` (`NewestFirstCursorPagination`, new, for history),
   `personal_data`.
+- `notifications.services`: `register_kind` and `notify`, for the notice below. The edge is
+  ADR-0059; a mirror contract forbids `notifications.models`.
 
 ### Depended on by
 
-Nothing yet.
+Nothing yet by import. `notifications` holds messaging's notices as rows, not as a dependency.
+
+## Notices (`msg-notifications`)
+
+`kaleem/messaging/notices.py` registers one kind, `messaging.new_message` (in-app and email,
+not mandatory, no params), from `MessagingConfig.ready()`. `send_message` calls
+`notify_new_message(chat, message)` inside its own `transaction.atomic()`, so a rolled-back
+send notifies nobody and the email goes out only on commit.
+
+- **Who is told:** the other member of the chat, and only them. Never the author, never a parent
+  who can read their child's chat, never staff. A parent is told about their own
+  `parent_teacher` chats like any member. An under-18 student is told like anyone else.
+- **How often:** one notice per chat per run of unread messages. The dedupe key is
+  `chat:<id>:after:<the recipient's last_read_message_id>`: it stays fixed until the recipient
+  reads, so every later message in the run is skipped by `notify()`, and the next message after a
+  read opens a new run. No digest, no delay, no quiet hours.
+- **What it says:** the title "New message", a link to `/messages/<chat_id>`, and the generic
+  email body. Nothing from the chat: no text, no author name, no chat kind, no params.
+- **Not done:** opening a chat directly does not mark its bell notice read (`ISSUES.md`).
 
 ## The access rule
 
@@ -152,13 +172,17 @@ The dashboard consumes the API above and adds no endpoint. Transport is **pollin
 - `dashboard/e2e/messaging.spec.ts` drives it through the UI across the real cookie and CSRF
   boundary: send, badge, reply and reload; a parent who can read and cannot post; a stranger
   refused; a student with no parent disabled for the teacher; the thread in Arabic at 320px
-  in both themes. Not covered: the polling interval itself (a unit test with fake timers), a
-  second tab, Safari.
+  in both themes; and a notice flow (`msg-notifications`): after two messages the student's bell
+  holds one new "New message" item linking to the thread, with nothing from the chat in it, and the
+  parent's bell holds none. Not covered: the polling interval itself (a unit test with fake timers),
+  a second tab, Safari, and the email (no inbox in CI; `test_notices.py` owns it).
+- `test_notices.py`: who is told, one notice per unread run, no content in the email, commit and
+  rollback, refused sends, a recipient who switched a channel off, and a bound on the queries.
 - `test_policy.py`, `test_services.py`, `test_api.py`, `test_personal_data.py`,
   `platform/tests/test_pagination.py`, and a settings test for the throttle override.
 - Every regression test was mutation-checked against the code it guards.
 
 ## Not here
 
-Attachments, push, notifications, reports, staff reads, unsend, the purge, group chats,
+Attachments, push, reports, staff reads, unsend, the purge, group chats,
 editing, and the privacy notice.

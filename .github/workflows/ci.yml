@@ -384,10 +384,21 @@ jobs:
   # topology rather than serving both halves from localhost: cookies ignore ports, so
   # `localhost:4173` + `localhost:8000` would share a session by accident and prove
   # nothing about the cross-subdomain cookie that production actually depends on.
-  e2e:
+  # Two shards since 2026-12-06: the serial suite reached Playwright's 9-minute
+  # globalTimeout (212 tests in 8.8-8.9 min on main) and the config says crossing 9
+  # means sharding, not raising the number. Each shard is its own runner with its own
+  # Postgres, seed, API and nginx, so the shards share no state. `fullyParallel` lets
+  # `--shard` split by test, not by file. The required check is still named `e2e`: it
+  # is the aggregator job below, so branch protection did not change.
+  e2e-shard:
+    name: e2e (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: triage
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     # `verified != 'true'` and not `== 'false'`: the guard step is skipped on
     # pull_request events, so this output is the EMPTY STRING there, not "false".
     #
@@ -647,12 +658,21 @@ jobs:
           # so the container writes dist/env.js exactly as the shipped image does. If the hook
           # is not executable nginx skips it with a log line, env.js stays `{}`, and the
           # build (which has no base) refuses to load: the whole suite goes red.
+          #
+          # KALEEM_CSP_MODE=enforce: production ships the policy report-only first (the
+          # hook's default) because a wrong policy in the lesson room fails silently, but CI
+          # has no reason to be gentle. Running the whole suite ENFORCED means the call, the
+          # service worker, downloads and the billing flows all run under the policy
+          # production will enforce, and e2e/csp.spec.ts fails on any violation. The
+          # signaling origin is the one the Django and signaling processes started above use.
           docker run -d --name dash -p 4173:80 \
             -v "$PWD/dashboard/dist:/usr/share/nginx/html" \
             -v "$PWD/dashboard/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
             -v "$PWD/dashboard/docker/40-kaleem-runtime-config.sh:/docker-entrypoint.d/40-kaleem-runtime-config.sh:ro" \
             -e KALEEM_API_URL=http://api.kaleem.localhost:8000/api/v1/ \
             -e KALEEM_CSRF_COOKIE_NAME=kaleem_csrftoken \
+            -e KALEEM_SIGNALING_URL=ws://ws.kaleem.localhost:9000 \
+            -e KALEEM_CSP_MODE=enforce \
             "$image"
       - name: Wait for the dashboard
         run: |
@@ -669,7 +689,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Run e2e
         working-directory: dashboard
-        run: pnpm e2e
+        run: pnpm e2e --shard=${{ matrix.shard }}/2
 
       # A red e2e job with no artefact is a guessing game.
       - name: Collect the nginx log
@@ -679,7 +699,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             dashboard/playwright-report/
             dashboard/test-results/
@@ -688,6 +708,22 @@ jobs:
             /tmp/celery.log
             /tmp/nginx.log
           retention-days: 7
+
+  # The required `e2e` check. It mirrors the old single job: skipped when the shards
+  # were skipped (a docs-only change, a verified tree, Dependabot) -- so jobs that need
+  # `e2e` still see a skip and record-verified-tree still refuses an unproved tree --
+  # and red unless every shard passed. `always()` so a red or cancelled shard reports
+  # here as red, not as a skip that branch protection would accept.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    needs: e2e-shard
+    if: always() && needs.e2e-shard.result != 'skipped'
+    steps:
+      - name: Every shard passed
+        run: |
+          echo "e2e shards: ${{ needs.e2e-shard.result }}"
+          test "${{ needs.e2e-shard.result }}" = success
 
   # ADR-0030. The Definition of Done has asked for a security pass since 2026-06-17
   # and nothing ever ran one: `pip-audit`, `semgrep`, `trivy` and `gitleaks`-as-CI were
@@ -881,6 +917,7 @@ jobs:
             --target production \
             --build-arg PUBLIC_SITE_URL=https://staging.kaleem.academy \
             --build-arg PUBLIC_APP_URL=https://app-staging.kaleem.academy \
+            --build-arg PUBLIC_INDEXING=noindex \
             --secret id=tokens_token,env=TOKENS_REPO_TOKEN \
             -t scan/marketing:ci \
             marketing/
@@ -1056,6 +1093,9 @@ jobs:
     env:
       PUBLIC_SITE_URL: https://kaleem.test
       PUBLIC_APP_URL: https://app.kaleem.test
+      # `index` or `noindex`, no default. Only the production image says `index`; this build
+      # and e2e say `noindex`, and e2e/seo.spec.ts asserts the robots meta follows it.
+      PUBLIC_INDEXING: noindex
     defaults:
       run:
         working-directory: marketing
@@ -1233,6 +1273,7 @@ jobs:
             --target production \
             --build-arg PUBLIC_SITE_URL=https://staging.kaleem.academy \
             --build-arg PUBLIC_APP_URL=https://app-staging.kaleem.academy \
+            --build-arg PUBLIC_INDEXING=noindex \
             --secret id=tokens_token,env=TOKENS_REPO_TOKEN \
             -t ghcr.io/kaleem-lms/marketing:${{ env.SHORT_SHA }} \
             -t ghcr.io/kaleem-lms/marketing:latest \

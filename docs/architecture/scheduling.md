@@ -236,11 +236,19 @@ to re-fan-out. Here "re-evaluated when the pool changes" is a property of the qu
 stays `open` indefinitely, and `list_offers_for` recomputes who may see it on every read.
 
 **One hard-filter rule, in one place.** `_passes_hard_filters` takes already-fetched values and
-returns whether a teacher may be offered a request: the teacher declared a gender, the student
+returns whether a teacher may be offered a request: the teacher is **in the matching pool**
+(`TeacherProfile.is_in_pool`, set by staff; adm-teacher-onboarding), the teacher declared a gender, the student
 has a stated preference, the request's subject is one the teacher teaches, `gender_allows`,
 and the two share more than zero minutes of availability. `is_eligible` (which guards accept
 and decline) and `list_offers_for` (which decides what a teacher sees) both call it, with
 values fetched singly or in bulk, so the two cannot drift apart.
+
+A teacher outside the pool is offered no new student and cannot accept one: `list_offers_for`
+returns `[]` early and `is_eligible` is false, so `accept_offer` refuses them. Leaving the pool
+stops NEW matches only; existing assignments, booked lessons and their generation carry on, and
+moving those students is `adm-sessions-and-teacher-change`. A teacher with no profile is not in
+the pool. There is no data migration, so every teacher is out of the pool until staff tick them
+in, and every seed whose teacher must receive offers puts that teacher in the pool.
 
 It **fails closed on both unknowns.** An undeclared teacher gender is not a wildcard, and a
 missing student profile is "we don't know", which is never read as `no_preference`. Collapsing
@@ -444,7 +452,7 @@ Moving one occurrence in place (OQ-C2-1) is not built.
 ## Domain events
 
 Files: `events.py`, `booking.py`. Spec `2026-10-25-eng-event-bus-design.md`, ADR-0063. The bus
-itself is described in `platform.md`. Scheduling is a producer: it registers two event types
+itself is described in `platform.md`. Scheduling is a producer: it registers three event types
 from `SchedulingConfig.ready()` and publishes them inside the same `atomic()` block as the
 change they describe, so a refused close-out or cancellation publishes nothing. Subscribers
 (engagement, analytics) never import this module; they read the payload as a mapping.
@@ -455,6 +463,7 @@ names).
 | --- | --- | --- |
 | `scheduling.session_completed` | `booking._close_out`, step 8, so `complete_session` and `mark_student_absent` | `session_id`, `student_id`, `teacher_id`, `starts_at`, `outcome` (`held` or `student_absent`) |
 | `scheduling.session_cancelled` | `booking._apply_cancellation`, so `cancel_session` and one event per future session `end_slot` cancels | `session_id`, `student_id`, `teacher_id`, `starts_at`, `cancelled_by_teacher`, `in_time` |
+| `scheduling.teacher_absence_upheld` | `booking.uphold_teacher_absence` (see "Teacher no-show") | `session_id`, `student_id`, `teacher_id`, `starts_at`, `previous_outcome` (`held`, `student_absent`, or `""` when nobody had closed the lesson) |
 
 - `occurred_at` is the close-out's or the cancellation's `now`. Datetimes are ISO UTC strings.
 - `cancelled_by_teacher` and `in_time` are independent facts. `in_time` is "at least
@@ -463,12 +472,66 @@ names).
   from `consumes_quota`, which a teacher's cancellation always clears. These two are what a
   streak rule needs ("teacher cancellations and timely cancellations freeze it"). Who cancelled
   beyond teacher or not is left out on purpose.
-- `teacher_absent` is not published: staff adjudication (`sched-teacher-no-show`) will add it.
+- `teacher_absent` is never published as `session_completed`. Staff adjudication publishes
+  `scheduling.teacher_absence_upheld` instead, so a lesson already published as `held` is never
+  counted twice. **Student points are not reversed** (`eng-points-levels`): no points handler
+  may subscribe to this event to take points back.
 - `user_fields` are `student_id` and `teacher_id`, so the platform export and erase hooks find
   both people's events. The log is kept 90 days.
 - Pinned by `tests/test_events.py` (payloads) and the `events` column of
   `tests/test_close_out_matrix.py` (which type each of the 216 cells publishes, `()` for every
   refusal).
+
+## Teacher no-show
+
+Spec `2026-11-22-sched-teacher-no-show-design.md`, BR-05 and BR-13. A family reports a lesson
+the teacher did not come to; staff uphold or reject the report. Files: `booking.py`
+(`report_teacher_absence`, `uphold_teacher_absence`, `reject_teacher_absence`), `services.py`
+(the reads), `notices.py`, `api/absence_serializers.py`. `TeacherAbsenceReport` (migration
+`0015`): `session` FK with a unique key (one report per lesson; a FK and not a `OneToOneField`),
+`reported_by`, `reported_at`, `status` (`open` / `upheld` / `rejected`), `remedy` (`rebook` /
+`credit_next_cycle`), `previous_outcome`, `decided_by`, `decided_at`. Two `CHECK`s: a remedy
+exists exactly when upheld, a decision time exactly when not open.
+
+**Reporting.** The student, or a parent linked to them (`student_for`; a teacher or stranger gets
+the unknown-lesson 404). From the lesson's start until `CLOSE_OUT_WINDOW` (7 days) after it, on a
+lesson that is not cancelled and not already `teacher_absent`, **including one the teacher
+already closed as `held` or `student_absent`** (that is the case the pay reversal exists for).
+No free text. Filing changes nothing about the lesson; every staff user is notified.
+
+**Upholding is the second entry into the close-out sequence** (the first is `_close_out`). Its
+own authorisation (staff, 403) and state rule (any lesson not cancelled and not already
+`teacher_absent`, at any time), then, in one transaction: write `status=completed`,
+`outcome=teacher_absent`, `outcome_recorded_at` and copy the prior outcome onto the report;
+`billing.reverse_lesson_earning`; the remedy; end the rooms; publish
+`scheduling.teacher_absence_upheld`; notify. The remedy:
+
+- `rebook`: `consumes_quota=False`, so the lesson joins `sessions_to_rebook` (widened to a
+  cancelled lesson **or** an upheld `teacher_absent` one) and the family spends the unit through
+  the existing rebook flow. Offered only while `services.rebook_available`: an ACTIVE assignment
+  and **more than 24 hours** of the lesson's cycle left (the rebook offers times from `now + 24h`).
+  The server refuses it otherwise (409) and says so in the staff payload.
+- `credit_next_cycle`: the unit stays spent and `billing.grant_session_credit` credits the
+  student one lesson (see `billing.md`, "Session credits": it never lapses and is applied once).
+
+Rejecting changes only the report row and tells the family. A second decision is a 409.
+
+**Notices** (`notices.py`, registered in `SchedulingConfig.ready()`; ADR-0059). Parameters are only
+`session_id` and `starts_at`: `scheduling.absence_reported` to every active staff user
+(`identity.get_staff_user_ids`) linking to `/staff/absence-reports`; `absence_upheld` and
+`absence_rejected` to the student and linked parents; `absence_recorded` to the teacher, **only
+when upheld** (the teacher is never told a report opened). Dedupe key `absence-report:<id>:<step>`.
+
+**Reads** (the caller authorises): `sessions_to_report`, `absence_reports_for` (the family's, with
+no reporter), `staff_absence_reports(decided=...)` and `get_staff_absence_report` (with the
+reporter's role, what the teacher recorded, whether a room was ever opened, and the pay state).
+
+**Personal data.** `TeacherAbsenceReport` joins `scheduling.lessons`. Export: the reporter's own,
+and the student's (with when it was filed), and for the teacher the status and decision with no
+reporter and no filing time. Erase keeps every report: it is also the teacher's pay record
+(`reported_by` becomes NULL if the reporter's account is deleted). The close-out matrix
+(`test_close_out_matrix.py`) carries the `report` and `credit` columns and the `staff` actor;
+`test_only_a_staff_uphold_yields_teacher_absent` pins the only two cells that write the outcome.
 
 ## Rooms
 
@@ -624,7 +687,7 @@ mid-lesson. `signaling.app` likewise fails loudly, not silently, without its sec
 
 ## HTTP surface
 
-All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Twenty routes.
+All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Twenty-five routes.
 "Profile" means the user holds that profile; a person may hold several.
 
 | Method | Path | Who | Notes |
@@ -649,6 +712,11 @@ All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029).
 | `POST` | `sessions/<int:session_id>/join/` | a participant (teacher or student, not a parent) | Throttled `session-join`, 30 per hour; `POST` because it can create a room |
 | `POST` | `sessions/<int:session_id>/diagnostics/` | a participant | Throttled `call-diagnostics`, 20 per hour; 201 |
 | `GET` | `quota/` | student; with `?student=`, a parent | 404 when billing reports no allowance |
+| `GET` | `sessions/to-report/` | any signed-in user; with `?student=`, the student's parent | The lessons a family may still report (see "Teacher no-show"), newest first, in the session payload. A teacher gets `[]` for themselves and 404 for a named student |
+| `POST` | `sessions/<int:session_id>/report-teacher-absent/` | the student or a parent of the student | 201 and the report payload (never who filed it). 404 for anyone else, 409 not started, past the window, cancelled, or already reported. Named so it cannot be confused with the teacher's `no-show/` |
+| `GET` | `absence-reports/` | the student; with `?student=`, a parent | The student's reports, newest first, at most 50 |
+| `GET` | `staff/absence-reports/` | staff (`IsStaff`) | `?status=open` (default; oldest first) or `decided` (newest decision first, at most 50); 400 on another status. Adds `teacher_name`, `student_name`, `reported_by_role`, `previous_outcome`, `room_opened`, `teacher_pay`, `rebook_available` |
+| `POST` | `staff/absence-reports/<int:report_id>/decide/` | staff | `{"decision": "upheld", "remedy": "rebook" \| "credit_next_cycle"}` or `{"decision": "rejected"}`; 400 naming `decision` or `remedy`; 409 already decided or rebook unavailable; returns the staff payload |
 
 The view layer is thin: it checks the profile, calls one service, and serializes. Cancel and
 complete return a payload built from the public read after the transaction committed, never
@@ -670,6 +738,7 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `sync_match_requests` | management command | By hand, for staff. Production never strictly needs it: the same reconcile runs on read |
 | `seed_e2e_matching` | management command | Fixture for the e2e suite; separate from identity's `seed_e2e` because identity may not import curriculum or billing |
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
+| `seed_e2e_absence` | management command | Fixture for the teacher no-show flows; see "E2E fixtures" below |
 
 Beat times are crontab hours in the Celery timezone, which `config/settings/base.py` sets from
 `TIME_ZONE` (UTC). The task bodies stay thin wrappers so the logic is testable without a broker
@@ -691,6 +760,15 @@ student. Rules for flows that use these: write only to your own lesson, and asse
 row rather than a list's length. `seed_e2e_assessment` (assessment) then files the fixture
 report; the accounts come from identity's `seed_e2e`.
 
+`seed_e2e_absence` (sched-teacher-no-show) gives its own teacher (`e2e.absence.teacher`) one
+student (`e2e.absence.student`, with a linked parent `e2e.absence.parent`), a weekly time (Friday
+06:00-09:00 UTC), a USD rate from 2020, and two of the four lessons the dev cycle generates,
+moved into the recent past: `held` (now - 3 hours, closed out through `complete_session`, so it
+has a PRICED earning line) and `scheduled` (now - 2 hours, nobody closed it). Both are inside the
+7-day report window and more than 24 hours of the cycle remain, so both remedies are offered. A
+re-run deletes the student's sessions (their reports with them) and `grant_dev_subscription`
+clears their credits, so it converges after the flows ran.
+
 ## Personal data held
 
 Described here, not changed by this doc (ADR-0023). Scheduling holds, per person:
@@ -710,6 +788,10 @@ Described here, not changed by this doc (ADR-0023). Scheduling holds, per person
   student, teacher and the student's parents, and to staff in Django admin. It is the basis for
   attendance, reports, pay and no-show handling.
 - **Call diagnostics**: the reporting user, the user agent, and redacted client stats.
+- **Teacher no-show reports** (`TeacherAbsenceReport`): that a student or a linked parent said
+  a teacher missed a lesson, who said it, and the staff decision with who made it. The reporter
+  may be a child. Kept for the life of the lesson (also the teacher's pay record). Visible to
+  the student and linked parents, to staff, and, without who reported or when, to the teacher.
 
 The signaling service keeps user ids in process memory for the life of a socket and persists
 nothing.
