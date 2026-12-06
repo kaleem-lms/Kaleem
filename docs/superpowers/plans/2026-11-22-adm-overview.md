@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-adm-overview-design.md
-status: draft
+status: done
 ---
 
 ## Setup
@@ -28,7 +28,7 @@ that a colon follows.
 
 ### Backend
 
-1. [ ] **scheduling count service.**
+1. [x] **scheduling count service.**
 
    Write these tests first, in `kaleem/scheduling/tests/test_staff_queue_counts.py`:
 
@@ -45,7 +45,7 @@ that a colon follows.
    `staff_queue_counts(*, now)` to `kaleem/scheduling/services.py`. Build fixtures with
    the scheduling conftest and the seed helpers the absence tests use.
 
-2. [ ] **held sessions in their window.**
+2. [x] **held sessions in their window.**
 
    Write `test_held_session_ids_in_window.py` first:
 
@@ -60,13 +60,13 @@ that a colon follows.
    `scheduling/services.py`. The filter is `outcome="held"`, `starts_at__lte=now` and
    `starts_at__gt=now - CLOSE_OUT_WINDOW`, the same open window as `close_out_window`.
 
-3. [ ] **billing count.**
+3. [x] **billing count.**
 
    Write `kaleem/billing/tests/test_count_open_incidents.py` first: an open incident
    counts, and a resolved one does not. Then add `count_open_incidents() -> int` to
    `billing/services.py`.
 
-4. [ ] **analytics service.**
+4. [x] **analytics service.**
 
    Write `kaleem/analytics/tests/test_admin_overview.py` first. Analytics tests may build
    fixtures through any module.
@@ -83,7 +83,7 @@ that a colon follows.
    `analytics/services.py`, and list it in `__all__`. Imports come from
    `<module>.services` only; `test_boundaries.py` enforces that.
 
-5. [ ] **endpoint.**
+5. [x] **endpoint.**
 
    Write `kaleem/analytics/tests/test_staff_overview_api.py` first:
 
@@ -97,7 +97,7 @@ that a colon follows.
    the path `staff/overview/` in `analytics/api/urls.py`. The URL-versioning test then
    covers the route.
 
-6. [ ] **mutation checks.** Each regression test must fail when its rule is broken:
+6. [x] **mutation checks.** Each regression test must fail when its rule is broken:
 
    - flip `<=` to `<` on the unclosed boundary;
    - drop the `reported_session_ids` subtraction;
@@ -110,7 +110,7 @@ that a colon follows.
 
 ### Dashboard
 
-7. [ ] **API and query.**
+7. [x] **API and query.**
 
    Write `src/features/admin/overview/api.test.ts` and `queries.test.tsx` first:
 
@@ -121,14 +121,14 @@ that a colon follows.
    Then write `api.ts` and `queries.ts`, using `staffOverviewQueryKey` and
    `retry: false`.
 
-8. [ ] **catalogue.**
+8. [x] **catalogue.**
 
    - Add `src/locales/{en,ar}/staffOverview.json` and one `FEATURE_CATALOGUES` entry.
    - Add `home.sections.staff` to both `common.json` files.
    - Update the "what stays in the entry chunk" list in `i18n-namespaces.test.ts`.
    - The parity test covers both locales.
 
-9. [ ] **panel.**
+9. [x] **panel.**
 
    Write `StaffOverviewPanel.test.tsx` first:
 
@@ -143,7 +143,7 @@ that a colon follows.
 
    Then build the panel with `ui` primitives and token utilities only.
 
-10. [ ] **registry and loader.**
+10. [x] **registry and loader.**
 
     Extend `src/routes/_authed/index.test.tsx` and the `sections.ts` tests first:
 
@@ -155,7 +155,7 @@ that a colon follows.
     Then append the entry to `HOME_SECTIONS`, and add a loader to `routes/_authed/index.tsx`
     that calls `ensureAuthed` and loads the namespace only when `is_staff === true`.
 
-11. [ ] **e2e.** Add `e2e/home-staff.spec.ts` with the COVERED and NOT COVERED header the
+11. [x] **e2e.** Add `e2e/home-staff.spec.ts` with the COVERED and NOT COVERED header the
     other specs carry. It needs no new seed. Three flows:
 
     - Read the endpoint, open Home, and assert the five numbers. Follow "Waiting
@@ -166,7 +166,7 @@ that a colon follows.
 
     Read the API base off a real app request, as `staff-matching.spec.ts` does.
 
-12. [ ] **mutation checks.**
+12. [x] **mutation checks.**
 
     - Render a constant instead of the count, and drop the `is_staff` check: both must
       fail vitest.
@@ -178,7 +178,7 @@ that a colon follows.
 
 ### Docs (meta)
 
-13. [ ] Update `docs/architecture/analytics.md`: `get_admin_overview`, the endpoint, the
+13. [x] Update `docs/architecture/analytics.md`: `get_admin_overview`, the endpoint, the
     count definitions, and why no `StaffRead` row is written. Note the two new public
     services in `scheduling.md` and `billing.md`. Draft the CLAUDE.md D3 row as
     `_ops/d3-adm-overview.md` for the conductor; this unit does not edit CLAUDE.md. Add a

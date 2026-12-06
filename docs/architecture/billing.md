@@ -63,6 +63,7 @@ All inter-module and API-layer access goes through here.
 | `handle_webhook` | `(payload: bytes, signature: str) -> None` | Verifies the signature, de-duplicates via `StripeEventLog`, applies the event. Raises `ValidationError` on a bad signature. |
 | `Capability` | `StrEnum` (`BOOK_SESSION`) | What a subscription entitles a user to. Only one member exists; the enum exists so call sites don't change when more are added. |
 | `is_entitled_to` | `(user, capability: Capability) -> bool` | The entitlement gate other modules call. `capability` is currently unused (every capability resolves to the same subscription check) — kept for a stable signature. |
+| `count_open_incidents` | `() -> int` | How many `BillingIncident` rows are unresolved (`resolved_at` null), in one `COUNT`. A recurring incident is one row with a rising `occurrences`, so it counts once. Read by `analytics.get_admin_overview` for the staff overview; no row, no id, no personal data. |
 
 Errors are typed (`platform.exceptions.NotFoundError` / `ValidationError` /
 `PermissionDeniedError`), never bare `Exception`.

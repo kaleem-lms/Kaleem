@@ -2,9 +2,9 @@
 name: adm-overview
 phase: v1 (wave 4, admin stream)
 modules: [analytics, scheduling, assessment, billing, dashboard admin]
-status: draft
+status: implemented
 created: 2026-11-22
-closed: null
+closed: 2026-11-22
 ---
 
 ## Goal
