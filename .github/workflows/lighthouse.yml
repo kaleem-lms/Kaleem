@@ -38,6 +38,31 @@ jobs:
         with:
           node-version: "22"
 
+      # `is-crawlable` is skipped in `.lighthouserc.json` because both URLs are staging and
+      # staging is `noindex` by design (ADR-0076, amending ADR-0030): the audit's verdict
+      # is known, and it would only subtract from the SEO category. That makes this step
+      # the thing that proves the property instead. It reads the URLs from the Lighthouse
+      # config so the two lists cannot drift, and fails unless every one of them says
+      # `noindex` in its own head, as served through the edge.
+      - name: Staging is not indexable
+        run: |
+          set -euo pipefail
+          urls="$(jq -r '.ci.collect.url[]' .lighthouserc.json)"
+          [ -n "${urls}" ] || { echo "no URLs in .lighthouserc.json"; exit 1; }
+          fail=0
+          while IFS= read -r url; do
+            # The body goes to a variable first: `curl | grep -q` under pipefail fails on a
+            # page long enough for grep to quit before curl has finished writing it.
+            body="$(curl -fsSL "${url}")"
+            if grep -Eq '<meta name="robots" content="noindex"' <<<"${body}"; then
+              echo "ok:   ${url} says noindex"
+            else
+              echo "FAIL: ${url} does not say noindex"
+              fail=1
+            fi
+          done <<<"${urls}"
+          exit "${fail}"
+
       # The dashboard URL is the LOGIN PAGE only — everything past it needs a session,
       # and pointing a scanner with a seeded credential at a shared environment is a
       # bigger decision than this workflow (ADR-0030).
