@@ -321,6 +321,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Erasure could call `end_assignment`.** Deleting a user today leaves their assignment, weekly time and future lessons to cascade or linger; `matching.end_assignment` is the one path that ends all three correctly (slot freed, units returned, notices sent). Found 2026-12-06 by adm-sessions-and-teacher-change.
 - **`send_email_message` and the CI worker probe are to be removed in a later release (found 2026-11-22, ntf-identity-emails-relayout).** Nothing in identity calls the task now. It stays one release because a web process of the previous colour may still enqueue it during a blue-green window, and the CI worker probe uses it.
 - **`ACCOUNT_EMAIL_SUBJECT_PREFIX` (`DJANGO_EMAIL_SUBJECT_PREFIX`) is dead (found 2026-11-22, ntf-identity-emails-relayout).** No sent mail reads it any more, because kaleem's own subjects replaced allauth's. Remove the setting and its variable with the next settings sweep.
 - **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
@@ -788,10 +789,6 @@ None blocks the phase; each was reviewed and consciously deferred.
 
 **The rest:**
 
-- **A future `end_assignment` will strand an ACTIVE slot.** Generation filters on an ACTIVE
-  assignment, so an ended one stops generating — but its slot stays ACTIVE and keeps the teacher's
-  time blocked by `unique_active_teacher_slot` forever. Unreachable today (nothing writes
-  `TeacherAssignment.Status.ENDED`); a trap for whoever adds that path.
 - **The concurrent-claim 409 is reasoned, not tested.** The delivered test is sequential; the lock
   argument is sound, but nothing would catch `select_for_update` being removed. Same shape as C1's
   untested accept race — both want a `TransactionTestCase` with two threads.

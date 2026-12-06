@@ -325,6 +325,68 @@ list writes `scheduling.staff_waitlist_viewed` naming the student ids shown (an 
 writes nothing), and the candidates read writes `scheduling.staff_match_candidates_viewed`
 naming the student and the teachers shown. Staff see full names, never an email address.
 
+## Ending an assignment and changing a teacher
+
+Files: `matching.py` (`end_assignment`, `change_teacher`, `teacher_candidates`), `booking.py`
+(`cancel_with_unit_returned`), `services.py` (`staff_sessions`, `staff_search_assignments`),
+views in `api/staff_views.py`. Spec `adm-sessions-and-teacher-change` (Flow 7, BR-08). Staff
+only; the family's request for a new teacher stays outside the platform in v1.
+
+**One transaction, one lock.** Both actions refuse a non-staff actor (403), an unknown id
+(404) and an assignment that is no longer `active` (409). They lock exactly what `claim_slot`
+locks, in the same order (every active assignment of the teacher and of the student, by id), so
+a family claiming a weekly time while staff act is serialised, and two staff acting in turn
+means the second loses with a 409.
+
+**What ending does, in `_end_locked`:**
+
+- every `scheduled` lesson of the assignment that has not started is cancelled through
+  `booking.cancel_with_unit_returned`: the unit is always returned (`consumes_quota=False`)
+  whatever the notice, no earning line is written (the ledger is append-only, ADR-0066, so a
+  cancelled lesson simply never gets one), the rooms end, and `session_cancelled` is published
+  as on any cancellation. `cancelled_by` is the staff user;
+- its active weekly slot ends. Before this unit nothing did that, and a hand edit of `status`
+  in Django admin left `unique_active_teacher_slot` blocking the teacher's time for good;
+- the assignment becomes `ended`, with `ended_at` and `ended_by` (the staff user).
+
+A lesson that has already started is left alone: its teacher closes it out as usual inside the
+window and is paid for it, because `_close_out` does not look at the assignment's status.
+
+**`change_teacher`** ends the assignment, then creates a new `active` one for the same
+student, subject and `source_request`, with no weekly time. The new teacher must pass
+`is_eligible` (subject, gender preference, shared availability), re-checked under the lock with
+no staff override. The family claims a weekly time through the ordinary `/schedule` flow, and
+the returned units are already back in the quota. **`end_assignment`** alone creates nothing:
+`sync_match_requests` reopens a request for an entitled student who still has the interest.
+`teacher_candidates` applies the same hard filters in bulk (one availability read for every
+teacher) and sorts by overlap, then name.
+
+**Notices** go through `notifications.services.notify` inside the transaction, so they commit or
+roll back with the change. Four kinds, registered in `SchedulingConfig.ready()`, each carrying
+only `subject_id` (no names, no text): `scheduling.teaching_ended` (old teacher),
+`scheduling.teaching_started` (new teacher), `scheduling.family_teacher_changed` and
+`scheduling.family_lessons_ended` (the student and every linked parent). Dedupe key
+`scheduling.teacher_change:<old assignment id>`.
+
+**Staff reads.** The three GETs (`staff/sessions/`, `staff/assignments/?q=`,
+`staff/assignments/<id>/candidates/`) each write one `platform.StaffRead` row naming every
+student and teacher in the response before answering, in the request's transaction, so a failed
+audit write fails the request (ADR-0069). A response that names nobody writes no row. The
+serializers are allow-lists: no birthdate, time zone, preference or room field exists on them,
+and an email appears only on an assignment search result.
+
+**Known limits.** Eligibility counts availability, not free time, so a candidate can pass and
+still have every shared hour booked; the dialog shows `overlap_minutes` so staff can judge. An
+open `sched-teacher-no-show` report on a cancelled lesson of an ended assignment cannot be
+remedied by "rebook", which needs an active assignment: staff choose "credit next cycle".
+Erasure still ends assignments by its own path, not through `end_assignment` (`ISSUES.md`).
+
+**Django admin.** On an existing row `TeacherAssignmentAdmin` makes student, teacher, subject,
+source request, status, `ended_at` and `ended_by` read-only, and `RecurringSlotAdmin` makes
+assignment, teacher, status and `ended_at` read-only, so the hand edit that stranded a slot is
+no longer possible. The add form stays editable: it is staff's manual-match path until
+`adm-manual-match`.
+
 ## Booking and quota
 
 Files: `booking.py`, quota in `services.py`. Spec C2. Matching answers *who* teaches a
@@ -729,7 +791,7 @@ mid-lesson. `signaling.app` likewise fails loudly, not silently, without its sec
 
 ## HTTP surface
 
-All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Twenty-eight routes.
+All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Thirty-three routes.
 "Profile" means the user holds that profile; a person may hold several.
 
 | Method | Path | Who | Notes |
@@ -762,6 +824,11 @@ All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029).
 | `GET` | `absence-reports/` | the student; with `?student=`, a parent | The student's reports, newest first, at most 50 |
 | `GET` | `staff/absence-reports/` | staff (`IsStaff`) | `?status=open` (default; oldest first) or `decided` (newest decision first, at most 50); 400 on another status. Adds `teacher_name`, `student_name`, `reported_by_role`, `previous_outcome`, `room_opened`, `teacher_pay`, `rebook_available` |
 | `POST` | `staff/absence-reports/<int:report_id>/decide/` | staff | `{"decision": "upheld", "remedy": "rebook" \| "credit_next_cycle"}` or `{"decision": "rejected"}`; 400 naming `decision` or `remedy`; 409 already decided or rebook unavailable; returns the staff payload |
+| `GET` | `staff/sessions/` | staff | Query `start`, `end` (aware ISO, at most 31 days), optional `status`, `student`, `teacher`. At most 200 rows ascending, with `truncated`. Audit-logged (`scheduling.staff_sessions_listed`). 400 on a bad window |
+| `GET` | `staff/assignments/?q=` | staff | Active assignments by name or email of either side, `q` 3 to 100 characters, at most 20 rows with `truncated`. Audit-logged (`scheduling.staff_assignment_search`). The query string is never logged |
+| `GET` | `staff/assignments/<int:assignment_id>/candidates/` | staff | Eligible teachers, best overlap first. Audit-logged (`scheduling.staff_teacher_candidates_listed`). 404, 409 when ended |
+| `POST` | `staff/assignments/<int:assignment_id>/change-teacher/` | staff | Body `{teacher_id}`; 201 `{assignment_id}`. 400 for the same teacher or one `is_eligible` refuses; 404; 409 when ended |
+| `POST` | `staff/assignments/<int:assignment_id>/end/` | staff | 204; 404; 409 when ended |
 
 The view layer is thin: it checks the profile, calls one service, and serializes. Cancel and
 complete return a payload built from the public read after the transaction committed, never
@@ -785,6 +852,7 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
 | `seed_e2e_manual_match` | management command | Fixture for the staff manual-match flow; see "E2E fixtures" below |
 | `seed_e2e_absence` | management command | Fixture for the teacher no-show flows; see "E2E fixtures" below |
+| `seed_e2e_teacher_change` | management command | Fixture for the staff teacher-change flow: `e2e.change.student` with a Quran assignment to `e2e.change.teacher.old`, a claimed weekly time and four sessions, and an eligible `e2e.change.teacher.new`. Converges on re-run |
 
 Beat times are crontab hours in the Celery timezone, which `config/settings/base.py` sets from
 `TIME_ZONE` (UTC). The task bodies stay thin wrappers so the logic is testable without a broker
@@ -841,7 +909,10 @@ Described here, not changed by this doc (ADR-0023). Scheduling holds, per person
 - **Match requests and declines**: which student wants which subject, and which teacher declined.
 - **Assignments**: who teaches whom, in what subject, since when, and for a staff placement the
   staff member who made it (`assigned_by`). It lives as long as the assignment and is nulled if
-  that staff user is erased; the child's assignment stays.
+  that staff user is erased; the child's assignment stays. An assignment staff ended also
+  records which staff user did it (`ended_by`, nulled if that user is erased), and a session
+  staff cancelled records the same in `cancelled_by`. Left out of the person's export, because
+  ADR-0069 does not name the staff member.
 - **Slots and sessions**: the standing weekly time and each lesson's instant, status, and, for a
   cancelled lesson, who cancelled it and when. A rebooked lesson also links to the cancelled
   session it replaces (`rescheduled_from`): it records why a unit was spent twice in one cycle
@@ -878,6 +949,7 @@ The dashboard uses the module through four routes, each a thin page over a featu
 | `/availability` | `features/scheduling` (weekly editor, timezone bar, unsaved-changes guard) |
 | `/match-requests` | `features/matching` (teacher offer list, student's teacher card, parent's children's teachers) |
 | `/schedule` | `features/booking` (a "Booking for" picker, a booking panel per child or self, one claim card per subject, a "Sessions to rebook" card with its reschedule dialog, session list with a "Rebooked" chip, cancel dialog, quota badge, join button, the teacher's close-out control and To close list) and a parent's per-child availability editor from `features/identity`. The rebook copy is the lazily loaded `reschedule` catalogue, loaded by the route |
+| `/staff/lessons` | `features/admin/lessons` (staff only: a week of sessions with a status filter, and a teacher search whose rows open the change-teacher and end-assignment dialogs). Copy is the lazily loaded `staffLessons` catalogue. The page reads "Sessions", not "Lessons", under the terminology guard; the URL keeps the spec's name |
 | `/sessions/$sessionId/room` | `features/call` (lobby, call room, controls, diagnostics reporter) |
 
 The folder names diverge from the backend, which keeps booking inside `scheduling`
