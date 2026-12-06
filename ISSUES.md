@@ -310,7 +310,12 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   gender) — they are only set at child creation (`POST children/`). Needs its own endpoint
   and UI.
 - Plan/Price creation is manual in Stripe; no programmatic sync (B1 scope).
-- Dunning UX beyond mirroring `past_due` (retry/notice flow) is deferred.
+- Dunning notices shipped (`ntf-billing-notifications`): a payment-failed, an on-hold and
+  a subscription-ended notice, to the payer only. Still deferred: a mid-retry reminder
+  between `past_due` and `unpaid` (would be a fourth kind), and Stripe's own emails
+  (receipts, renewal reminders) are not bilingual. Stripe's failed-payment and 3-D Secure
+  emails stay on until the owner flips the dashboard switches
+  (`docs/runbook/stripe-billing.md` section 3e).
 
 ## Someday
 
