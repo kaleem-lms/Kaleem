@@ -362,7 +362,7 @@ read-only for every other spec.
 ## Not here
 
 Attachments, push, notifications (to staff or to a reporter), self-serve blocking, the retention
-purge itself (`msg-retention`, which honours `retention_hold_chat_ids`), unsend, editing, and the
+purge itself (`msg-retention`, which honours `retention_hold_chat_ids`), editing, and the
 privacy notice. For groups: classes, group sessions and calls, per-class leaderboards, students
 creating or leaving a group, parents posting, co-teachers, renaming a group, attachments,
 mentions, reactions, and staff-created groups.
