@@ -236,11 +236,19 @@ to re-fan-out. Here "re-evaluated when the pool changes" is a property of the qu
 stays `open` indefinitely, and `list_offers_for` recomputes who may see it on every read.
 
 **One hard-filter rule, in one place.** `_passes_hard_filters` takes already-fetched values and
-returns whether a teacher may be offered a request: the teacher declared a gender, the student
+returns whether a teacher may be offered a request: the teacher is **in the matching pool**
+(`TeacherProfile.is_in_pool`, set by staff; adm-teacher-onboarding), the teacher declared a gender, the student
 has a stated preference, the request's subject is one the teacher teaches, `gender_allows`,
 and the two share more than zero minutes of availability. `is_eligible` (which guards accept
 and decline) and `list_offers_for` (which decides what a teacher sees) both call it, with
 values fetched singly or in bulk, so the two cannot drift apart.
+
+A teacher outside the pool is offered no new student and cannot accept one: `list_offers_for`
+returns `[]` early and `is_eligible` is false, so `accept_offer` refuses them. Leaving the pool
+stops NEW matches only; existing assignments, booked lessons and their generation carry on, and
+moving those students is `adm-sessions-and-teacher-change`. A teacher with no profile is not in
+the pool. There is no data migration, so every teacher is out of the pool until staff tick them
+in, and every seed whose teacher must receive offers puts that teacher in the pool.
 
 It **fails closed on both unknowns.** An undeclared teacher gender is not a wildcard, and a
 missing student profile is "we don't know", which is never read as `no_preference`. Collapsing
