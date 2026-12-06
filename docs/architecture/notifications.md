@@ -66,8 +66,8 @@ It imports no producer. Producers fill the registry from their own `ready()`.
 ### Depended on by
 
 Six producers, by ADR-0059: scheduling, billing, assessment, curriculum, content and
-messaging. Messaging calls it (`messaging.new_message`, see `messaging.md`); the others do not
-yet. identity, platform, engagement and analytics may not. A
+messaging. billing (below) and messaging (`messaging.new_message`, see `messaging.md`) call
+it; identity, platform, engagement and analytics may not. A
 mirror contract per producer forbids `kaleem.notifications.models`.
 
 ## How `notify()` works
@@ -144,12 +144,27 @@ Every ending is a terminal row with an `error_code`:
 | `unknown_kind` | the kind was retired after `notify()` wrote the delivery |
 
 `sweep_pending_email_deliveries()` re-enqueues email deliveries pending for more than 15
-minutes (500 per run, oldest first) and expires those older than 24 hours. Idempotent. **It has
-no beat entry**, like the purge: the first producer unit adds
-`notifications-sweep-pending-email` in a slot the conductor assigns. Delivery is
+minutes (500 per run, oldest first) and expires those older than 24 hours. Idempotent. It runs as
+`notifications-sweep-pending-email` (see Retention). Delivery is
 at-least-once: a worker killed after the provider accepted a message but before the result
 was recorded can send one duplicate after the lock expires. No log line, task argument or
 error carries an address.
+
+## Producers
+
+**billing** registers three mandatory kinds from `BillingConfig.ready()`, each on the
+default channels (in-app and email) and linking to `/billing`. Its email bodies are the
+`billing.<name>.{txt,html}` templates under `kaleem/billing/templates/notifications/email/kinds/`.
+
+| Kind | When | Params |
+| --- | --- | --- |
+| `billing.payment_failed` | a subscription goes `active` → `past_due` | none |
+| `billing.access_paused` | `active` or `past_due` → `unpaid` | none |
+| `billing.subscription_ended` | `active`, `past_due` or `unpaid` → `canceled` | `access_until: datetime` |
+
+The recipient is the payer only, and the dedupe key is
+`subscription:<id>:<status>:<period end timestamp>`. The transition rules are in
+`docs/architecture/billing.md`.
 
 ## Personal data (ADR-0023)
 
@@ -202,10 +217,11 @@ Every route is `IsAuthenticated`, scoped to `request.user`, with CSRF on POST.
 
 `purge_expired(now=None)` deletes notifications older than 90 days in batches of 1,000
 (deliveries cascade) and returns how many it deleted. Idempotent. The Celery task
-`kaleem.notifications.tasks.purge_expired_notifications` wraps it. It runs daily at 04:53 UTC as
-`notifications-purge-expired`, and `sweep_pending_email_deliveries` runs at minutes 5, 15, ... 55
-as `notifications-sweep-pending-email`: `msg-notifications`, the first producer to merge, added
-both entries once the task names had deployed.
+`kaleem.notifications.tasks.purge_expired_notifications` wraps it. It runs daily at 04:53
+UTC as `notifications-purge-expired`, and `notifications-sweep-pending-email`
+(`crontab(minute="5-59/10")`) re-sends stuck email deliveries. The first producer unit to
+merge (`ntf-billing-notifications`) added both entries, in the slots the conductor assigned
+for every producer, after the task names had deployed a release earlier.
 
 ## Tests
 

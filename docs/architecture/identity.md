@@ -46,7 +46,8 @@ All inter-module calls enter here — no other module may import identity's mode
 | `set_child_email(...)` / `set_child_preferences(...)` / `resend_child_verification(...)` | Parent manages a child's email (migrates legacy placeholder children + re-sends activation), preferences, or re-sends a pending activation |
 | `create_invite(parent_user_id)` / `accept_invite(student_user_id, code)` | Parent↔child self-linking |
 | `set_student_profile(...)` | Onboarding preferences |
-| `create_teacher_account(email, full_name)` | Admin-driven; unusable password + password-set email, email pre-verified |
+| `create_teacher_account(email, full_name)` | Staff-driven; unusable password, email pre-verified, `is_in_pool=False`. Refuses any address another account holds, as its email or an alias. The set-password email is the caller's job (`staff_create_teacher`, or the Django-admin break-glass action) |
+| `staff_list_teachers()` / `staff_create_teacher(full_name, email)` / `set_teacher_in_pool(user_id, *, in_pool)` / `staff_send_teacher_password_link(user_id)` | The staff teacher tools (adm-teacher-onboarding), below. Reads and writes return the `StaffTeacher` allow-list, never a model |
 | `add_email_address(user_id, email, current_password)` | Add a new **unverified** address (password re-auth, uniqueness + cap checks); alerts current primary |
 | `set_primary_email(user_id, email_id, current_password)` | Promote a **verified** address to primary (swaps `User.email`); alerts previous primary |
 | `remove_email_address(user_id, email_id)` / `list_email_addresses(user_id)` | Remove a non-primary address / list addresses |
@@ -54,6 +55,9 @@ All inter-module calls enter here — no other module may import identity's mode
 | `delete_account(user_id, current_password)` | The person's own account deletion: staff refused, password re-check, then the personal-data registry's `erase_user` (anonymize in place); the `account_deleted` alert is queued after commit. A hook's refusal (a live subscription) propagates unchanged |
 | `set_language(user, code)` / `set_timezone(user, tz)` | Save the account's language (`en`/`ar`; blank refused) or IANA zone; unsupported values raise `ValidationError` on the `language` / `timezone` field |
 | `get_recipient_locale(user_id)` / `get_recipient_locales(user_ids)` | The `(language, timezone)` `RecipientLocale` to use for work done on a person's behalf. A blank language resolves to `en`, so callers always get a supported code. The bulk read is one query and skips unknown ids; the singular raises `NotFoundError` |
+| `staff_search_families(q)` | Staff search (adm-families-and-subscriptions): parents whose name or email, or a linked child's, contains `q` (3 to 100 characters after trimming, else `ValidationError` on `q`). At most 20 results plus a `truncated` flag, ordered by name then id, with each parent's child count. Erased accounts never match; a student with no parent is not a family. Returns `StaffFamilyMatch` rows |
+| `staff_get_family(parent_user_id)` | One family for staff: the parent and children as `StaffPerson` (name, email, primary-address verified flag, join date), and the newest 10 invites as `StaffInvite` (state `active` / `used` / `expired`, expiry; the code is not a field of the type). `NotFoundError` for an unknown id, a non-parent and an erased account. Birthdate, `StudentProfile.notes` and preferences are withheld |
+| `staff_get_family_user_ids(parent_user_id)` | `(parent_id, [child_ids])` under the same not-found rule, for another module's staff read (billing's family view) |
 | `get_profile_types`, `get_children`, `is_parent_of`, `get_*_profile`, `get_user` | Reads |
 
 Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — never bare
@@ -77,12 +81,23 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   `resend-verification/`, `verify-email/`, `login/`, `logout/`, `me/` (GET+PATCH),
   `me/emails/` (GET+POST), `me/emails/<id>/primary/`, `me/emails/<id>/` (DELETE),
   `me/student-profile/`, `me/export/` (POST), `me/delete/` (POST), `children/`, `children/<id>/set-password/`,
-  `invites/`, `invites/accept/`. Browsable docs at `/api/v1/docs/` (staff-only off local dev).
+  `invites/`, `invites/accept/`, and the two staff reads below. Browsable docs at `/api/v1/docs/` (staff-only off local dev).
   `PATCH /me/` updates `full_name` only — it cannot change the email (see below).
 - `GET /me/`, `PATCH /me/` and the login response share one body (`_me_payload`), which
   carries `is_staff`: the caller's own flag, read-only. A `PATCH` that sends `is_staff`
   changes nothing. The dashboard uses it to show the Staff section and guard `/staff`;
   the server control for staff endpoints is `platform.permissions.IsStaff` (ADR-0057).
+- **Staff family reads** (`IsStaff`, GET only, ADR-0057; adm-families-and-subscriptions).
+  `staff/families/?q=` returns `{results: [{user_id, full_name, email, child_count}],
+  truncated}`; `staff/families/<parent_user_id>/` returns `{parent, children, invites}` and
+  404 `not_found` when the id is not a live parent. A signed-out caller gets 403
+  `not_authenticated`, a non-staff caller 403 `permission_denied`. Each successful read
+  writes one `platform.StaffRead` row before it answers (ADR-0069): `identity.staff_family_search`
+  naming the returned parents, `identity.staff_family_viewed` naming the parent and the
+  children. A search that finds nobody names nobody and writes no row. If the write fails the
+  request fails (500) and returns no data. The response serializers are an allow-list: no
+  invite code, birthdate, notes or preference field exists in them. The query string is never
+  logged (ADR-0053).
 - Login is refused (400) until the email is verified. Authenticated mutations require a
   CSRF token (403 without). Anonymous `register`/`login` are not CSRF-checked — standard
   DRF `SessionAuthentication` behaviour (CSRF is enforced only on session-authenticated
@@ -234,6 +249,25 @@ and reports point at them, and erasure already removed everything personal from 
 asks `services.erased_before(user_ids, cutoff)` which of its candidates were erased in time.
 Idempotent, so both blue-green colours dispatching it is harmless. Application and container
 logs are not this job's: an infra unit (`lb-server-log-retention`) bounds them.
+
+## Staff teacher onboarding (adm-teacher-onboarding)
+
+`/api/v1/identity/staff/teachers/`, all `IsStaff` (ADR-0057), every success audited through
+`platform.staff_reads` (ADR-0069) with ids only. The Django-admin action stays as break-glass.
+
+| Route | Does | Audit action |
+| --- | --- | --- |
+| `GET staff/teachers/` | Live teachers by `full_name`, at most 200 plus `truncated`. An empty list writes no row | `identity.staff_teachers_listed` |
+| `POST staff/teachers/` | `{full_name, email}` creates the account and queues the set-password link on commit. `password_link` is `sent`, or `not_configured` when `platform.email.is_delivery_configured()` is false (the account still exists) | `identity.staff_teacher_created` |
+| `PATCH staff/teachers/<id>/` | `{is_in_pool}`, idempotent. 404 for an unknown id, a non-teacher or an erased teacher | `identity.staff_teacher_pool_changed` |
+| `POST staff/teachers/<id>/password-link/` | 202. 409 `conflict` once a password is set; 503 `email_not_configured` when email is not set up (the platform status map carries `EmailNotConfigured`); same 404 rule | `identity.staff_teacher_password_link_sent` |
+
+Staff see name, email, whether a password is set, the join date and the pool flag. Gender,
+subjects, availability, timezone, language, last login and `internal_notes` are withheld by the
+`StaffTeacher` dataclass. Only new accounts become teachers here: an address any account already
+uses is refused on `email`, so a parent or student cannot be turned into a teacher by this tool.
+`is_in_pool` gates matching; see `scheduling.md`. Teachers an e2e run creates carry the
+`e2e.onboard.` prefix, which `seed_e2e` prunes.
 
 ## e2e fixtures
 
