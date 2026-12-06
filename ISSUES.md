@@ -16,6 +16,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Blocks launch
 
+- **The teacher application form's privacy line has no link yet, and the privacy notice has no section for it (legal deferred, `hg-counsel-review`).** Owed before real applicants: a teacher-applications section in the notice (purpose, lawful basis, the 6 and 12 month retention, how someone with no account exercises their rights by emailing support) and Cloudflare Turnstile named as a processor once its keys are set; then a link from `/apply`'s privacy line (the dashboard has no marketing URL variable yet). Found 2026-12-06 by adm-teacher-application.
 - **No minimum age for self-registration, by owner decision (2026-10-17).** Registration takes
   a birthdate and refuses only one in the future or more than 120 years back
   (`backend/kaleem/identity/api/serializers.py`, `validate_birthdate`), so a person of any age can
@@ -344,6 +345,11 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **The leaderboard's alias nouns and all of its copy, in both languages, are drafts until
   `hg-arabic-review`** (`dashboard/src/locales/{en,ar}/leaderboard.json`).
 
+- **Application questions cannot be reordered** (position is set once, at creation, and the editor has no handles). Found 2026-12-06 by adm-teacher-application.
+- **No "Teach with us" link on the marketing site** points at `/apply`; the form is reachable only by its address until marketing adds one (a full page load, which also brings the `/apply`-only policy). Found 2026-12-06 by adm-teacher-application.
+- **`purge_expired_teacher_applications` has no beat entry yet**: the task name ships in the adm-teacher-application release and the entry follows in the next backend release (blue-green rule), so nothing applies the 6 and 12 month retention until then. Found 2026-12-06.
+- **A client-side navigation to `/apply` keeps the previous page's Content-Security-Policy**, so the security check's script is blocked until a full load (the form offers a reload). Nothing in the dashboard links to `/apply` today; whoever adds an in-app link must make it a full page load. Found 2026-12-06 by adm-teacher-application.
+- **`.env.production.example` in infra does not list `DJANGO_TURNSTILE_SITE_KEY` and `DJANGO_TURNSTILE_SECRET_KEY`** (optional; without both the application form runs behind its other protections). Add them with the next infra change; the VPS step is row 12 of the setup checklist. Found 2026-12-06.
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
 - **Payout runs: no teacher picker for adjustments** (2026-11-22, pay-payout-runs). Staff cannot add an adjustment from the UI for a teacher with no sessions in the run; the API supports it. Add a teacher picker to the staff run page.
 - **Backend pre-commit refuses git's default merge message** (2026-11-22, pay-payout-runs). The conventional-commit hook rejects "Merge remote-tracking branch ...", so merges in backend need an explicit `chore: merge ...` message.

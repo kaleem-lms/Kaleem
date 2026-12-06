@@ -276,6 +276,19 @@ lifecycle rule, the deny-insecure-transport policy, and the four-action inline I
 are in the spec's "Owner setup" section. The application key has no list and no version
 actions, so a leak cannot permanently destroy stored files.
 
+## Unowned uploads (the two application kinds)
+
+`UserUpload.owner` is nullable. `policy.UNOWNED_KINDS` holds exactly `application_cv` (PDF) and
+`application_certificate` (PDF or image), the kinds a person with **no account** may have
+stored (a teacher applicant). `upload_user_file(owner=None, ...)` is allowed only for them: any
+other kind with no owner raises `ValueError`. Everything else runs unchanged (the store is
+checked first, the type is sniffed from the bytes, the family caps, the image re-encode, name
+cleaning) except the per-owner quota, which has no owner to count against: the consumer bounds
+the count (curriculum allows one CV and three certificates per application). The export,
+erase and quota paths filter by owner, so they never see an unowned row; the consumer holds
+the upload's id and deletes it with `delete_upload` when its own row goes.
+`ensure_storage_configured()` lets a consumer refuse before it reads a request body.
+
 ## Personal data (`content.uploads`)
 
 - **Export** — metadata only: kind, original name, content type, size and creation time, in

@@ -117,6 +117,88 @@ linked to the teacher's user id; nothing about students. Kept until the teacher 
 or the account is erased. Seen by the owning teacher only, through the API; not registered
 in the Django admin.
 
+### Teacher applications (adm-teacher-application)
+
+Someone who wants to teach applies at the public `/apply`, and staff decide under `/staff`
+(Flow 3, BR-12). The tables live here because identity may import no other business module
+and the files must go through `content.services`; curriculum already may call both.
+
+```mermaid
+erDiagram
+    TeacherApplication }o--o{ Subject : "wants to teach"
+    TeacherApplication ||--o{ ApplicationAnswer : has
+    TeacherApplication ||--o{ ApplicationDocument : has
+    ApplicationQuestion |o--o{ ApplicationAnswer : "asked as"
+    User |o--o{ TeacherApplication : "approved as"
+```
+
+- **ApplicationQuestion** — `label_en`, `label_ar` (1 to 200 each), `kind` (`short` up to 255
+  characters, `long` up to 4,000), `required`, `is_active`, `position`. Reference config with
+  no personal data (listed in `NOT_PERSONAL`). At most 20 active; a question is retired,
+  never deleted.
+- **TeacherApplication** — `full_name`, `email`, `language` (`en`/`ar`, from the request),
+  `video_url` (https only; a link, never fetched or embedded), `subjects` (plain M2M: Django
+  cannot say PROTECT on the automatic through table, and subjects are retired, never
+  deleted), `status` (`pending`/`approved`/`rejected`), `submitted_at`, `decided_at`,
+  `decided_by` (SET_NULL), `rejection_reason` (at most 1,000), `teacher_user` (PROTECT, set on
+  approval). Index on `(status, submitted_at)`.
+- **ApplicationAnswer** — keeps `label`, the question's text as the applicant saw it, so
+  editing or retiring a question never changes what a past answer says.
+- **ApplicationDocument** — `upload_id` is a plain unique integer, not a foreign key
+  (as `messaging` holds content ids, ADR-0074), and `name`, `content_type`, `size` are
+  copied from `UploadInfo`. One `cv` (PDF) and up to three `certificate`s (PDF or image) per
+  application; the files are `content` uploads with **no owner**.
+
+**The public form.** `GET teacher-applications/form/` returns the active subjects and
+questions in the request's language and, when set up, the security check's widget settings
+(`captcha`: provider, public site key, script address, the support address). `POST` takes one
+multipart body. The order is the control: throttles before the body is read (5 an hour per
+address, fail-closed, and `content.UploadThrottle`); the store and the declared length (85 MB)
+before it is parsed; the honeypot and the per-email limit (3 a day) before any field is judged;
+every field error at once; the security check, verified with the provider before any file is
+read; then each file through `upload_user_file(owner=None, ...)`. One transaction: a refused
+file rolls every row back. The 201 body is empty and never depends on whether the address has
+an account. The receipt email is queued on commit, and only when delivery is set up.
+
+**The security check** (`kaleem/platform/captcha.py`) is Cloudflare Turnstile. Not configured
+(either `DJANGO_TURNSTILE_SITE_KEY` or `DJANGO_TURNSTILE_SECRET_KEY` missing) is a supported
+state: the form works behind the other protections and startup logs one WARNING naming the
+missing variables. Configured, it is never skipped: a refused token is 400 `captcha_failed`, a
+missing one 400 `captcha_required`, and a provider that cannot be reached or reports a fault of
+its own or a wrong secret is 503 `captcha_unavailable`. A field error does not spend the
+token. The secret, the token and the client address are never logged.
+
+**Staff** (`IsStaff`, under `/api/v1/curriculum/staff/`): list (by status, newest first, at
+most 200 and a `truncated` flag), one application, a file's 300-second link, approve, reject,
+erase, and the question editor. Every endpoint that returns or changes an application writes one
+`StaffRead` in the request's transaction, naming the application by ref
+(`curriculum.teacherapplication:<id>`) and the teacher's user id once there is one
+(ADR-0069, amended). **Approve** calls `identity.staff_create_teacher` (a new account, out of
+the matching pool, set-password link queued on commit) and gives the new teacher the
+applicant's subjects; an address any account already uses is refused on `email` and the
+application stays pending. **Reject** emails the applicant, in their language, with the
+optional reason. **Erase** (pending or rejected) deletes rows, answers, stored files and the
+staff reads naming it. A decision locks the row (`SELECT ... FOR UPDATE`) and answers 409 if it
+was already taken.
+
+**Retention (the owner's answer to Q4).** Rejected: 6 months (183 days) after the decision.
+Pending: 12 months (365 days) after submission. Withdrawn: erased by staff on request. Approved:
+the teacher account's lifetime, erased with it. `curriculum.tasks.purge_expired_teacher_applications`
+applies it (batched, idempotent, never touches an approved row); it ships without a beat entry
+and the entry follows in the next backend release (blue-green rule).
+
+**Personal data (ADR-0023, ADR-0048).** Collected: name, email, language, subjects, a video
+link, free-text answers, files. Why: to decide whether to take someone on as a teacher. Who
+sees it: `is_staff` users only, every read audited. Hooks `curriculum.teacher_applications`
+are keyed by `teacher_user`: export is status, dates, subject slugs, the link, answers and file
+names (never a staff id, key or URL); erase deletes the application and its files. **Someone
+with no account is outside the user-keyed registry**: staff answer a request by hand (Erase
+deletes everything; the detail page shows everything held, for an export). See
+`docs/runbook/teacher-applications.md`.
+
+Cloudflare becomes a processor of the check's request metadata once the keys are set; the
+privacy notice owes a line for it (`ISSUES.md`).
+
 ## Public API
 
 Everything outside the module goes through `kaleem.curriculum.services`. Callers never touch
@@ -130,6 +212,17 @@ the models.
 | `get_student_subjects(user_id)` | The student's slugs, sorted |
 | `set_student_subjects(user_id, slugs)` | Replaces the whole set; returns what was stored |
 | `subject_display_name(name)` | The stored subject name in the language of the current request (`pgettext("subject name", name)`). A name with no catalog entry comes back as stored |
+
+Teacher applications (the form's own endpoints and the staff screens call these):
+
+| Service | Does |
+| --- | --- |
+| `list_active_application_questions()` / `list_application_questions()` | The form's questions in order / every question, active first |
+| `create_application_question(...)` / `update_application_question(id, ...)` | Add; edit labels, `required`, retire or restore. 20 active at most |
+| `submit_application(...)` | Check, verify the security check, store rows and files. `ApplicationInvalid` carries every field error and any upload code |
+| `list_applications(status)` / `get_application(id)` / `application_document_url(id, doc_id)` | Staff reads (the caller records the `StaffRead`) |
+| `approve_application(id, *, staff_user_id)` / `reject_application(...)` / `erase_application(id, *, actor_id)` | Staff decisions |
+| `purge_expired_applications(*, now=None)` | The retention purge |
 
 `subject_display_name` is how a subject name reaches a client in Arabic. Services keep returning the
 stored name (scheduling hands one to the video provider); the serializers of curriculum and of
