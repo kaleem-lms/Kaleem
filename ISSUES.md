@@ -183,6 +183,9 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
+- **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
+  2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
+  DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
 - **The privacy notice and DPIA do not yet cover the leaderboard (found 2026-11-22,
   eng-leaderboards).** Students who opt in are shown to each other under a generated alias with
   their month's points, and a minor joins only with a parent's recorded approval. The data, who
@@ -317,6 +320,18 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
+
+- **The router's default not-found page is not translated.** Any unknown URL, and now the
+  removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
+  not-found component, translated in `en` and `ar` (spotted 2026-11-22 by `ana-foundation`,
+  which removed `/insights` and left stale bookmarks on that page).
+
+- **The uploads bucket origin is not in the dashboard CSP `img-src` yet** (2026-11-22, cur-profile-photo). `img-src` names the API origin, which covers local-disk storage; once uploads move to S3 the signed URL is on the bucket origin, so profile photos and inline images would not draw under the enforced policy. Owed at the setup-and-deployment step with the S3 credentials (a new optional dashboard variable passed through the infra compose); then check one photo draws on staging.
+
+- **`seed_e2e_notifications` registers `notifications.sample` in the process-global kind registry**, so tests that run the e2e manifest (`tests/test_dev_seed_dataset.py`) leave it registered for the rest of the session. Nothing reads it today; give that file an autouse fixture that swaps in a fresh `KindRegistry` (as `notifications/tests/conftest.py::fresh_kinds` does). Found 2026-11-22 by ntf-inapp-feed review.
+- **`platform.tasks.send_templated_email` takes the recipient address as its `to` kwarg**, so Celery's worker records (`record.args`/`data`) and any future error tracker's Celery integration can hold it. No caller exists yet; the first caller (ntf-identity-emails-relayout) must pass a redacted `kwargsrepr` or the task should take a user id instead. ADR-0023. Found 2026-11-22 by ntf-email-foundation review fixes.
+- **`signaling/tests/test_app.py::test_media_state_is_never_echoed_back_to_its_sender` can hang in `receive_json`** under machine load (a 28-minute stall in a full gate while other gates ran; 41/41 alone). Add a receive timeout. Found 2026-11-22.
 - **A parent is not told when their child asks to join the leaderboard (found 2026-11-22,
   eng-leaderboards).** They see the request only by opening the Family page. A notification
   belongs to the `ntf-*` stream: the request is `engagement.LeaderboardMembership` in status
@@ -325,6 +340,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   `hg-arabic-review`** (`dashboard/src/locales/{en,ar}/leaderboard.json`).
 
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
+- **Payout runs: no teacher picker for adjustments** (2026-11-22, pay-payout-runs). Staff cannot add an adjustment from the UI for a teacher with no sessions in the run; the API supports it. Add a teacher picker to the staff run page.
+- **Backend pre-commit refuses git's default merge message** (2026-11-22, pay-payout-runs). The conventional-commit hook rejects "Merge remote-tracking branch ...", so merges in backend need an explicit `chore: merge ...` message.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser
@@ -335,6 +352,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`just seed` is described as "reset DB" but converges (found 2026-11-22, plat-dev-seed).** The `justfile` comment, the rebuild roadmap and CLAUDE.md's command list say it resets the database. `seed basic` runs the e2e manifest, which converges only its own accounts and resets nothing. CLAUDE.md needs an ADR to edit; not tidied there (D10).
 - **A reseed grows `platform.DomainEvent` and `billing.TeacherEarning` (found 2026-11-22, plat-dev-seed).** Running `seed basic` twice doubled both tables (3 to 6 each) while users, sessions and reports stayed equal, because the manifest closes its lessons out again and the event bus and earnings ledger are append-only. Harmless for a developer database, and `tests/test_dev_seed_dataset.py` checks only users, sessions and reports for that reason. Left alone (D10).
 - **`kaleem/platform/access_log.py`'s comment says allauth's credential paths are "Mounted at /accounts/"**; since lb-allauth-surface-lockdown nothing is mounted there (the masking stays as defence in depth). Owner: lb-access-log-redaction. Found 2026-11-22.
+- **`sched-teacher-no-show` must freeze the week of a lesson upheld as `teacher_absent` (`eng-streaks`).** Engagement's streak handlers write a `student_absent` fact when a lesson is closed out as a student absence. When staff later uphold the lesson as the teacher's absence, that unit's own handler change has to remove or neutralize the fact so the week freezes instead of breaking. Engagement ignores unknown event versions, so nothing breaks in the meantime; a delivered lesson later ruled `teacher_absent` keeps counting. Found 2026-11-22 by eng-streaks.
 - **Two identity tests accept 401 or 403 for a signed-out caller**, so they cannot catch a dropped permission: `kaleem/identity/tests/test_data_export.py:155` and `kaleem/identity/tests/test_account_delete.py:217`. The API answers 403 with error_code `not_authenticated` (SessionAuthentication sends no WWW-Authenticate); pin both, as `engagement/tests/test_api.py::test_anonymous_refused` now does. Found 2026-11-22 by eng-points-levels review.
 - **`AvailabilityPage` unmounts the editor when a background refetch fails (found 2026-11-08,
   fix/availability-load-race).** `dashboard/src/routes/_authed/-pages/AvailabilityPage.tsx` checks
@@ -878,6 +896,10 @@ just below these, so none of them is red today — each is what stops a category
   it measured 0.94/0.95/0.95 and is the one noisy category. Raising a global floor to
   marketing's own 1.00 needs per-URL assertions (`assertMatrix`), which is a config change
   worth making only if the two sites' scores keep diverging.
+  **Per-URL floors now exist (rch-mkt-seo-infra, ADR-0076):** `assertMatrix`, marketing SEO
+  0.82 → **1.00**, and the app's `robots.txt` is a real file instead of the SPA shell (the
+  defect that held the global SEO floor at 0.82). The app's own SEO floor stays 0.82 until the
+  first weekly run on the new matrix measures it; the conductor raises it from that run.
 - ~~**Marketing has no type-check in CI.**~~ **ALREADY FIXED — entry was stale, verified
   2026-09-13.** `marketing-build` runs a `Type-check` step (`pnpm check` → `astro check`) ahead
   of the build; it landed with design-system v2's gate G7.
@@ -899,8 +921,8 @@ just below these, so none of them is red today — each is what stops a category
   request and JavaScript cannot suppress it, so `errors-in-console` cannot pass while the
   probe exists. **Not a defect.** Changing the endpoint to answer 200 with
   `{authenticated:false}` would silence it at the cost of a worse API contract — don't,
-  unless something else wants that shape. `robots.txt` for an authed app remains a real
-  decision nobody has made.
+  unless something else wants that shape. `robots.txt` for an authed app: **decided
+  2026-11-22** (dec-indexing; the app is `noindex`, with a permissive `robots.txt`).
 - ~~**Both sites: `deprecations` fails** (best-practices).~~ **STALE — no longer failing.**
   Checked in the 2026-09-13 report, which is what the entry asked for: marketing scores 1.00
   with nothing failing, and `app-staging`'s only best-practices failures are
