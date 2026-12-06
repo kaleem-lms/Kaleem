@@ -183,6 +183,10 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
+- **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
+  2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
+  DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
@@ -309,6 +313,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - Dunning UX beyond mirroring `past_due` (retry/notice flow) is deferred.
 
 ## Someday
+
+- **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
 
 - **The router's default not-found page is not translated.** Any unknown URL, and now the
   removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
