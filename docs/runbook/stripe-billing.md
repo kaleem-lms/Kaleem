@@ -161,6 +161,46 @@ silence.
 - A repeating problem shows as one row with a rising `occurrences` count. Once
   resolved, the next occurrence opens a fresh row.
 
+## 3e. Who sends which billing email
+
+The rule is one sender per message, so no payer is told the same thing twice. kaleem sends
+the payment-failed, on-hold and subscription-ended notices (in-app and email) to the
+**payer only**, never to a child on a family plan (`ntf-billing-notifications`, spec
+`2026-11-22-ntf-billing-notifications-design.md`, owner decision `hg-stripe-customer-emails`).
+Stripe's own versions of those messages are switched off.
+
+| Message | Sender | Stripe's own email |
+| --- | --- | --- |
+| A renewal payment failed (card declined) | kaleem: `billing.payment_failed` | **Off** |
+| Retries exhausted, subscription `unpaid` | kaleem: `billing.access_paused` | **Off** (the same setting) |
+| Subscription cancelled or ended | kaleem: `billing.subscription_ended` | **Off**, if the account sends one |
+| A renewal needs the customer to confirm (3-D Secure) | kaleem's `billing.payment_failed`, because the row also goes `past_due` | **Off**, after the test-mode check below |
+| Payment receipt, refund receipt | Stripe, unchanged. kaleem sends none | **On**: these carry Stripe's invoice and receipt numbers |
+| Upcoming-renewal and expiring-card reminders | Stripe, if the owner turns them on. kaleem sends none in v1 | Owner's choice; there is no overlap either way |
+
+**The switches to flip** (Stripe dashboard, Settings, Billing, Subscriptions and emails,
+customer emails; labels move between dashboard releases, so match by meaning):
+
+1. Off: the email sent when a card payment fails.
+2. Off: the email that links the customer to the hosted page to confirm a payment that
+   needs authentication (3-D Secure).
+3. Leave on: successful-payment receipts and refund receipts.
+
+Do it in **test mode** first, then in **live mode** at `lb-prod-stripe-config`. This happens
+at the final setup-and-deployment step and the unit's merge does not wait for it: until the
+switches are off a payer can receive Stripe's email as well as kaleem's, which is accepted
+before launch.
+
+**3-D Secure check, once, in test mode, before switch 2 is flipped.** Use Stripe's
+authentication-required test card on a subscription, let a renewal need confirmation, and
+open `/billing` -> **Update payment method** (the portal). The portal must be able to
+complete the confirmation. If it cannot, keep switch 2 on for this one case and accept two
+messages.
+
+The weekly `stripe-clock` harness proves kaleem's side (one `billing.payment_failed` across
+all of Stripe's retries, its email sent, and one `billing.access_paused`). It cannot prove
+that Stripe's emails are off: that is this checklist.
+
 ## Required settings for the dunning harness
 
 Two account-level settings the nightly `stripe-clock` workflow depends on and

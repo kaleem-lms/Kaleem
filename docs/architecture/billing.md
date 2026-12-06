@@ -7,7 +7,8 @@ records what Stripe reports.
 
 Spec: `docs/superpowers/specs/2026-07-09-billing-subscriptions-design.md` · Status:
 shipped (Phase B, B1). Later: `docs/superpowers/specs/2026-10-19-lb-billing-state-gaps-design.md`
-(paid-through, resume, dunning banner, price drift).
+(paid-through, resume, dunning banner, price drift) and
+`docs/superpowers/specs/2026-11-22-ntf-billing-notifications-design.md` (payer notices).
 
 ## Data model
 
@@ -62,6 +63,10 @@ All inter-module and API-layer access goes through here.
 | `detect_price_drift` | `() -> None` | Nightly, inside `tasks.reconcile_subscriptions`: records a `price_drift` incident per active plan whose Stripe Price disagrees with `display_amount`/`currency`, is archived, or is missing. Flags, never repairs. |
 | `handle_webhook` | `(payload: bytes, signature: str) -> None` | Verifies the signature, de-duplicates via `StripeEventLog`, applies the event. Raises `ValidationError` on a bad signature. |
 | `Capability` | `StrEnum` (`BOOK_SESSION`) | What a subscription entitles a user to. Only one member exists; the enum exists so call sites don't change when more are added. |
+| `get_session_allowance` | `(user) -> tuple[int, datetime] \| None` | How many sessions this cycle (the plan's, plus the student's applied credits) and which cycle, identified by its end. Writes once per credit; see "Session credits". |
+| `reverse_lesson_earning` | `(*, session_id, recorded_at) -> bool` | Reverses a lesson's earning line with a new line. See "Teacher rates and the earnings ledger". |
+| `lesson_pay_states` | `(session_ids) -> dict[int, str]` | `earned`, `reversed` or `none` per lesson, one query. |
+| `grant_session_credit` | `(*, student_id, source_session_id, after_cycle_end, granted_by_id) -> SessionCredit` | Owes a student one lesson, in the caller's transaction. See "Session credits". |
 | `is_entitled_to` | `(user, capability: Capability) -> bool` | The entitlement gate other modules call. `capability` is currently unused (every capability resolves to the same subscription check) — kept for a stable signature. |
 | `count_open_incidents` | `() -> int` | How many `BillingIncident` rows are unresolved (`resolved_at` null), in one `COUNT`. A recurring incident is one row with a rising `occurrences`, so it counts once. Read by `analytics.get_admin_overview` for the staff overview; no row, no id, no personal data. |
 
@@ -160,10 +165,15 @@ erDiagram
   correction is a new rate from a later instant. `PROTECT` on the teacher.
 - **TeacherEarning** — one line per lesson that earns. `session_id` is a **plain integer, not
   a foreign key** (billing may not import scheduling; the ledger must outlive the session
-  row), unique. `basis` is `held`, `student_absent` or `late_cancellation`;
+  row). `basis` is `held`, `student_absent`, `late_cancellation` or the reversal basis
+  `teacher_absent_reversal` (below);
   `lesson_starts_at` and `recorded_at` hold both instants. `rate`, `amount_minor` and
   `currency` are copied from the rate that priced the line and are **all null or all set**
   (a database `CHECK`): a null set is an *unpriced* line. No column names the student.
+  Unique per session among **original** lines (`one_earning_per_session`, `WHERE reverses IS
+  NULL`); `reverses` is a nullable self-FK, `PROTECT`, unique where set
+  (`one_reversal_per_earning`), and `reversal_basis_matches` ties it to the basis in both
+  directions.
 
 | Function | Signature | Purpose |
 | --- | --- | --- |
@@ -171,9 +181,9 @@ erDiagram
 | `set_teacher_rate` | `(teacher, *, amount_minor, currency, effective_from) -> TeacherRate` | Refuses (`ValidationError` naming its field) an amount outside `1..2147483647`, a currency that is not three lowercase letters, a naive datetime, a currency different from the rates already set, and a second rate at the same instant. A user without a teacher profile is a `NotFoundError`. |
 
 The owner enters rates with `manage.py set_teacher_rate --teacher <id> --amount-minor <n>
---currency <iso> --effective-from <ISO-8601 with offset>` until `pay-payout-runs` adds a staff
-screen (ADR-0057 rules out the Django admin). Real amounts are entered on the server and never
-committed.
+--currency <iso> --effective-from <ISO-8601 with offset>`, or from a payout run's page (see
+**Monthly payout runs** below; ADR-0057 rules out the Django admin). Real amounts are entered
+on the server and never committed.
 
 **What earns** (`dec-lesson-outcomes`, the owner's answers of 2026-10-26): `held`,
 `student_absent` and a family cancellation inside the 24-hour notice (the unit is spent) earn
@@ -187,16 +197,140 @@ step 6 and from `booking._apply_cancellation` when `consumes_quota` is set (whic
 rolls the close-out or cancellation back. The close-out matrix
 (`scheduling/tests/test_close_out_matrix.py`) carries the `earning` column.
 
-**For the next author.** `sched-teacher-no-show` reverses pay for a lesson already paid as
-`held`. The one-line-per-session unique key forbids a second line, so that unit must replace it
-with a **conditional unique key** (unique per session where the line is not a reversal) in its
-own migration. Corrections are always new lines, never updates or deletes.
+**Reversals** (`sched-teacher-no-show`, `billing/0009`). When staff uphold a report that the
+teacher did not come, a lesson already paid as `held` or `student_absent` is reversed by a NEW
+line, never an edit or a delete (ADR-0066). `reverse_lesson_earning(*, session_id,
+recorded_at) -> bool` writes it in the caller's transaction: `basis =
+teacher_absent_reversal`, `reverses` naming the line, and the same teacher, session, lesson
+start, rate, amount and currency. **The amount stays positive and the direction is the
+`reverses` link.** It returns False when there was no line (the lesson was never closed out)
+or the line is already reversed. `record_lesson_earning` can never write a reversal
+(`PAYING_BASES` excludes the basis). `lesson_pay_states(session_ids) -> {id: "earned" |
+"reversed" | "none"}` is one query, for the staff screen.
+
+**For `pay-payout-runs`: net the reversals.** A payout sums a teacher's original lines and
+SUBTRACTS their reversal lines (`reverses IS NOT NULL`); the two share a session id, so group
+by the original. A reversal of an unpriced line is unpriced. A line already paid out and then
+reversed is a clawback that unit must decide how to recover. Corrections are always new
+lines, never updates or deletes.
+
+## Session credits (`SessionCredit`, `SessionCreditApplication`)
+
+One lesson a student is owed after a teacher no-show whose remedy was "one extra lesson next
+cycle" (`sched-teacher-no-show`, owner decision Q6). Granted by `grant_session_credit(*,
+student_id, source_session_id, after_cycle_end, granted_by_id)`; `source_session_id` is a plain
+integer (billing may not import scheduling) and unique, so one missed lesson grants one credit.
+
+**A credit never lapses, and is applied exactly once.** It waits until the student has a paid
+cycle that ends more than `CREDIT_MARGIN` (one day) after the cycle of the missed lesson
+(`after_cycle_end`), however many months that is, and is then added to that cycle's allowance.
+The one-day margin absorbs the one-second period-end rewrites `scheduling.services._consumed`
+documents, so a lesson's own cycle never reads as "the next cycle". "Exactly once" is the
+database's: `SessionCreditApplication.credit` has a unique key, so a second application of a
+credit is refused even from a shell.
+
+`get_session_allowance(user)` adds `applied credits` to the plan's `sessions_per_cycle`:
+
+1. Every due, unapplied credit of that student gets an application row pinning it to this
+   cycle's end, by `bulk_create(ignore_conflicts=True)` (`ON CONFLICT DO NOTHING`): two readers
+   racing, or a reader repeating, apply a credit once. **This is the one write on a read path**;
+   it is idempotent and race-tested (`scheduling/tests/test_credit_race.py`). A credit is
+   only ever pinned to a cycle that has **not yet ended**: a paid-through row can carry a past
+   `current_period_end` while a renewal is late, and applying there would spend the credit's one
+   application on a cycle nobody can use. It waits for the renewal instead.
+2. The limit adds the credits whose application's `cycle_end` is this cycle's, or has not yet
+   passed (the rule `_consumed` uses for sessions, for the same reason). A cycle that has ended
+   stops counting its credits on its own, so a credit is spent in one cycle and never the next.
+
+A credit is the student's: a family plan's other child's quota does not change. "Next cycle" is
+a heuristic because cycles have no stored start; a plan change that resets the billing anchor
+can make a credit due slightly early, but never twice.
+
+Personal data: both models join `billing.subscriptions`. Export: the student's own credits,
+with when each was granted and applied, and no session id and no staff id. Erase: deleted
+(the application goes with its credit). `grant_dev_subscription` also clears the fixture
+student's credits, so a re-seed converges.
 
 **Personal data.** `billing.earnings` covers both models. The export is the teacher's own
 rates and lines (amounts, currency, basis, the two instants; no ids, no session reference).
 The erase hook is a deliberate no-op: the rows hold no name or free text and are kept for the
-statutory accounting period (`dec-retention-new-domains`). Refusing erasure while a line is
-unpaid needs a "paid" state, which `pay-payout-runs` adds.
+statutory accounting period (`dec-retention-new-domains`). It refuses erasure while a line is
+unpaid: see **Monthly payout runs**.
+
+## Monthly payout runs (`billing/payouts.py`)
+
+Turns the ledger into money paid, once a month, with a record of who did what
+(`pay-payout-runs`; spec `docs/superpowers/specs/2026-11-22-pay-payout-runs-design.md`,
+Flow 8, BR-05/07/13). Re-exported from `billing/services.py`. Money moves **outside kaleem**:
+staff pay through their own channel and mark the run paid. Automatic transfer (Stripe Connect
+or a bank file) is **not configured** (setup checklist row 9) and kaleem stores no bank
+details.
+
+```mermaid
+erDiagram
+    PayoutRun ||--o{ TeacherPayout : "has a row per teacher"
+    PayoutRun ||--o{ PayoutRunEvent : "audit trail"
+    TeacherPayout ||--o{ PayoutLine : claims
+    TeacherEarning ||--o| PayoutLine : "claimed by at most one run"
+    TeacherPayout ||--o{ PayoutAdjustment : "adjusted by"
+    TeacherPayout ||--o| PayoutAdjustment : "carried_from (once)"
+```
+
+- **PayoutRun** — `period_start` (the first of a UTC month, unique), `status` `draft` ->
+  `approved` -> `paid`, `revision`. At most **one run is open** (draft or approved) at a time,
+  a partial unique index. A paid run is never deleted or changed.
+- **TeacherPayout** — one row per teacher per run, with `lines_minor`, `adjustments_minor`,
+  `net_minor` (may be negative) and `payable_minor` (`max(net, 0)`, a `CHECK`). Recomputed on
+  every draft write, frozen at approval.
+- **PayoutLine** — a ledger line a run has claimed; unique on `earning`, so **one run per
+  line** is a fact of the database. **PayoutAdjustment** — a signed non-zero amount with a
+  required reason (`manual`, by staff) or the system's `carry_forward`. **PayoutRunEvent** —
+  append-only: action, actor (null for the nightly job), instant, counts and ids.
+
+**The claim rule.** A run claims every ledger line no run has claimed whose **lesson started
+before the month ended**. That one rule handles a lesson closed out late (it lands in the next
+run), a reversal of a line paid last month (it copies its original's lesson start, so it lands
+in the next run and is subtracted there) and "paid once". A teacher's net is their original
+lines, minus their reversals (`TeacherEarning.reverses`), plus or minus adjustments.
+
+**The one permitted ledger write.** `earnings.price_unpriced_lines` fills a line written before
+its teacher had a rate: an original takes the rate in effect when its lesson started, a
+reversal takes its original's price. It is a conditional update on `rate IS NULL`, so a priced
+line is never changed (ADR-0073, which amends ADR-0066 clauses 3 and 4). Everything else about the ledger stays
+append-only.
+
+**The settle window.** A run can be approved from **7 days after the month ends**
+(`PAYOUT_SETTLE_DAYS`), when every close-out and every no-show report for the month is in. It
+equals scheduling's `CLOSE_OUT_WINDOW`; `tests/test_payout_settle_covers_close_out.py` fails if
+they drift. Staff aim to pay by the 10th; anything later rolls into the next run.
+
+**Refusals** (all 409 with an `error_code`, translated): `payout_period_not_ended`,
+`payout_run_exists`, `payout_run_open`, `payout_period_before_latest`, `payout_unpriced_lines`,
+`payout_period_not_settled`, `payout_run_stale` (the revision staff saw, or a new eligible
+line), `payout_run_locked` (any write to an approved or paid run), `payout_not_approved`,
+`payout_adjustment_not_removable` (a carry-forward).
+
+**Negative net.** When reversals outweigh earnings the teacher is paid 0 and the negative
+balance carries into the next run as an automatic `carry_forward` adjustment (once; unique on
+`carried_from`). A teacher is never asked to pay money back through kaleem.
+
+**Who sees what.** Staff (`IsStaff`) see every run and act through `/api/v1/billing/staff/payout-runs/`
+(list, prepare, detail, refresh, adjustments, rates, approve, mark-paid). Any staff user may do
+each step, one person may do all of them, and every step is recorded with its actor. A teacher
+reads only their **approved and paid** months, status and amount, at `me/payouts/` (never a
+draft, a line or a reason). The dashboard has `/staff/payouts[/<id>]` and `/earnings`.
+
+**The nightly job.** `tasks.prepare_payout_runs` prepares the month just ended if no run is
+open and refreshes an open draft; idempotent under double dispatch (the period is unique, one
+run is open at a time, the run row is locked while refreshed). Its beat entry
+(`billing-prepare-payout-runs`, 05:23 UTC) ships one release after the task, per the blue-green
+rule.
+
+**Personal data.** `billing.payouts` covers the four row models: a teacher's export is their own
+payout rows (every status) and adjustments with reasons but without the staff author; a staff
+member's is their own run actions. The erase hook is a no-op (statutory retention).
+`PayoutRun` is `NOT_PERSONAL`. The `billing.earnings` erase hook now **refuses** (409
+`earnings_unpaid`) while the teacher has a ledger line that no **paid** run holds.
 
 ## Provider abstraction (`billing/providers/`)
 
@@ -239,11 +373,33 @@ Session auth + CSRF like the rest of the API, **except the webhook**. Mounted at
 | `me/subscription/` | GET | session | `{ current: {...} \| null, history: [...] }`, each item `{ id, plan_type, sessions_per_cycle, status, current_period_end, cancel_at_period_end }` |
 | `me/subscription/cancel/` | POST | session | the updated subscription (same shape as above); 404 if no *live* subscription |
 | `me/subscription/resume/` | POST | session | the updated subscription; 404 if no live subscription; 400 if it is not set to cancel or is not `active`/`past_due` |
+| `staff/families/<parent_user_id>/` | GET | **staff** (`IsStaff`) | `{ current, history, children: [{ user_id, covered_by: "family" \| "own" \| null }], open_incidents: [{ kind, severity, occurrences, first_seen_at, last_seen_at }] }`; 404 `not_found` when identity has no live parent for the id |
 | `webhook/` | POST | **Stripe signature only** | `{ received: true }` |
 
 `GET me/subscription/` history is `request.user.subscriptions.select_related("plan")`
 ordered newest-first; `current` reuses `get_current_subscription` (see the
 `select_related` note in `ISSUES.md` — it costs one extra query there).
+
+### Staff read of a family's billing (adm-families-and-subscriptions)
+
+`services.staff_get_family_billing(parent_user_id)` backs the staff endpoint above. It is
+read-only: no refund, comp, plan change or cancel (each is a later, separately approved
+unit). It asks identity for the family (`staff_get_family_user_ids`, which raises the same
+`NotFoundError` as identity's own family view) and returns a `StaffFamilyBilling`:
+
+- `current` and `history` are the parent's own rows, in the existing `SubscriptionSerializer`
+  shape (`current` is the live row, else a `canceled` row still inside its paid period, as
+  for `me/subscription/`).
+- `children[].covered_by` follows `is_entitled_to`: `own` when the child has a paid-through
+  subscription of their own, else `family` when a linked parent has a paid-through **family**
+  plan, else `null`. A test agrees with `is_entitled_to` for every combination.
+- `open_incidents` are the unresolved `BillingIncident` rows for the parent and the children,
+  most severe first, as `StaffIncident` (kind, severity, occurrences, first and last seen).
+  The incident's `detail` payload, its event id and every provider object id are not fields
+  of the type, so they cannot reach the response.
+
+The view writes `billing.staff_family_billing_viewed` (the parent and the children as
+subjects) to the platform audit log before it answers (ADR-0069).
 
 ## Webhook: signature auth and CSRF exemption (ADR-0025)
 
@@ -277,7 +433,9 @@ Handled event types (unknown types are logged and acked 200, no effect):
   value wrote no status at all, leaving a deleted subscription `active` — i.e. still
   entitled, for free. `current_period_end` / `cancel_at_period_end` are still mirrored.
 - `invoice.paid` → `status=active`, refresh `current_period_end`.
-- `invoice.payment_failed` → `status=past_due`.
+- `invoice.payment_failed` → `status=past_due`, except on a row already `unpaid` or
+  `canceled`: Stripe sends the last retry's failure in the same second as the update that
+  marks the row unpaid, and moving it back would restore access and repeat the on-hold notice.
 
 **Ordering.** Stripe does not guarantee delivery order, so every event carries its
 provider timestamp (`WebhookEvent.created`) and each applied event stamps
@@ -328,10 +486,78 @@ archived, or it is missing. A provider error on one plan skips that plan, not th
 flags, never repairs: which side is right is a money decision. `amount_mismatch` stays the
 CRITICAL signal raised at a real charge.
 
+## Payer notices (`billing/notices.py`)
+
+billing is a **notifications producer** (ADR-0059). When a subscription's status crosses
+into a dunning or ended state, the payer is told in the same transaction that saved the
+status. kaleem is the **only** sender of these notices (`dec-dunning`: Stripe's own
+failed-payment customer emails are switched off; Stripe keeps sending receipts), so each
+one is an in-app item plus a bilingual email (`ntf-email-foundation`), both linking to
+`/billing`, where the existing **Update payment method** button opens the Stripe portal.
+
+The three kinds register from `BillingConfig.ready()` (`notices.register_kinds()`), all
+**mandatory** (`D-ntf-mandatory-kinds`: a payer cannot switch off the news that their
+lessons are at risk) on the default channels:
+
+| Transition (the local row) | Kind | Body |
+| --- | --- | --- |
+| `active` → `past_due` | `billing.payment_failed` | the payment did not go through; lessons continue during the retries |
+| `active` or `past_due` → `unpaid` | `billing.access_paused` | the retries ran out; the subscription no longer covers lessons |
+| `active`, `past_due` or `unpaid` → `canceled` | `billing.subscription_ended` | lessons are covered until `access_until` (the row's `current_period_end`, or the transition time when it has none) |
+
+- **The recipient is the payer** (`Subscription.user`). A child covered by a parent's family
+  plan is told nothing: only the payer can fix the payment. The banner follows the same rule.
+- **One notice per transition.** `notices.kind_for(previous, new)` is the table above, and
+  the dedupe key is `subscription:<id>:<status>:<period end as a Unix timestamp, or 0>`.
+  Stripe's retries (every one sends another `invoice.payment_failed`), the
+  `customer.subscription.updated` that follows the same failure, a redelivered webhook and a
+  repeated reconciler correction therefore add nothing: the status does not change, or
+  the key repeats. A later billing period that fails again has a new period end, so it
+  gets a new notice.
+- **No notice** for: a row created by checkout or by the reconciler (no previous status);
+  `incomplete` → `canceled` (never paid for); an event dropped by `_is_out_of_order` or by
+  `keep_canceled`; a save that fails on the live-subscription constraint; an ended row
+  whose payer already holds another live subscription (a guard the constraint makes
+  unreachable today, kept as the spec's rule); and recovery to `active`, which Stripe's
+  receipt covers.
+- **Wiring.** `_apply_to_existing` records the status before the update and calls
+  `notices.notify_transition` only after the save succeeded (the `else` of the
+  `IntegrityError` handler). `_reconcile_one` calls it inside the `atomic()` block that
+  applies the upstream state, for rows that already existed. Both run inside the caller's
+  transaction, so a rollback writes and dispatches nothing; the email goes to the worker on
+  commit.
+- **A notice bug never blocks billing state.** `notify()` runs in its own savepoint, and
+  only `UnknownKindError` and `InvalidNotificationError` (programming errors) are caught
+  and logged at ERROR as `billing.notice.failed kind=<k> subscription=<id>`. Anything else
+  propagates. A send failure is a terminal `Delivery` row with an `error_code`, handled in
+  `ntf-email-foundation`.
+- **Copy** is in code (`D-ntf-template-ownership`): the titles are `pgettext_lazy("billing
+  notice", ...)`, the bodies are `templates/notifications/email/kinds/billing.<name>.{txt,html}`
+  (the override files the email adapter looks up), and the Arabic is in
+  `locale/ar` (a draft until `hg-arabic-review`).
+
+**Personal data (ADR-0023):** which payer received which billing notice and when, kept for 90
+days by the notifications purge. The link is `/billing` and the only parameter is a datetime;
+no amount, plan name or card detail is stored or sent. The address, language and zone are
+read when the email is sent and not stored.
+
+**Expand/contract and the blue-green window:** there is no migration. During a blue-green
+window a webhook served by the old colour saves its status without a notice and nothing
+later re-sends it; the window is minutes long and the banner still shows. Accepted.
+
+**Not here:** a reminder between `past_due` and `unpaid`, a "payment recovered" notice,
+receipts and renewal reminders (Stripe's), a deep link that opens the portal from the email
+(portal sessions are short-lived, and `notify()` links must be app-relative), notifying a
+family plan's children, and bilingual Stripe emails.
+
 ## Module boundaries
 
-`billing` may import `kaleem.platform` and call `kaleem.identity.services`
-(`get_parent_profile`, `get_student_profile`, `get_parent_user_ids`) — nothing else.
+`billing` may import `kaleem.platform`, call `kaleem.identity.services`
+(`get_parent_profile`, `get_student_profile`, `get_parent_user_ids`,
+`staff_get_family_user_ids`) and, as a notifications producer (ADR-0059), call
+`kaleem.notifications.services` — nothing else. A mirror contract keeps it off
+`kaleem.notifications.models`, so its tests read the rows a notice leaves through the app
+registry.
 Enforced by two import-linter `forbidden` contracts in `pyproject.toml`: "billing
 imports no business modules except identity" lists every other business module as
 forbidden, and "billing does not import identity models directly" names
