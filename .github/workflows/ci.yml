@@ -894,6 +894,7 @@ jobs:
             --target production \
             --build-arg PUBLIC_SITE_URL=https://staging.kaleem.academy \
             --build-arg PUBLIC_APP_URL=https://app-staging.kaleem.academy \
+            --build-arg PUBLIC_INDEXING=noindex \
             --secret id=tokens_token,env=TOKENS_REPO_TOKEN \
             -t scan/marketing:ci \
             marketing/
@@ -1069,6 +1070,9 @@ jobs:
     env:
       PUBLIC_SITE_URL: https://kaleem.test
       PUBLIC_APP_URL: https://app.kaleem.test
+      # `index` or `noindex`, no default. Only the production image says `index`; this build
+      # and e2e say `noindex`, and e2e/seo.spec.ts asserts the robots meta follows it.
+      PUBLIC_INDEXING: noindex
     defaults:
       run:
         working-directory: marketing
@@ -1246,6 +1250,7 @@ jobs:
             --target production \
             --build-arg PUBLIC_SITE_URL=https://staging.kaleem.academy \
             --build-arg PUBLIC_APP_URL=https://app-staging.kaleem.academy \
+            --build-arg PUBLIC_INDEXING=noindex \
             --secret id=tokens_token,env=TOKENS_REPO_TOKEN \
             -t ghcr.io/kaleem-lms/marketing:${{ env.SHORT_SHA }} \
             -t ghcr.io/kaleem-lms/marketing:latest \
