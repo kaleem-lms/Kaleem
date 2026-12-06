@@ -62,6 +62,10 @@ All inter-module and API-layer access goes through here.
 | `detect_price_drift` | `() -> None` | Nightly, inside `tasks.reconcile_subscriptions`: records a `price_drift` incident per active plan whose Stripe Price disagrees with `display_amount`/`currency`, is archived, or is missing. Flags, never repairs. |
 | `handle_webhook` | `(payload: bytes, signature: str) -> None` | Verifies the signature, de-duplicates via `StripeEventLog`, applies the event. Raises `ValidationError` on a bad signature. |
 | `Capability` | `StrEnum` (`BOOK_SESSION`) | What a subscription entitles a user to. Only one member exists; the enum exists so call sites don't change when more are added. |
+| `get_session_allowance` | `(user) -> tuple[int, datetime] \| None` | How many sessions this cycle (the plan's, plus the student's applied credits) and which cycle, identified by its end. Writes once per credit; see "Session credits". |
+| `reverse_lesson_earning` | `(*, session_id, recorded_at) -> bool` | Reverses a lesson's earning line with a new line. See "Teacher rates and the earnings ledger". |
+| `lesson_pay_states` | `(session_ids) -> dict[int, str]` | `earned`, `reversed` or `none` per lesson, one query. |
+| `grant_session_credit` | `(*, student_id, source_session_id, after_cycle_end, granted_by_id) -> SessionCredit` | Owes a student one lesson, in the caller's transaction. See "Session credits". |
 | `is_entitled_to` | `(user, capability: Capability) -> bool` | The entitlement gate other modules call. `capability` is currently unused (every capability resolves to the same subscription check) — kept for a stable signature. |
 
 Errors are typed (`platform.exceptions.NotFoundError` / `ValidationError` /
@@ -159,10 +163,15 @@ erDiagram
   correction is a new rate from a later instant. `PROTECT` on the teacher.
 - **TeacherEarning** — one line per lesson that earns. `session_id` is a **plain integer, not
   a foreign key** (billing may not import scheduling; the ledger must outlive the session
-  row), unique. `basis` is `held`, `student_absent` or `late_cancellation`;
+  row). `basis` is `held`, `student_absent`, `late_cancellation` or the reversal basis
+  `teacher_absent_reversal` (below);
   `lesson_starts_at` and `recorded_at` hold both instants. `rate`, `amount_minor` and
   `currency` are copied from the rate that priced the line and are **all null or all set**
   (a database `CHECK`): a null set is an *unpriced* line. No column names the student.
+  Unique per session among **original** lines (`one_earning_per_session`, `WHERE reverses IS
+  NULL`); `reverses` is a nullable self-FK, `PROTECT`, unique where set
+  (`one_reversal_per_earning`), and `reversal_basis_matches` ties it to the basis in both
+  directions.
 
 | Function | Signature | Purpose |
 | --- | --- | --- |
@@ -186,10 +195,59 @@ step 6 and from `booking._apply_cancellation` when `consumes_quota` is set (whic
 rolls the close-out or cancellation back. The close-out matrix
 (`scheduling/tests/test_close_out_matrix.py`) carries the `earning` column.
 
-**For the next author.** `sched-teacher-no-show` reverses pay for a lesson already paid as
-`held`. The one-line-per-session unique key forbids a second line, so that unit must replace it
-with a **conditional unique key** (unique per session where the line is not a reversal) in its
-own migration. Corrections are always new lines, never updates or deletes.
+**Reversals** (`sched-teacher-no-show`, `billing/0009`). When staff uphold a report that the
+teacher did not come, a lesson already paid as `held` or `student_absent` is reversed by a NEW
+line, never an edit or a delete (ADR-0066). `reverse_lesson_earning(*, session_id,
+recorded_at) -> bool` writes it in the caller's transaction: `basis =
+teacher_absent_reversal`, `reverses` naming the line, and the same teacher, session, lesson
+start, rate, amount and currency. **The amount stays positive and the direction is the
+`reverses` link.** It returns False when there was no line (the lesson was never closed out)
+or the line is already reversed. `record_lesson_earning` can never write a reversal
+(`PAYING_BASES` excludes the basis). `lesson_pay_states(session_ids) -> {id: "earned" |
+"reversed" | "none"}` is one query, for the staff screen.
+
+**For `pay-payout-runs`: net the reversals.** A payout sums a teacher's original lines and
+SUBTRACTS their reversal lines (`reverses IS NOT NULL`); the two share a session id, so group
+by the original. A reversal of an unpriced line is unpriced. A line already paid out and then
+reversed is a clawback that unit must decide how to recover. Corrections are always new
+lines, never updates or deletes.
+
+## Session credits (`SessionCredit`, `SessionCreditApplication`)
+
+One lesson a student is owed after a teacher no-show whose remedy was "one extra lesson next
+cycle" (`sched-teacher-no-show`, owner decision Q6). Granted by `grant_session_credit(*,
+student_id, source_session_id, after_cycle_end, granted_by_id)`; `source_session_id` is a plain
+integer (billing may not import scheduling) and unique, so one missed lesson grants one credit.
+
+**A credit never lapses, and is applied exactly once.** It waits until the student has a paid
+cycle that ends more than `CREDIT_MARGIN` (one day) after the cycle of the missed lesson
+(`after_cycle_end`), however many months that is, and is then added to that cycle's allowance.
+The one-day margin absorbs the one-second period-end rewrites `scheduling.services._consumed`
+documents, so a lesson's own cycle never reads as "the next cycle". "Exactly once" is the
+database's: `SessionCreditApplication.credit` has a unique key, so a second application of a
+credit is refused even from a shell.
+
+`get_session_allowance(user)` adds `applied credits` to the plan's `sessions_per_cycle`:
+
+1. Every due, unapplied credit of that student gets an application row pinning it to this
+   cycle's end, by `bulk_create(ignore_conflicts=True)` (`ON CONFLICT DO NOTHING`): two readers
+   racing, or a reader repeating, apply a credit once. **This is the one write on a read path**;
+   it is idempotent and race-tested (`scheduling/tests/test_credit_race.py`). A credit is
+   only ever pinned to a cycle that has **not yet ended**: a paid-through row can carry a past
+   `current_period_end` while a renewal is late, and applying there would spend the credit's one
+   application on a cycle nobody can use. It waits for the renewal instead.
+2. The limit adds the credits whose application's `cycle_end` is this cycle's, or has not yet
+   passed (the rule `_consumed` uses for sessions, for the same reason). A cycle that has ended
+   stops counting its credits on its own, so a credit is spent in one cycle and never the next.
+
+A credit is the student's: a family plan's other child's quota does not change. "Next cycle" is
+a heuristic because cycles have no stored start; a plan change that resets the billing anchor
+can make a credit due slightly early, but never twice.
+
+Personal data: both models join `billing.subscriptions`. Export: the student's own credits,
+with when each was granted and applied, and no session id and no staff id. Erase: deleted
+(the application goes with its credit). `grant_dev_subscription` also clears the fixture
+student's credits, so a re-seed converges.
 
 **Personal data.** `billing.earnings` covers both models. The export is the teacher's own
 rates and lines (amounts, currency, basis, the two instants; no ids, no session reference).
@@ -372,7 +430,7 @@ deletes them, and the provider's customer record, on that clock.
 ### Retention purge (`billing/retention.py`, lb-gdpr-retention-jobs)
 
 `billing.tasks.purge_erased_customers` (a thin wrapper over
-`services.purge_erased_customers(*, now=None, limit=100) -> int`) runs nightly at **03:47** once its beat entry lands (part 2),
+`services.purge_erased_customers(*, now=None, limit=100) -> int`) runs nightly at **03:47** UTC (beat entry `billing-purge-erased-customers`),
 after the 03:17 reconcile. For each user whose `erased_at` is 365 days or more ago it deletes
 the provider customer first, then the user's `BillingIncident`, `Subscription` and
 `BillingCustomer` rows, in one transaction per user. The anonymised user and profile rows stay
