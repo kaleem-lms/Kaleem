@@ -465,6 +465,10 @@ jobs:
       # Must equal E2E_APP_URL: the backend builds every emailed link from it. Unset, it
       # defaults to port 80, where nothing listens, and the inbox helper refuses the link.
       DJANGO_FRONTEND_URL: http://app.kaleem.localhost:4173
+      # The API's own origin, which the one-click unsubscribe link in every switchable
+      # notice is built from. The spec POSTs to it with a cookie-less request, as a mail
+      # provider would. Unset, notices carry no List-Unsubscribe header at all.
+      DJANGO_API_ORIGIN: http://api.kaleem.localhost:8000
       # C3d: the call e2e spec needs a real join URL, so this job runs the real
       # SignalingProvider instead of the FakeVideoProvider default -- otherwise the
       # browser gets a join_url pointing at the unresolvable https://video.kaleem.test
