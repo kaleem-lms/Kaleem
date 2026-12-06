@@ -335,7 +335,9 @@ Handled event types (unknown types are logged and acked 200, no effect):
   value wrote no status at all, leaving a deleted subscription `active` — i.e. still
   entitled, for free. `current_period_end` / `cancel_at_period_end` are still mirrored.
 - `invoice.paid` → `status=active`, refresh `current_period_end`.
-- `invoice.payment_failed` → `status=past_due`.
+- `invoice.payment_failed` → `status=past_due`, except on a row already `unpaid` or
+  `canceled`: Stripe sends the last retry's failure in the same second as the update that
+  marks the row unpaid, and moving it back would restore access and repeat the on-hold notice.
 
 **Ordering.** Stripe does not guarantee delivery order, so every event carries its
 provider timestamp (`WebhookEvent.created`) and each applied event stamps
