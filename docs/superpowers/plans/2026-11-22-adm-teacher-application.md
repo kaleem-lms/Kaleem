@@ -1,11 +1,11 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-adm-teacher-application-design.md
-status: draft
+status: approved
 ---
 
 ## Setup
 
-**Start only after** the owner approves the spec (Q1 to Q8).
+The owner approved the spec on 2026-12-06 (Q1 to Q8 as recommended, plus a CAPTCHA on `/apply`).
 
 - **Worktrees:** `backend-adm-teacher-application` and `dashboard-adm-teacher-application`
   from `origin/main` on `feat/adm-teacher-application` (runbook section 1). In each, `git
@@ -52,10 +52,19 @@ status: draft
    nothing; the receipt is queued on commit only with delivery configured, via
    `send_templated_email` in the application's language; answer labels are snapshots in
    the submitted language.
+5b. [ ] **CAPTCHA** (`platform/captcha.py`, `platform/exceptions.py`, `platform/drf.py`,
+   `platform/apps.py`, settings). Tests first in `platform/tests/test_captcha.py` (the
+   provider faked at `urllib.request.urlopen`): not configured is `is_configured() False`
+   and one startup WARNING naming `DJANGO_TURNSTILE_SITE_KEY` / `DJANGO_TURNSTILE_SECRET_KEY`;
+   a success verifies, a refusal raises `CaptchaFailed`, a network error or an
+   `internal-error` raises `CaptchaUnavailable`; the request carries secret, token and
+   address and nothing is logged. Mutation: treat a provider error as a pass.
 6. [ ] **Public API** (`curriculum/api/application_views.py`, `throttling.py`, URLs,
    `base.py` and `local.py` rates). Tests in `test_application_public_api.py`: `GET form/`
    in `en` and `ar`; `POST` 201 with an empty body, identical whether or not the email has
-   an account; storage not configured gives 503 and a `Content-Length` over 85 MB gives 400
+   an account; with the CAPTCHA configured: missing, refused and unreachable each answer
+   400/400/503 with nothing stored, a field error does not call the provider, and the file
+   step is never reached; storage not configured gives 503 and a `Content-Length` over 85 MB gives 400
    `upload_too_large`, both asserted with the parser never called; each upload code on its
    file's field; the 6th request per address and the 4th per email get 429 at the real
    rates (`override_settings`); the address throttle fails closed when the strict cache is
@@ -99,6 +108,12 @@ status: draft
     `en`/`ar` twins, registered in `i18n-namespaces.ts`; `staffApplications` loaded in
     `routes/_authed/staff.tsx`'s loader. Tests first: `schemas.test.ts`, `api.test.ts` (the
     multipart field names, `onUploadProgress`), namespace parity.
+13b. [ ] **CAPTCHA widget** (`features/teacher-application/components/CaptchaWidget.tsx`,
+    `nginx.conf`, `docker/40-kaleem-runtime-config.sh`, `docker/test-runtime-config.sh`,
+    `e2e/security-headers.spec.ts`). Tests first: widget script added only with a site key,
+    token captured and reset, load failure shows reload and the fallback address; the hook
+    writes `apply-csp.conf` with the three provider origins and `csp.conf` without them;
+    the header spec asserts both. Mutation: drop `frame-src` from the apply policy.
 14. [ ] **`/apply`** (`routes/apply.tsx`, `routes/-pages/ApplyPage.tsx`,
     `features/teacher-application/components/ApplicationForm.tsx`). Tests first in
     `ApplicationForm.test.tsx`: loading and error; required fields; 400 field mapping;
@@ -128,7 +143,8 @@ status: draft
 20. [ ] **Docs:** `docs/architecture/curriculum.md` (models, flow, hooks, retention);
     `content.md` (unowned kinds); `platform.md` (`subject_refs`); an "Amendment
     2026-11-22" section in ADR-0069 (written once families' meta has landed, since the ADR
-    is not on master yet); a CLAUDE.md D3 row (2 flows, and what they do not prove: the
+    is not on master yet); a row in `_ops/programme/setup-and-deployment-checklist.md` for
+    the two Turnstile variables; a CLAUDE.md D3 row (2 flows, and what they do not prove: the
     staging upload path, large bodies through the real proxy); a runbook line for an
     applicant's export or erasure request; `ISSUES.md` lines for the marketing link,
     question reordering, the purge's beat entry, and the privacy-notice section owed to

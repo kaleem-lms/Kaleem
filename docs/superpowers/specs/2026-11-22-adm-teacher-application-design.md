@@ -1,9 +1,10 @@
 ---
 name: adm-teacher-application
 phase: v1 (wave 4, admin stream)
-modules: [curriculum, content, platform, dashboard features/teacher-application, dashboard features/admin]
-status: draft
+modules: [curriculum, content, platform, dashboard features/teacher-application, dashboard features/admin, dashboard docker/nginx]
+status: approved
 created: 2026-11-22
+approved: 2026-12-06
 closed: null
 ---
 
@@ -21,6 +22,68 @@ The form stores personal data from people who have no account, through an
 unauthenticated endpoint. This spec therefore also fixes who sees an application, how long
 it is kept, how it is exported and erased, and how the form is protected (Q3 to Q6).
 
+## Owner decisions (approved 2026-12-06)
+
+The owner approved this spec with Q1 to Q8 as recommended, **plus one change: a CAPTCHA
+on the public `/apply` form.** The build follows the answers below.
+
+| Q | Answer |
+| --- | --- |
+| Q1 | Home module is **curriculum**. |
+| Q2 | Fixed fields plus up to 20 configurable questions. |
+| Q3 | Staff only; every read audit-logged through `StaffRead`, with the ADR-0069 `subject_refs` amendment. |
+| Q4 | Retention: rejected 6 months after the decision, pending 12 months after submission, withdrawn erased on request, approved for the account's lifetime. |
+| Q5 | Staff handle export and erasure by hand for an applicant with no account. |
+| Q6 | Anti-abuse as recommended (throttles, 85 MB body cap, upload-safety checks, honeypot) **and a CAPTCHA** (see below). |
+| Q7 | A receipt email and a rejection email. |
+| Q8 | Approval is refused when the email already has an account. |
+
+### The CAPTCHA (owner change to Q6)
+
+- **Provider: Cloudflare Turnstile.** It sets no third-party cookie and shows no image or
+  text puzzle (a non-interactive check, falling back at worst to a checkbox), which keeps
+  it clear of WCAG 2.2 SC 3.3.8 (no cognitive test). hCaptcha was the alternative; it
+  serves image challenges, which is a worse accessibility floor.
+- **Server-side, before any file is stored.** The token is verified against the provider
+  (`kaleem/platform/captcha.py`) after the field checks pass and before the first
+  `upload_user_file` call. A failed field check does not consume the token. The verify call
+  has a short timeout; a refused token is 400 `captcha_failed` on the `captcha` field, a
+  missing one 400 `captcha_required`, and a provider that cannot be reached is 503
+  `captcha_unavailable` (fail closed: a configured check is never skipped because the
+  provider is down). The client reads `captcha.script_url` from the form endpoint, so no
+  provider URL is written in the dashboard.
+- **Ships "not configured".** Two environment variables, names only here:
+  `DJANGO_TURNSTILE_SITE_KEY` and `DJANGO_TURNSTILE_SECRET_KEY` (`hg-vps-env`; a row is
+  added to the programme's setup-and-deployment checklist). Without **both**, the form
+  works behind the other protections, the form endpoint returns `"captcha": null`, and
+  startup logs one WARNING naming the missing variables (`PlatformConfig`, as email does).
+  The dashboard needs **no new variable**: the site key arrives from the form endpoint.
+- **Accessible alternative.** Turnstile has no puzzle to solve, and the form states, next to
+  the check, that someone who cannot complete it can email their application to the support
+  address (also in the form endpoint's `captcha.fallback_email`); staff then add the
+  teacher by hand through Teachers (onboarding). If the script cannot load, the form says
+  so, offers a reload (which also re-delivers the page's own policy, see below) and the same
+  address. The widget has an accessible name, its result is announced politely, and a
+  missing token is reported on the check, not left as a silent disabled button.
+- **CSP, only on `/apply`.** The dashboard's policy is delivered by nginx per location, so
+  `/apply` gets its own `add_header` with the global policy **plus** three additions, all
+  for `https://challenges.cloudflare.com`: `script-src` (the provider's `api.js`),
+  `frame-src` (the challenge iframe; the global policy has `default-src 'self'` and no
+  `frame-src`), and `connect-src` (the provider's own requests; confirm on staging whether
+  it can be dropped). Every other route keeps the strict policy. The hook script writes the
+  second file (`apply-csp.conf`, named so the `csp*.conf` glob does not match it) from the
+  same variables; **no new deploy variable and no `ship.sh` change**. Limit: a client-side
+  navigation to `/apply` from another dashboard page keeps that page's stricter policy, so
+  the widget is blocked; the form's reload offer (a full document load) fixes that, and
+  nothing in the dashboard links to `/apply` today (the marketing link is a full load).
+- **Not on the entry chunk.** The widget and its loader live in the lazy `/apply` page's
+  chunk; the script tag is added only when the page mounts with a site key.
+- **Privacy.** Cloudflare becomes a processor for the applicant's request metadata when the
+  check runs; the privacy notice must say so (Legal, below).
+- **Testing limits.** CI has no network to the provider and no keys, so e2e runs the
+  "not configured" path; the verify call and the widget are proven by backend and vitest
+  tests with the provider faked at its boundary (D3 row says so).
+
 ## User flow
 
 **Applicant, `/apply` (public; signed-in visitors see it too):**
@@ -31,11 +94,16 @@ it is kept, how it is exported and erased, and how the form is protected (Q3 to 
    one CV (PDF), up to three certificates (PDF or image), and an answer to each question.
    A line under the form says how the application is used and links to the privacy
    notice (wording owed, see Legal).
+   When the CAPTCHA is configured, the security check sits above Submit with the
+   fallback line; Submit without a completed check reports it on the check.
 3. **Submit** sends everything in one request, with a progress meter.
    - Accepted: the form is replaced by "Thank you. We've received your application and
      will reply by email." A receipt email follows when email is set up.
    - Field errors sit on their fields; a refused file shows the server's message on that
      file (`upload_type_not_allowed`, `upload_too_large`, `upload_unreadable`).
+   - A refused or expired check: shown on the check, which resets; a provider outage
+     (503 `captcha_unavailable`): "The security check is unavailable right now. Please try
+     again in a moment."
    - 429: "Too many attempts. Please try again later."
    - 503 `storage_not_configured`: "We can't accept applications right now." Staging
      shows this until storage credentials are set.
@@ -160,11 +228,12 @@ Arabic entries.
 
 | Method and route | Body | Success |
 | --- | --- | --- |
-| `GET teacher-applications/form/` | none | 200 `{"subjects": [{"slug","name"}], "questions": [{"id","label","kind","required"}], "max_certificates": 3}` |
+| `GET teacher-applications/form/` | none | 200 `{"subjects": [{"slug","name"}], "questions": [{"id","label","kind","required"}], "max_certificates": 3, "captcha": null \| {"provider": "turnstile", "site_key", "script_url", "fallback_email"}}` |
 | `POST teacher-applications/` | multipart | 201 `{}` |
 
 Fields: `full_name`, `email`, `subjects` (repeated slugs), `video_url`,
-`answer_<question_id>`, `cv` (one file), `certificates` (0-3 files), and a honeypot field.
+`answer_<question_id>`, `cv` (one file), `certificates` (0-3 files), a honeypot field, and
+`captcha_token` (read only when the CAPTCHA is configured).
 Checks, in order; nothing is stored until all pass:
 
 1. `throttle_classes`, which run before the body is read: the per-address scope
@@ -180,7 +249,10 @@ Checks, in order; nothing is stored until all pass:
    `https` video URL up to 500; every required question answered; no answer for an unknown
    or retired question or over its kind's length; exactly one `cv`, at most three
    `certificates`. Else 400 with field errors.
-7. Each file through `upload_user_file(owner=None, kind=application_cv |
+7. When the CAPTCHA is configured: the token is verified with the provider (see Owner
+   decisions). Missing: 400 `captcha_required`; refused: 400 `captcha_failed`; provider
+   unreachable: 503 `captcha_unavailable`. Nothing is stored before this passes.
+8. Each file through `upload_user_file(owner=None, kind=application_cv |
    application_certificate)`. A refusal is a 400 with its upload code on the file's field.
 
 One transaction; a later refused file rolls back earlier rows (an object already written
@@ -270,7 +342,7 @@ whether an account exists. Real rates in `base.py`; `local.py` raises them for e
 - Question kinds beyond short and long text; reordering questions (ISSUES).
 - An applicant status page, withdrawal link, or self-service export/erasure without an
   account (Q5).
-- A CAPTCHA (Q6).
+- A second CAPTCHA provider, or a staff-side CAPTCHA.
 - A marketing "Teach with us" link to `/apply` (marketing's; ISSUES).
 - Translating the set-password email (stays English, as onboarding decided).
 - The purge's beat entry (next release). The privacy notice text (Legal).
@@ -282,7 +354,10 @@ whether an account exists. Real rates in `base.py`; `local.py` raises them for e
   with no account exercises their rights (by email to support).
 - The wording of the form's privacy line.
 
-Both go to `hg-counsel-review`; until then the line links to the current notice. The
+- Cloudflare Turnstile as a processor of the check's request metadata, once the keys are
+  set (the owner deferred legal; this is owed, not blocking).
+
+The items above go to `hg-counsel-review`; until then the line links to the current notice. The
 Arabic copy and both email templates go to `hg-arabic-review`. Those reviews hold this
 spec's closure, not its merge.
 
@@ -306,6 +381,12 @@ written by Pillow.
   without parsing; the receipt is queued only on commit and only with delivery configured,
   in the application's language; the 201 body is identical whether or not the email has an
   account.
+- **CAPTCHA:** with it configured, a missing token is 400 `captcha_required`, a refused one
+  400 `captcha_failed`, an unreachable provider 503 `captcha_unavailable`, each with nothing
+  stored and no file read; a valid token reaches the file step; the secret and the client
+  address go to the provider and the token is never logged; a failed field check does not
+  call the provider; not configured: no provider call, `"captcha": null`, and exactly one
+  startup WARNING naming the missing variables and no value.
 - **Throttles:** at the real `base.py` rates the 6th request per address and the 4th per
   email get 429; `UploadThrottle` is listed; the address scope fails closed; `local.py`
   overrides hold.
@@ -329,11 +410,14 @@ written by Pillow.
   refs; approved, younger and under-12-month pending kept; idempotent; not in
   `CELERY_BEAT_SCHEDULE`.
 - **i18n:** every new message and both templates render under `ar`.
-- **Mutation checks** (each must turn a test red): remove `IsStaff`; drop a `record`; let
+- **Mutation checks** (each must turn a test red): skip the CAPTCHA check when a token is
+  absent; verify after the files are stored; treat a provider error as a pass; remove `IsStaff`; drop a `record`; let
   `owner=None` through for any kind; queue the receipt before commit; skip the honeypot or
   the body cap; drop `select_for_update`; leave files behind on erase; purge approved rows.
 
-**Dashboard (vitest):** schemas parse each response; the form's states, 400 field mapping,
+**Dashboard (vitest):** the CAPTCHA widget (script added only with a site key and only on
+mount, token captured, reset after a failed submit, a load failure shows the reload and
+fallback email, not-configured renders no widget and no script); schemas parse each response; the form's states, 400 field mapping,
 per-file refusal, 429, 503, success, progress and `ar` RTL; the staff list's states and
 filter; the detail's sections, link attributes, the three dialogs with both outcomes and the
 409 reload; the question editor including the limit error; the staff home link; `ar` parity
@@ -355,7 +439,9 @@ active required question. Each run uses a unique `e2e.apply.<run>@` address.
 
 `/apply` joins the public-route sweeps (one h1, rendered contrast in both themes, touch
 targets); both staff routes join `e2e/routes/admin.ts` (Arabic and reflow sweeps).
-`StaffRead` rows are proven by backend tests. Staging storage is "not configured", so the
+`e2e/security-headers.spec.ts` gains one check that `/apply` carries the provider origins in
+`script-src`, `frame-src` and `connect-src` and every other route does not; the shipped
+hook's own test (`docker/test-runtime-config.sh`) asserts the second file. `StaffRead` rows are proven by backend tests. Staging storage is "not configured", so the
 staging click-through sees the 503 state; the full path is proven in CI e2e (local
 storage).
 
@@ -383,8 +469,8 @@ Each has a recommended answer; the build follows it unless the owner says otherw
   covered by their own account's export and erasure.
 - **Q6. Anti-abuse.** Recommended: 5 submissions an hour per address (fail-closed) and 3 a
   day per email; the upload throttle; `cur-upload-safety`'s type sniff and caps; an 85 MB
-  body cap and at most 4 files; a honeypot; no account-existence signal. No CAPTCHA in v1
-  (it would add a third-party processor to the privacy notice); revisit if junk appears.
+  body cap and at most 4 files; a honeypot; no account-existence signal. The recommendation
+  said no CAPTCHA in v1; **the owner added one** (Owner decisions above).
 - **Q7. Emails.** Recommended: a receipt on submission and a rejection email with the
   optional reason, both in the applicant's language; on approval, onboarding's
   set-password link (English).
