@@ -227,6 +227,7 @@ services:
     environment:
       PUBLIC_SITE_URL: http://kaleem.localhost
       PUBLIC_APP_URL: http://app.kaleem.localhost
+      PUBLIC_INDEXING: noindex
     volumes:
       - ./marketing:/app
       - marketing_node_modules:/app/node_modules
