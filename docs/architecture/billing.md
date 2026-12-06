@@ -7,7 +7,8 @@ records what Stripe reports.
 
 Spec: `docs/superpowers/specs/2026-07-09-billing-subscriptions-design.md` · Status:
 shipped (Phase B, B1). Later: `docs/superpowers/specs/2026-10-19-lb-billing-state-gaps-design.md`
-(paid-through, resume, dunning banner, price drift).
+(paid-through, resume, dunning banner, price drift) and
+`docs/superpowers/specs/2026-11-22-ntf-billing-notifications-design.md` (payer notices).
 
 ## Data model
 
@@ -431,7 +432,9 @@ Handled event types (unknown types are logged and acked 200, no effect):
   value wrote no status at all, leaving a deleted subscription `active` — i.e. still
   entitled, for free. `current_period_end` / `cancel_at_period_end` are still mirrored.
 - `invoice.paid` → `status=active`, refresh `current_period_end`.
-- `invoice.payment_failed` → `status=past_due`.
+- `invoice.payment_failed` → `status=past_due`, except on a row already `unpaid` or
+  `canceled`: Stripe sends the last retry's failure in the same second as the update that
+  marks the row unpaid, and moving it back would restore access and repeat the on-hold notice.
 
 **Ordering.** Stripe does not guarantee delivery order, so every event carries its
 provider timestamp (`WebhookEvent.created`) and each applied event stamps
@@ -482,11 +485,78 @@ archived, or it is missing. A provider error on one plan skips that plan, not th
 flags, never repairs: which side is right is a money decision. `amount_mismatch` stays the
 CRITICAL signal raised at a real charge.
 
+## Payer notices (`billing/notices.py`)
+
+billing is a **notifications producer** (ADR-0059). When a subscription's status crosses
+into a dunning or ended state, the payer is told in the same transaction that saved the
+status. kaleem is the **only** sender of these notices (`dec-dunning`: Stripe's own
+failed-payment customer emails are switched off; Stripe keeps sending receipts), so each
+one is an in-app item plus a bilingual email (`ntf-email-foundation`), both linking to
+`/billing`, where the existing **Update payment method** button opens the Stripe portal.
+
+The three kinds register from `BillingConfig.ready()` (`notices.register_kinds()`), all
+**mandatory** (`D-ntf-mandatory-kinds`: a payer cannot switch off the news that their
+lessons are at risk) on the default channels:
+
+| Transition (the local row) | Kind | Body |
+| --- | --- | --- |
+| `active` → `past_due` | `billing.payment_failed` | the payment did not go through; lessons continue during the retries |
+| `active` or `past_due` → `unpaid` | `billing.access_paused` | the retries ran out; the subscription no longer covers lessons |
+| `active`, `past_due` or `unpaid` → `canceled` | `billing.subscription_ended` | lessons are covered until `access_until` (the row's `current_period_end`, or the transition time when it has none) |
+
+- **The recipient is the payer** (`Subscription.user`). A child covered by a parent's family
+  plan is told nothing: only the payer can fix the payment. The banner follows the same rule.
+- **One notice per transition.** `notices.kind_for(previous, new)` is the table above, and
+  the dedupe key is `subscription:<id>:<status>:<period end as a Unix timestamp, or 0>`.
+  Stripe's retries (every one sends another `invoice.payment_failed`), the
+  `customer.subscription.updated` that follows the same failure, a redelivered webhook and a
+  repeated reconciler correction therefore add nothing: the status does not change, or
+  the key repeats. A later billing period that fails again has a new period end, so it
+  gets a new notice.
+- **No notice** for: a row created by checkout or by the reconciler (no previous status);
+  `incomplete` → `canceled` (never paid for); an event dropped by `_is_out_of_order` or by
+  `keep_canceled`; a save that fails on the live-subscription constraint; an ended row
+  whose payer already holds another live subscription (a guard the constraint makes
+  unreachable today, kept as the spec's rule); and recovery to `active`, which Stripe's
+  receipt covers.
+- **Wiring.** `_apply_to_existing` records the status before the update and calls
+  `notices.notify_transition` only after the save succeeded (the `else` of the
+  `IntegrityError` handler). `_reconcile_one` calls it inside the `atomic()` block that
+  applies the upstream state, for rows that already existed. Both run inside the caller's
+  transaction, so a rollback writes and dispatches nothing; the email goes to the worker on
+  commit.
+- **A notice bug never blocks billing state.** `notify()` runs in its own savepoint, and
+  only `UnknownKindError` and `InvalidNotificationError` (programming errors) are caught
+  and logged at ERROR as `billing.notice.failed kind=<k> subscription=<id>`. Anything else
+  propagates. A send failure is a terminal `Delivery` row with an `error_code`, handled in
+  `ntf-email-foundation`.
+- **Copy** is in code (`D-ntf-template-ownership`): the titles are `pgettext_lazy("billing
+  notice", ...)`, the bodies are `templates/notifications/email/kinds/billing.<name>.{txt,html}`
+  (the override files the email adapter looks up), and the Arabic is in
+  `locale/ar` (a draft until `hg-arabic-review`).
+
+**Personal data (ADR-0023):** which payer received which billing notice and when, kept for 90
+days by the notifications purge. The link is `/billing` and the only parameter is a datetime;
+no amount, plan name or card detail is stored or sent. The address, language and zone are
+read when the email is sent and not stored.
+
+**Expand/contract and the blue-green window:** there is no migration. During a blue-green
+window a webhook served by the old colour saves its status without a notice and nothing
+later re-sends it; the window is minutes long and the banner still shows. Accepted.
+
+**Not here:** a reminder between `past_due` and `unpaid`, a "payment recovered" notice,
+receipts and renewal reminders (Stripe's), a deep link that opens the portal from the email
+(portal sessions are short-lived, and `notify()` links must be app-relative), notifying a
+family plan's children, and bilingual Stripe emails.
+
 ## Module boundaries
 
-`billing` may import `kaleem.platform` and call `kaleem.identity.services`
+`billing` may import `kaleem.platform`, call `kaleem.identity.services`
 (`get_parent_profile`, `get_student_profile`, `get_parent_user_ids`,
-`staff_get_family_user_ids`) — nothing else.
+`staff_get_family_user_ids`) and, as a notifications producer (ADR-0059), call
+`kaleem.notifications.services` — nothing else. A mirror contract keeps it off
+`kaleem.notifications.models`, so its tests read the rows a notice leaves through the app
+registry.
 Enforced by two import-linter `forbidden` contracts in `pyproject.toml`: "billing
 imports no business modules except identity" lists every other business module as
 forbidden, and "billing does not import identity models directly" names
