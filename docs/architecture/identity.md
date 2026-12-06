@@ -46,7 +46,8 @@ All inter-module calls enter here — no other module may import identity's mode
 | `set_child_email(...)` / `set_child_preferences(...)` / `resend_child_verification(...)` | Parent manages a child's email (migrates legacy placeholder children + re-sends activation), preferences, or re-sends a pending activation |
 | `create_invite(parent_user_id)` / `accept_invite(student_user_id, code)` | Parent↔child self-linking |
 | `set_student_profile(...)` | Onboarding preferences |
-| `create_teacher_account(email, full_name)` | Admin-driven; unusable password + password-set email, email pre-verified |
+| `create_teacher_account(email, full_name)` | Staff-driven; unusable password, email pre-verified, `is_in_pool=False`. Refuses any address another account holds, as its email or an alias. The set-password email is the caller's job (`staff_create_teacher`, or the Django-admin break-glass action) |
+| `staff_list_teachers()` / `staff_create_teacher(full_name, email)` / `set_teacher_in_pool(user_id, *, in_pool)` / `staff_send_teacher_password_link(user_id)` | The staff teacher tools (adm-teacher-onboarding), below. Reads and writes return the `StaffTeacher` allow-list, never a model |
 | `add_email_address(user_id, email, current_password)` | Add a new **unverified** address (password re-auth, uniqueness + cap checks); alerts current primary |
 | `set_primary_email(user_id, email_id, current_password)` | Promote a **verified** address to primary (swaps `User.email`); alerts previous primary |
 | `remove_email_address(user_id, email_id)` / `list_email_addresses(user_id)` | Remove a non-primary address / list addresses |
@@ -248,6 +249,25 @@ and reports point at them, and erasure already removed everything personal from 
 asks `services.erased_before(user_ids, cutoff)` which of its candidates were erased in time.
 Idempotent, so both blue-green colours dispatching it is harmless. Application and container
 logs are not this job's: an infra unit (`lb-server-log-retention`) bounds them.
+
+## Staff teacher onboarding (adm-teacher-onboarding)
+
+`/api/v1/identity/staff/teachers/`, all `IsStaff` (ADR-0057), every success audited through
+`platform.staff_reads` (ADR-0069) with ids only. The Django-admin action stays as break-glass.
+
+| Route | Does | Audit action |
+| --- | --- | --- |
+| `GET staff/teachers/` | Live teachers by `full_name`, at most 200 plus `truncated`. An empty list writes no row | `identity.staff_teachers_listed` |
+| `POST staff/teachers/` | `{full_name, email}` creates the account and queues the set-password link on commit. `password_link` is `sent`, or `not_configured` when `platform.email.is_delivery_configured()` is false (the account still exists) | `identity.staff_teacher_created` |
+| `PATCH staff/teachers/<id>/` | `{is_in_pool}`, idempotent. 404 for an unknown id, a non-teacher or an erased teacher | `identity.staff_teacher_pool_changed` |
+| `POST staff/teachers/<id>/password-link/` | 202. 409 `conflict` once a password is set; 503 `email_not_configured` when email is not set up (the platform status map carries `EmailNotConfigured`); same 404 rule | `identity.staff_teacher_password_link_sent` |
+
+Staff see name, email, whether a password is set, the join date and the pool flag. Gender,
+subjects, availability, timezone, language, last login and `internal_notes` are withheld by the
+`StaffTeacher` dataclass. Only new accounts become teachers here: an address any account already
+uses is refused on `email`, so a parent or student cannot be turned into a teacher by this tool.
+`is_in_pool` gates matching; see `scheduling.md`. Teachers an e2e run creates carry the
+`e2e.onboard.` prefix, which `seed_e2e` prunes.
 
 ## e2e fixtures
 

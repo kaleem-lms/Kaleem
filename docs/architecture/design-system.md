@@ -148,6 +148,12 @@ code when it loads (a top-level call, the zod error map, an interceptor) must be
 that list, or the bundler may drop it once its export is no longer used.
 `src/lib/side-effects.test.ts` fails and names the file when one is missing.
 
+The vendor split is explicit in the dashboard's `vite.config.ts` (`codeSplitting` groups for
+React, the TanStack libraries and i18next), so a bundler upgrade cannot fold shared code into
+the entry file and push it over the single-chunk budget. A group may only capture third-party
+code the entry already loads, because a captured module goes into the group's chunk whichever
+route imports it.
+
 ### Target size (SC 2.5.8)
 
 The criterion measures the **target** — the region that accepts a pointer — not the ink.
