@@ -223,6 +223,65 @@ UTC as `notifications-purge-expired`, and `notifications-sweep-pending-email`
 merge (`ntf-billing-notifications`) added both entries, in the slots the conductor assigned
 for every producer, after the task names had deployed a release earlier.
 
+## Preferences and one-click unsubscribe (`ntf-preferences`)
+
+Spec `2026-11-22-ntf-preferences-design.md` · ADR-0075. No table and no migration: the
+switches are `NotificationPreference`, and `notify()` already honours them.
+
+**Settings API** (`/api/v1/notifications/preferences/`, session and CSRF):
+
+- `GET` returns `{"results": [{kind, title, mandatory, channels: [{channel, enabled}]}]}`,
+  one row per kind in key order, with the title in the request's language. A mandatory kind
+  shows every channel as enabled.
+- `PUT {"changes": [{kind, channel, enabled}]}` takes 1 to 100 items, applies them in one
+  `transaction.atomic()` through `services.set_preferences`, and returns the full list.
+  The first refused item (unknown kind or channel, a mandatory kind, a non-boolean
+  `enabled`) raises `validation_error` with its `field` and saves nothing. A person reads
+  and changes only their own switches; a parent has no control over a child's (Q2).
+
+**Unsubscribe** (`unsubscribe.py`, re-exported from `services`):
+
+| Function | Does |
+| --- | --- |
+| `unsubscribe_url(user_id, kind)` | the RFC 8058 link, or `None` for a mandatory, unregistered or email-less kind, or when `API_ORIGIN` is blank. The token is `signing.dumps({"u", "k"})` under its own salt, valid for 90 days |
+| `unsubscribe(token, *, now=None)` | switches off that kind's **email** for that person. `InvalidUnsubscribeLink` (`unsubscribe_link_invalid`, 400) for a forged, malformed or expired token. A retired or now-mandatory kind, or an erased or inactive account, is a quiet `False` |
+| `set_preferences(user_id, changes)` | the settings card's atomic batch |
+
+`/api/v1/notifications/unsubscribe/?token=...` is the **second unauthenticated callback**
+(ADR-0075; the first is the Stripe webhook). POST answers 204 whatever the outcome except a bad
+token, never reads the body, and is idempotent. GET answers `303` to `FRONTEND_URL/account`
+with no token and never changes anything. The route is a published contract: mail already sent
+carries it for 90 days, so it is never renamed without a deprecation release.
+
+**The token stays out of logs.** It rides the query string, which every access log already
+drops (ADR-0053). `kaleem.platform.access_log.scrub_sentry_event` is wired as Sentry's
+`before_send` and `before_send_transaction` and removes `request.query_string` and any `?...`
+from `request.url`, because the SDK copies the query string into events regardless of
+`send_default_pii`. No log line in this code names the token or the person.
+
+**In the mail.** `email.py` passes `ListUnsubscribe(url, one_click=True)` to `render_email`
+when `unsubscribe_url` returns one, and a footer line linking `FRONTEND_URL/account` (no
+token) for every switchable kind. A mandatory notice gets neither. The header is written on
+one line by `platform/email.py`'s `_UnfoldedHeader`: Python's own folding RFC 2047-encodes an
+over-long unstructured header, which a mail provider cannot read as a URL (the e2e found
+this, reading the raw header out of mailpit).
+
+**`API_ORIGIN`** (`DJANGO_API_ORIGIN`, the API's public origin, no path): blank by default,
+`http://api.kaleem.localhost` in `local.py`, and in production anything that is not
+`https://` counts as unset. Unset means notices carry no headers, and
+`NotificationsConfig.ready()` logs one WARNING per process naming the variable and never a
+value. The deploy is not stopped: setting it is part of the final setup step.
+
+**Sample kinds** (DEBUG only, with `notifications.sample`): `sample_email` (in-app and email,
+switchable) and `sample_locked` (the same, mandatory), so the card and the link can be tested
+before a producer exists. `seed_e2e_notification_preferences` resets two accounts and sends the
+unsubscribe account one email of each.
+
+**Dashboard.** `NotificationPreferencesCard` on `/account` for every role (a `<fieldset>` per
+kind, a checkbox per channel, "Always on" and no control for a mandatory kind). Unsaved edits
+are overrides of the server's rows, so a refetch cannot overwrite them. It lives in the
+`/account` route chunk; the initial JS grew by 58 bytes.
+
 ## Tests
 
 `kaleem/notifications/tests/`: the registry, models, `notify()`, preferences, the delivery
@@ -232,14 +291,16 @@ its tasks and the sweep, each in both locales where language matters. `test_noti
 barrier through `notify()` with one key and asserts one row, one delivery and one dispatch; it
 goes red with the unique constraint removed. The root `tests/test_notifications_producer_edges.py`
 pins the producer set. e2e: `dashboard/e2e/notifications.spec.ts` (four flows) covers the
-bell; `ntf-core` itself has no user-facing behaviour.
+bell, and `ntf-preferences` adds `notification-preferences.spec.ts` (see the D3 table in
+`CLAUDE.md`); `ntf-core` itself has no user-facing behaviour.
 
 ## Not here
 
 - The push sender (a follow-up unit; `ISSUES.md`). The email adapter is above, and the
   layout it renders through is platform's.
-- The preferences UI and unsubscribe (`ntf-preferences`), reminder scheduling
-  (`ntf-reminders`). Deleting, archiving or un-reading a notice, live (websocket) updates, and
-  a full-page `/notifications` route are not in v1.
+- Reminder scheduling (`ntf-reminders`). Deleting, archiving or un-reading a notice, live
+  (websocket) updates, and a full-page `/notifications` route are not in v1.
+- A parent controlling a child's switches (`ntf-preferences` Q2, decided: not in v1), a
+  public token-based unsubscribe page, digests and quiet hours, `mailto:` unsubscribe.
 - Every concrete kind and its `notify()` call: the producer units.
 - WhatsApp and SMS (`D-ntf-channels`: not in v1).
