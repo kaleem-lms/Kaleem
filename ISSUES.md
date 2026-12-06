@@ -183,6 +183,10 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
+- **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
+  2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
+  DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED

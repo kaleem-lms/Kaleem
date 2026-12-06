@@ -238,11 +238,33 @@ Session auth + CSRF like the rest of the API, **except the webhook**. Mounted at
 | `me/subscription/` | GET | session | `{ current: {...} \| null, history: [...] }`, each item `{ id, plan_type, sessions_per_cycle, status, current_period_end, cancel_at_period_end }` |
 | `me/subscription/cancel/` | POST | session | the updated subscription (same shape as above); 404 if no *live* subscription |
 | `me/subscription/resume/` | POST | session | the updated subscription; 404 if no live subscription; 400 if it is not set to cancel or is not `active`/`past_due` |
+| `staff/families/<parent_user_id>/` | GET | **staff** (`IsStaff`) | `{ current, history, children: [{ user_id, covered_by: "family" \| "own" \| null }], open_incidents: [{ kind, severity, occurrences, first_seen_at, last_seen_at }] }`; 404 `not_found` when identity has no live parent for the id |
 | `webhook/` | POST | **Stripe signature only** | `{ received: true }` |
 
 `GET me/subscription/` history is `request.user.subscriptions.select_related("plan")`
 ordered newest-first; `current` reuses `get_current_subscription` (see the
 `select_related` note in `ISSUES.md` — it costs one extra query there).
+
+### Staff read of a family's billing (adm-families-and-subscriptions)
+
+`services.staff_get_family_billing(parent_user_id)` backs the staff endpoint above. It is
+read-only: no refund, comp, plan change or cancel (each is a later, separately approved
+unit). It asks identity for the family (`staff_get_family_user_ids`, which raises the same
+`NotFoundError` as identity's own family view) and returns a `StaffFamilyBilling`:
+
+- `current` and `history` are the parent's own rows, in the existing `SubscriptionSerializer`
+  shape (`current` is the live row, else a `canceled` row still inside its paid period, as
+  for `me/subscription/`).
+- `children[].covered_by` follows `is_entitled_to`: `own` when the child has a paid-through
+  subscription of their own, else `family` when a linked parent has a paid-through **family**
+  plan, else `null`. A test agrees with `is_entitled_to` for every combination.
+- `open_incidents` are the unresolved `BillingIncident` rows for the parent and the children,
+  most severe first, as `StaffIncident` (kind, severity, occurrences, first and last seen).
+  The incident's `detail` payload, its event id and every provider object id are not fields
+  of the type, so they cannot reach the response.
+
+The view writes `billing.staff_family_billing_viewed` (the parent and the children as
+subjects) to the platform audit log before it answers (ADR-0069).
 
 ## Webhook: signature auth and CSRF exemption (ADR-0025)
 
@@ -330,7 +352,8 @@ CRITICAL signal raised at a real charge.
 ## Module boundaries
 
 `billing` may import `kaleem.platform` and call `kaleem.identity.services`
-(`get_parent_profile`, `get_student_profile`, `get_parent_user_ids`) — nothing else.
+(`get_parent_profile`, `get_student_profile`, `get_parent_user_ids`,
+`staff_get_family_user_ids`) — nothing else.
 Enforced by two import-linter `forbidden` contracts in `pyproject.toml`: "billing
 imports no business modules except identity" lists every other business module as
 forbidden, and "billing does not import identity models directly" names
