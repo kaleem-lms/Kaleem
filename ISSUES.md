@@ -310,6 +310,11 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **The router's default not-found page is not translated.** Any unknown URL, and now the
+  removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
+  not-found component, translated in `en` and `ar` (spotted 2026-11-22 by `ana-foundation`,
+  which removed `/insights` and left stale bookmarks on that page).
+
 - **The uploads bucket origin is not in the dashboard CSP `img-src` yet** (2026-11-22, cur-profile-photo). `img-src` names the API origin, which covers local-disk storage; once uploads move to S3 the signed URL is on the bucket origin, so profile photos and inline images would not draw under the enforced policy. Owed at the setup-and-deployment step with the S3 credentials (a new optional dashboard variable passed through the infra compose); then check one photo draws on staging.
 
 - **`seed_e2e_notifications` registers `notifications.sample` in the process-global kind registry**, so tests that run the e2e manifest (`tests/test_dev_seed_dataset.py`) leave it registered for the rest of the session. Nothing reads it today; give that file an autouse fixture that swaps in a fresh `KindRegistry` (as `notifications/tests/conftest.py::fresh_kinds` does). Found 2026-11-22 by ntf-inapp-feed review.
