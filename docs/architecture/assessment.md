@@ -64,8 +64,8 @@ belong to the teacher-report UI, not here.
 ## Public API
 
 Everything outside the module goes through `kaleem.assessment.services`, which returns
-frozen dataclasses (`ReportInfo`, `ReportView`, `ReportDue`, `RatingSummary`), never models. Lesson facts come from
-`scheduling.services.get_session`; the student's parents from
+frozen dataclasses (`ReportInfo`, `ReportView`, `ReportLesson`, `ReportEntry`, `ReportDue`, `RatingSummary`), never models. Lesson facts come from
+`scheduling.services.get_session` (one lesson) and `sessions_by_id` (a batch, one query); the student's parents from
 `identity.services.is_parent_of`; "is their current teacher" from
 `scheduling.services.active_assignments`.
 
@@ -73,11 +73,12 @@ frozen dataclasses (`ReportInfo`, `ReportView`, `ReportDue`, `RatingSummary`), n
 | --- | --- |
 | `parse_report_content(data)` | Validates content of a known version; `ValidationError` otherwise |
 | `save_report(author, session_id, content, *, now=None)` | Creates or replaces the lesson's report, for a held lesson inside its window |
-| `report_view(viewer, session_id, *, now)` | The report (or `None`) with `may_write`, `may_edit` and `editable_until`; applies the read rule |
+| `report_view(viewer, session_id, *, now)` | The report (or `None`) with `may_write`, `may_edit`, `editable_until` and the lesson's facts (`lesson: ReportLesson`); applies the read rule |
 | `reports_due(teacher, *, now)` | The teacher's held, unreported lessons inside the window, oldest first; 2 queries |
 | `get_report(session_id)` | The report or `None`; the caller authorizes |
 | `can_read_report(user, session_id)` | The audience rule below |
 | `reports_for_student(viewer, student_id, *, before, limit)` | Keyset page, newest first, filtered by the same rule |
+| `student_reports(viewer, student_id, *, before, limit)` | `reports_for_student`, each report joined to its lesson's facts (`ReportEntry`); the lessons are read in one batch, so a family or staff page costs the same at 1 row and at 20 |
 | `record_rating(rater, session_id, stars, comment="")` | A party rates the other; a repeat replaces |
 | `teacher_rating_summary(teacher_id)` | Visible student ratings: count and mean (one decimal), or `None` |
 | `reported_session_ids(session_ids)` | Which lessons have a report |
@@ -102,7 +103,8 @@ session auth and CSRF as everywhere.
 
 | Route | Does |
 | --- | --- |
-| `GET sessions/<id>/report/` | `{session_id, report, may_write, may_edit, editable_until}`. 200 for the readers below, 403 for anyone else, 404 for an unknown lesson |
+| `GET sessions/<id>/report/` | `{session_id, report, may_write, may_edit, editable_until, lesson}`, where `lesson` is `{starts_at, duration_minutes, subject_slug, subject_name, teacher_name, student_name}`. 200 for the readers below, 403 for anyone else, 404 for an unknown lesson |
+| `GET reports/?student=<id>[&before=<report id>][&limit=<n>]` | `{results: [{session_id, lesson, report}], next_before}`, newest first. `student` is required and a positive integer (else 400 `validation_error`, keyed by `student`; the same for `before`); `limit` defaults to 20 and the service refuses outside 1 to 100. `next_before` is the last report id when the page is full, otherwise `null`, so a full last page is followed by one empty page. A viewer who may read none of the student's reports, or for a student that does not exist, gets `{results: [], next_before: null}` with a 200: the endpoint never confirms that an account exists |
 | `PUT sessions/<id>/report/` | The body is the schema-v1 content object (JSON only). Answers 200 with the `GET` body, whether it created or replaced. 400 invalid content, 403 not the teacher, 404, 409 per the write rule |
 | `GET reports-due/` | The teacher's own held lessons in the window with no report, by `starts_at` then `session_id`. 403 without a teacher profile; a teacher who is also a parent sees teaching rows only |
 
@@ -123,7 +125,8 @@ without one just leaves the list. `subject_name` is translated in the serializer
   everyone else are refused. An unknown lesson and an anonymous user read nothing.
 
 `reports_for_student` applies the same rule per report and returns an empty list, never an
-error, to a viewer who may read none. The cursor is the last returned report's `id`.
+error, to a viewer who may read none. The cursor is the last returned report's `id`. The
+list route adds no rule of its own: it is `student_reports`, which wraps that service.
 
 **Who sees a rating** (`asm-d-rating-visibility`, `dec-student-rating-visibility`): a
 teacher sees an average and a count only, and only once **three or more distinct students**
@@ -175,12 +178,14 @@ exempted from the two mirrors because they build users and lessons directly. No 
 
 ## Not here yet
 
-The rating endpoint and any screen; the per-student report list route (asm-report-views);
-notices and reminders (asm-report-notices); hiding a rating and staff correction of a report
+The rating endpoint; the teacher's screen (asm-teacher-report-ui); notices and reminders (asm-report-notices); hiding a rating and staff correction of a report
 (asm-admin-oversight); parent ratings
 (`asm-d-parent-rating`, asm-ratings); a progress snapshot. There is no e2e flow for this
-unit's behaviour: the contract flow ("a filed report persists and leaves Reports due") lands
-with asm-teacher-report-ui, the first unit with a screen.
+unit's write behaviour: the contract flow ("a filed report persists and leaves Reports due") lands
+with asm-teacher-report-ui. The reading side has a screen since asm-report-views: the
+dashboard's `/assessments` (a student's own list, a parent's per-child list with the
+choice in `?student=`) and `/assessments/reports/<sessionId>`, read only, covered by
+`e2e/report-views.spec.ts`.
 
 ## E2E fixture
 

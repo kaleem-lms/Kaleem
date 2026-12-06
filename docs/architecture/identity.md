@@ -46,7 +46,8 @@ All inter-module calls enter here — no other module may import identity's mode
 | `set_child_email(...)` / `set_child_preferences(...)` / `resend_child_verification(...)` | Parent manages a child's email (migrates legacy placeholder children + re-sends activation), preferences, or re-sends a pending activation |
 | `create_invite(parent_user_id)` / `accept_invite(student_user_id, code)` | Parent↔child self-linking |
 | `set_student_profile(...)` | Onboarding preferences |
-| `create_teacher_account(email, full_name)` | Admin-driven; unusable password + password-set email, email pre-verified |
+| `create_teacher_account(email, full_name)` | Staff-driven; unusable password, email pre-verified, `is_in_pool=False`. Refuses any address another account holds, as its email or an alias. The set-password email is the caller's job (`staff_create_teacher`, or the Django-admin break-glass action) |
+| `staff_list_teachers()` / `staff_create_teacher(full_name, email)` / `set_teacher_in_pool(user_id, *, in_pool)` / `staff_send_teacher_password_link(user_id)` | The staff teacher tools (adm-teacher-onboarding), below. Reads and writes return the `StaffTeacher` allow-list, never a model |
 | `add_email_address(user_id, email, current_password)` | Add a new **unverified** address (password re-auth, uniqueness + cap checks); alerts current primary |
 | `set_primary_email(user_id, email_id, current_password)` | Promote a **verified** address to primary (swaps `User.email`); alerts previous primary |
 | `remove_email_address(user_id, email_id)` / `list_email_addresses(user_id)` | Remove a non-primary address / list addresses |
@@ -76,6 +77,8 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   teachers calls `services.send_password_set_link` (the same dashboard set-password link as
   child activation). A first password on an account with no usable password sends no
   "password changed" alert (ADR-0023).
+- Every identity email goes through `kaleem/identity/emails.py` and is rendered in the
+  worker: see "Account mail".
 - URL-path versioned under `/api/v1/` (ADR-0017). Endpoints: `register/`,
   `resend-verification/`, `verify-email/`, `login/`, `logout/`, `me/` (GET+PATCH),
   `me/emails/` (GET+POST), `me/emails/<id>/primary/`, `me/emails/<id>/` (DELETE),
@@ -129,9 +132,8 @@ it (the first render of a device with no choice no longer does). `AccountLocaleS
 and saves an explicit change to the account; a device that already chose keeps its choice
 and writes nothing, so a stale browser cannot overwrite a newer choice made elsewhere.
 Before sign-in the toggle changes the device only; `register` records the negotiated
-request language and the browser's zone. Account mail stays pinned to English
-(`CeleryAccountAdapter`): rendering it in the recipient's language belongs to the
-notification units, which call `get_recipient_locale(s)`.
+request language and the browser's zone. Account mail is written in the recipient's
+language (see "Account mail" below); notification mail calls `get_recipient_locale(s)`.
 
 Personal data (ADR-0023): a language code and a zone name per account, children included
 (a parent-created child starts at `""` / `UTC`); kept for the account's lifetime; visible to
@@ -147,6 +149,51 @@ key in the lazily loaded `validation` catalogue, in the page's language when val
 The one refine here (`registerSchema.birthdate`) names its key with `params: { key }`. Server
 field errors are separate and already localized by the backend (ADR-0058). The developer
 guide (`docs/developer-guide/i18n.md`, "Validation messages") has the rules.
+
+## Account mail
+
+Five kinds go out (spec `docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md`):
+the email verification, a set-password link (a child's activation, a teacher's onboarding),
+the password reset, and the security alert (six actions: address added, primary changed,
+password changed or reset, data exported, account deleted). All are mandatory account mail,
+so there is no preference and no `List-Unsubscribe`, and none is a `notifications` kind
+(`D-ntf-template-ownership`: the copy stays with its module).
+
+- **Queued, not rendered, in the request.** `emails.py` is the one place identity mail is
+  queued from. It calls `platform.tasks.send_templated_email.delay` with a template name
+  (`identity/email/<name>`) and a JSON-safe context of plain strings, plus the recipient's
+  language and zone. The worker renders `.subject.txt`, `.txt` and `.html` on the platform
+  layout, so no request, site or active language reaches the copy. Each email has one action
+  link: on its own line in the text part, a 44px button in the HTML part.
+- **No one is named.** A body holds no address and no name (ADR-0023); the one address in
+  the message is the support address in the layout's footer. The credential in a link rides
+  the URL fragment (ADR-0053). The queued task's `argsrepr` and `kwargsrepr` are address-free
+  too (`platform.md`).
+- **Which language** (`emails.mail_locale`): the recipient's own `User.language`; else, for
+  a child who never chose, their parent's, the lowest parent id when there are two (a
+  parent-created child's language stays blank until they pick one, so an Arabic-speaking
+  family's child would otherwise always get English); else English. Nothing is written to
+  the child's row, and the zone is always the user's own. A deleted account's locale is read
+  before `erase_user`, which resets it.
+- **allauth sends nothing of its own.** `CeleryAccountAdapter.send_confirmation_mail` queues
+  `verify_email` (the signup, the resend, a new address and a child's all say the same, and
+  it reads nothing from `request`, which is `None` on the child path). `send_mail` refuses
+  every other allauth template and logs ERROR naming the template, never the address. That
+  closes the three templates that echo an address (`account_already_exists`,
+  `unknown_account`, `email_changed`) and any template a later allauth release adds.
+  `ACCOUNT_EMAIL_SUBJECT_PREFIX` no longer affects anything sent.
+- **Failure.** The request never fails because of mail. Not configured (production before
+  the setup step): the worker logs ERROR naming the template. A suppressed domain: INFO.
+  Transient SMTP failure: three retries with backoff. A permanent one: logged, not retried.
+  An unknown security-alert action raises `ValueError` before anything is queued.
+- **Blue-green.** `send_templated_email` shipped in `ntf-email-foundation`'s deploy, one
+  release before identity called it, so an old-colour worker never receives a task name it
+  does not know. `send_email_message` stays for one release for an old-colour web process.
+- **Not verifiable here:** how Gmail, Outlook and the Android mail app lay out the
+  right-to-left table and size the button, whether a client keeps the `#uid=…&token=…`
+  fragment intact when the link is tapped, dark-mode inversion, the Arabic font fallback and
+  deliverability (`hg-mail-client-render`). The Arabic copy is a draft until
+  `hg-arabic-review`.
 
 ## Password policy (lb-password-policy)
 
@@ -248,6 +295,25 @@ and reports point at them, and erasure already removed everything personal from 
 asks `services.erased_before(user_ids, cutoff)` which of its candidates were erased in time.
 Idempotent, so both blue-green colours dispatching it is harmless. Application and container
 logs are not this job's: an infra unit (`lb-server-log-retention`) bounds them.
+
+## Staff teacher onboarding (adm-teacher-onboarding)
+
+`/api/v1/identity/staff/teachers/`, all `IsStaff` (ADR-0057), every success audited through
+`platform.staff_reads` (ADR-0069) with ids only. The Django-admin action stays as break-glass.
+
+| Route | Does | Audit action |
+| --- | --- | --- |
+| `GET staff/teachers/` | Live teachers by `full_name`, at most 200 plus `truncated`. An empty list writes no row | `identity.staff_teachers_listed` |
+| `POST staff/teachers/` | `{full_name, email}` creates the account and queues the set-password link on commit. `password_link` is `sent`, or `not_configured` when `platform.email.is_delivery_configured()` is false (the account still exists) | `identity.staff_teacher_created` |
+| `PATCH staff/teachers/<id>/` | `{is_in_pool}`, idempotent. 404 for an unknown id, a non-teacher or an erased teacher | `identity.staff_teacher_pool_changed` |
+| `POST staff/teachers/<id>/password-link/` | 202. 409 `conflict` once a password is set; 503 `email_not_configured` when email is not set up (the platform status map carries `EmailNotConfigured`); same 404 rule | `identity.staff_teacher_password_link_sent` |
+
+Staff see name, email, whether a password is set, the join date and the pool flag. Gender,
+subjects, availability, timezone, language, last login and `internal_notes` are withheld by the
+`StaffTeacher` dataclass. Only new accounts become teachers here: an address any account already
+uses is refused on `email`, so a parent or student cannot be turned into a teacher by this tool.
+`is_in_pool` gates matching; see `scheduling.md`. Teachers an e2e run creates carry the
+`e2e.onboard.` prefix, which `seed_e2e` prunes.
 
 ## e2e fixtures
 
