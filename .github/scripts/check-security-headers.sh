@@ -16,7 +16,8 @@
 # location that sets its own, so each location block must repeat them; which location a
 # request lands in is the only thing that tells a missing copy.
 #
-# Also fails when any built *.html contains an inline <script>, an inline <style>, a
+# Also fails when any built *.html contains an inline <script> (a JSON-LD data block,
+# `type="application/ld+json"`, is exempt: it is never executed), an inline <style>, a
 # style="" attribute or an on...="" handler. A Content-Security-Policy without
 # 'unsafe-inline' blocks all four, and this reads the BUILT output because the build can
 # inline small CSS that a container render of the source would not show. A page that
@@ -54,7 +55,10 @@ pages="$(find "$docroot" -name '*.html' -type f | sort)"
 while IFS= read -r page; do
 	rel="${page#"$docroot"/}"
 	grep -Pzoq '<style[\s>]' "$page" && problem "$rel has an inline <style>"
-	grep -Pzoq '<script(?![^>]*\ssrc\s*=)[^>]*>' "$page" && problem "$rel has an inline <script>"
+	# A `<script type="application/ld+json">` block is data, not code: a browser never runs
+	# it and a Content-Security-Policy never inspects it, so it is the one inline script
+	# allowed. The type must be that attribute, exactly; any other type is still code.
+	grep -Pzoq '<script(?![^>]*\ssrc\s*=)(?![^>]*\stype\s*=\s*["'"'"']application/ld\+json["'"'"'])[^>]*>' "$page" && problem "$rel has an inline <script>"
 	grep -Pzoq '<[a-zA-Z][^>]*\sstyle\s*=' "$page" && problem "$rel has a style=\"\" attribute"
 	grep -Pzoq '<[a-zA-Z][^>]*\son[a-z]+\s*=' "$page" && problem "$rel has an inline event handler"
 done <<<"$pages"
