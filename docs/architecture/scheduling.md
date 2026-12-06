@@ -218,8 +218,11 @@ reference week of a given date, so DST is resolved per week. A local time that d
 (a spring gap) or happens twice (an autumn overlap) resolves with `fold=0`: the offset from
 before the switch, and the first occurrence. `claim_slot` and `slot_options` check the shared
 window for the week of their `reference_date` only, so a claim valid this week can fall outside
-both people's declared hours after one of them switches. Pinned, with the measurements, by
-`test_dst_characterization.py`; the options are in the lb-recurring-dst-spike spec.
+both people's declared hours after one of them switches. **Kept on purpose (ADR-0071):** a weekly
+lesson stays at its UTC instant all year, so a person whose zone changes its clocks sees it move
+on their clock. Pinned, with the measurements, by `test_dst_characterization.py`, which now guards
+that decision; the options are in the lb-recurring-dst-spike spec. People are warned ahead of time
+(see Clock-change warnings), and nothing prevents or moves the lesson.
 
 **Saturday-first.** `weekday` 0 is Saturday and 6 is Friday (`WEEKDAY_LABELS`). Python's
 Monday-0 weekday is converted at the edges (`_kaleem_weekday`, `_week_saturday`).
@@ -917,6 +920,35 @@ runs, which `ship.sh` uses to leave the container alone when nothing it runs cha
 - **Captions, real-time text and an audio-activity indicator in the call.** None exist, and
   the call has no data channel. A stated launch gap, not an oversight (ADR-0054).
 - **Joining the personal-data registry** (see above).
+
+## Clock-change warnings
+
+Files: `clock_change.py`, the task in `tasks.py`, the email bodies under
+`templates/notifications/email/kinds/`. Spec `lb-recurring-dst-anchoring`, ADR-0071.
+
+A weekly lesson keeps its UTC instant, so a clock change in one person's zone moves the lesson on
+their clock. `send_clock_change_notices(now)` tells people first. It reads the tz database through
+`zoneinfo` and never lists zones: an occurrence is *shifted* when its offset in the person's zone
+differs from the occurrence a week earlier, the switch instant `T` is found by bisection to the
+minute, and the warning is due from `T - 72 h` until that first shifted lesson `F` starts.
+
+- **`scheduling.clock_change`** goes to the student, each linked parent and the teacher, but only
+  to a person whose *own* `User.timezone` is about to change (a Riyadh teacher is not told about a
+  London student's switch). `starts_at` is the earliest `F` among that person's weekly times, and
+  the dedupe key is per switch, so a person with two weekly times gets one notice. A slot claimed
+  after `T` is skipped: it was claimed against the new hours.
+- **`scheduling.lesson_outside_hours`** goes to the student, their linked parents and the teacher
+  alike when the lesson fitted a person's declared availability the week before `F` and does not
+  fit at `F`. The lesson stands; the link is `/schedule`, where the existing cancel-and-rebook
+  flow lives. The dedupe key is per lesson and switch.
+- Both kinds use the default channels (in-app and email) and are not mandatory, so preferences
+  apply. Everything goes through `notifications.services.notify()`; the module does not edit
+  `booking.py`.
+- **Release order.** The task is idempotent and ships with **no beat entry**: a new task name
+  deploys one release before the schedule that enqueues it (blue-green). A test asserts the entry
+  is absent, and the follow-up PR that adds the daily 05:37 UTC entry flips it.
+- The dashboard's "Your weekly time" card applies the same rule with a 7-day lead in the browser's
+  zone, and prints the next real occurrence (`weekly-time.ts`), so it agrees with the Schedule page.
 
 ## Personal-data export
 
