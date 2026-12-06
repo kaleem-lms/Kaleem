@@ -135,11 +135,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   BEFORE the row is updated and a first-time activation stays silent; that guard is
   mutation-checked. Adding two actions also forced the `else` fallback below to become an
   exhaustive match that raises.
-- **allauth templates still echo an email address in the body** —
-  `account_already_exists_message.txt`, `unknown_account_message.txt`,
-  `email_changed_message.txt` (ADR-0023 violation). Currently unreachable: `RegisterView`
-  raises `ValidationError` for duplicates and we do not use allauth's native signup/change
-  flows. **Override these before enabling any allauth-native signup or social-auth path.**
 - **The staging VPS filled its disk and a deploy died mid-swap (2026-09-12).**
   Root cause and all three code defects are FIXED (infra `ship.sh`, PR #11): no disk
   precheck, a non-atomic state write that left `.active-color` EMPTY rather than stale,
@@ -325,6 +320,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **`send_email_message` and the CI worker probe are to be removed in a later release (found 2026-11-22, ntf-identity-emails-relayout).** Nothing in identity calls the task now. It stays one release because a web process of the previous colour may still enqueue it during a blue-green window, and the CI worker probe uses it.
+- **`ACCOUNT_EMAIL_SUBJECT_PREFIX` (`DJANGO_EMAIL_SUBJECT_PREFIX`) is dead (found 2026-11-22, ntf-identity-emails-relayout).** No sent mail reads it any more, because kaleem's own subjects replaced allauth's. Remove the setting and its variable with the next settings sweep.
 - **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
 - **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
 - **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
@@ -417,9 +414,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`SessionAdmin` still lets staff edit `status`.** Moving a closed lesson back to `scheduled`
   in the admin now violates `session_outcome_only_when_completed` and returns a 500 rather
   than a form error. Found 2026-10-18 by ana-session-outcomes.
-- **The allauth confirmation email greets "Hello from !"** — the site name is empty, so the
-  greeting has nothing after "from". Seen in the first real e2e inbox mail. Found 2026-10-18 by
-  ntf-mail-e2e-harness.
 - **`dashboard/public/icons.svg` is dead.** It is Vite's template sprite of social icons and
   nothing references it (seen in `rch-pwa-manifest-head`). It ships in every build. Delete it
   in a unit that already touches `public/`.
@@ -979,7 +973,7 @@ proves; all are robustness of an unattended job.
   subscription table with its own personal-data hooks, the sender and a settings opt-in).
   Kinds opt into push explicitly (`DEFAULT_CHANNELS` omits it), so nothing logs an error
   until a producer asks for push.
-- Email security alerts dispatch via `send_email_message.delay(...)` *inside*
+- Email security alerts dispatch via `emails.queue_email` (`send_templated_email.delay(...)`) *inside*
   `@transaction.atomic` (`identity.services.add_email_address` / `set_primary_email`). In
   prod the worker can pick the task up before commit. The clean fix is
   `transaction.on_commit(...)`, but that breaks pytest-django's non-committing test
