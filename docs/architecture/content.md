@@ -1,14 +1,18 @@
 # content — architecture
 
-Durable, private storage for the files people upload, the checks every upload passes, and a
-small Python API to use it. Today that is one table, the service functions, one storage
-alias, the upload policy, the personal-data hooks, one operator command and **one route**,
-the teacher's profile photo (`/api/v1/content/profile-photo/`). Every other consumer
-(`cur-resources-library`, `msg-attachments`) adds its own endpoint and its own access check.
+Durable, private storage for the files people upload, the checks every upload passes, a
+small Python API to use it, and two consumers of it: the teacher's profile photo
+(`/api/v1/content/profile-photo/`) and a teacher's resource library. The store is one table,
+the service functions, one storage alias, the upload policy, the personal-data hooks and one
+operator command. The library adds two tables, its services, its routes under
+`/api/v1/content/` and a **Resources** screen (see "Teacher resources" below). Every other
+consumer (`msg-attachments`) adds its own endpoint and its own access check.
 
-Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md` and
-`docs/superpowers/specs/2026-11-22-cur-upload-safety-design.md` (the upload checks) ·
-`docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md` (the profile photo) ·
+Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md`,
+`docs/superpowers/specs/2026-11-22-cur-upload-safety-design.md` (the upload checks),
+`docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md` (the profile photo) and
+`docs/superpowers/specs/2026-11-22-cur-resources-library-design.md` (the library) ·
+
 ADR-0062 (storage and file serving) · ADR-0049 (the edges to curriculum) · ADR-0048 (export and erase hooks).
 
 ## Data model
@@ -38,14 +42,16 @@ no migration.
 | `download_url(id)` | A signed URL, 300 seconds, `attachment` disposition, the stored type. |
 | `delete_upload(id)` | Deletes the row now and the object once the transaction commits. |
 
-`UploadThrottle` is also exported from `content.services`; see "The throttle" below.
+`UploadThrottle` is also exported from `content.services`; see "The throttle" below. The
+resource services are listed under "Teacher resources".
 
 An unknown id raises `NotFoundError("File", id)` (code `not_found`, with an Arabic catalog
 entry). Deleting an already-deleted id is the same not-found.
 
-**The access rule.** `content` never decides who may read a file. `download_url`,
+**The access rule.** The upload functions never decide who may read a file. `download_url`,
 `get_upload` and `delete_upload` trust their caller, and every consumer checks access
-(chat membership, the teaching link, ownership) first. Its own spec states the check.
+(chat membership, the teaching link, ownership) first. Its own spec states the check. The
+resource services are one such consumer, and their check is ownership.
 `content` imports only `kaleem.platform` and calls `identity.services` if it must; it
 imports no business module's models, and its two import contracts are unchanged.
 
@@ -185,6 +191,83 @@ Keys are random server-side, so the backend skips the existence check
 (`file_overwrite=True`), which would otherwise need the list permission the application key
 deliberately lacks.
 
+## Teacher resources
+
+A teacher keeps files and links in one private library. A resource is visible only to the
+teacher who made it (`dec-cur-ownership`, option 1): no student, parent or staff view exists
+until `cur-resource-assignment` and `cur-content-moderation`.
+
+```mermaid
+erDiagram
+    User ||--o{ Resource : "owns"
+    ResourceCategory |o--o{ Resource : "files under"
+    UserUpload |o--o| Resource : "is the file of"
+```
+
+- **ResourceCategory** — `slug` (unique), `name`, `is_active`, `created_at`. Managed in the
+  Django admin; retired with `is_active = False`, never deleted. Migration
+  `0003_seed_resource_categories` seeds Worksheets, Reading, Audio and Reference with
+  `update_or_create`, so it converges on a database where an admin already added one. Names
+  reach a client through `pgettext("resource category", name)`.
+- **Resource** — `owner` (FK, `CASCADE`, `related_name="+"`), `kind` (`file` or `link`,
+  fixed at creation), `title` (200), `description` (2,000), `category` (nullable FK,
+  `PROTECT`), `upload` (nullable one-to-one to `UserUpload`, `PROTECT`), `url` (2,000),
+  `created_at`, `updated_at`. A `CheckConstraint` makes a file row carry an upload and no
+  URL, and a link row a URL and no upload. The index `(owner, -created_at)` serves the list.
+  `Resource` is **not** in the admin: staff cannot see a teacher's titles.
+
+The services (`content.services`) return frozen dataclasses, never models:
+
+| Call | What it does |
+| --- | --- |
+| `list_resource_categories()` | The active categories, in seed order. |
+| `list_resources(owner_id)` | The owner's resources, newest first. |
+| `create_file_resource(owner, file, ...)` | Checks the limit, then `upload_user_file(kind="resource")`, then writes the row, in one transaction. A refused upload or an unset store writes nothing. The title defaults to the cleaned file name without its extension. |
+| `create_link_resource(owner_id, title, url, ...)` | Validates and writes a link. The server never fetches the address. |
+| `update_resource(owner_id, id, ...)` | A partial update; `category=None` clears it; `url` is refused for a file. |
+| `delete_resource(owner_id, id)` | Deletes the row and its upload row in one transaction; the object goes on commit. |
+| `resource_download_url(owner_id, id)` | The upload's signed URL. A link has none (404). |
+
+Every query filters on `owner_id`, so another teacher's id is the same `not_found` as an id
+that does not exist. Rules: a title of 1 to 200 characters, a description of at most 2,000,
+an `http` or `https` address of at most 2,000 characters (checked again on the way out in the
+dashboard), an active category (an update may keep the one a resource already has after it is
+retired, but not move to one), and **at most 500 resources per teacher** (reported on
+`title`, counted under a per-owner advisory lock so two concurrent creates cannot both pass; a test asserts the lock is taken before the
+insert).
+
+Routes, all under `/api/v1/content/`, teacher profile required (403 `permission_denied`
+otherwise), errors carry `error_code`:
+
+| Route | Answer |
+| --- | --- |
+| `GET resource-categories/` | `[{slug, name}]` |
+| `GET resources/` | the caller's resources |
+| `POST resources/files/` | 201; multipart, throttled with `UploadThrottle` |
+| `POST resources/links/` | 201; JSON, not throttled. `category` is a slug or absent: `null` is refused |
+| `PATCH resources/<id>/` | 200; `category` may be `null` to clear it |
+| `DELETE resources/<id>/` | 204 |
+| `GET resources/<id>/download/` | `{"url": <absolute signed URL>}` |
+
+The download is wrapped in `request.build_absolute_uri`, so the provider's absolute URL is
+unchanged and the local store's `/media/...` becomes an API-origin URL the dashboard can
+navigate to without building one itself.
+
+**Personal data (`content.resources`).** Export: kind, title, description, category slug, URL,
+the file's original name and `created_at`, in id order. Erase: removes the rows at
+`order=800`, before `content.uploads` (900) removes their uploads and objects, so no
+`ProtectedError`. The category table is reference data, listed as such in the
+personal-data coverage guard.
+
+**Screen.** `/resources` (teachers only in the nav; anyone else who opens it is told it is for
+teachers). The route, page, dialogs and the English and Arabic text are lazy chunks. The
+upload is the `FileUpload` primitive, which shows the server's own message for
+`upload_*`, `throttled` and `storage_not_configured`.
+
+**e2e.** `seed_e2e` creates `e2e.resources.teacher@kaleem.test`, and `seed_e2e_resources`
+(DEBUG only, listed in `config/e2e_seeds.txt`) empties that teacher's resources through the
+services before each run.
+
 ## Bucket and IAM setup
 
 Deferred to the setup-and-deployment step. Per environment, one bucket and one IAM user; the
@@ -218,7 +301,12 @@ deploy and `--existing` after the colour flip to prove a file survives.
 
 ## Not here
 
-Any endpoint or permission check other than the profile photo's (the other consumers); retention purges and the orphan sweep
+Any endpoint or permission check other than the profile photo's and the resource library's
+(the other consumers, such as message attachments);
+student, parent or staff views of resources, sharing, lesson attachments, reports and takedown
+(`cur-resource-assignment`, `cur-lesson-resources`, `cur-content-moderation`); replacing a
+file in place, folders, tags, search and pagination of resources; retention purges and the orphan sweep
+
 (`cur-content-retention`); the offsite copy and restore drill (`cur-media-backup`); serving
 through kaleem's domain or a CDN; the bucket's origin in `img-src` (see the profile photo
 section).
