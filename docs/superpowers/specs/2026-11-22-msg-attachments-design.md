@@ -60,8 +60,9 @@ number at the end (all approved as proposed on 2026-11-22).
 
 ## Data model delta
 
-`messaging` migration `0002_message_attachment` (renumbered at freshness if another messaging
-migration lands first). Additive: one new table, no column on an existing one.
+`messaging` migration `0004_message_attachment`, after `0002_group_chats` and
+`0003_moderation` (renumbered at freshness if another messaging migration lands first; it was
+`0002` when this spec was written). Additive: one new table, no column on an existing one.
 
 ```
 Message 1 ──── 0..1 MessageAttachment
@@ -198,3 +199,39 @@ Other settled inputs: `cur-upload-safety` is on `main` (#313), so this unit buil
 `storage_not_configured`); `hg-phone-pass` is deferred and nothing here depends on it; the
 `messaging -> content.services` edge is recorded in ADR-0074; a messaging migration may be
 renumbered at freshness if `msg-group-chats` or `msg-moderation` lands first.
+
+## As built (2026-12-06)
+
+The unit landed after `msg-notifications`, `msg-group-chats` release 1 and `msg-moderation`, so
+the build merged that branch first and the owner's later instructions widened three rules. What
+differs from the text above:
+
+- **Migration `0004_message_attachment`**, depending on `0003_moderation`. One new table.
+- **Groups (`msg-group-chats`).** A chat can have no `counterpart`, so nothing here reads it for
+  a group. Attaching stays direct-chat only (a group's `attachment_types` is empty and an attach
+  is a 403), but opening follows the chat's own read policy: a current member, the parent of a
+  minor member, a suspended member (who reads but cannot post or attach). A removed member reads
+  nothing. The access matrix covers every group fixture.
+- **Moderation (Q4, changed).** `unsend_message` now deletes the attachment row and, through
+  `content.delete_upload`, the stored upload, in the unsend's own transaction (the object goes
+  after commit). Consequence, stated plainly: the unsend takes the file from staff too, while
+  the unsent text stays for them for 30 days; a report filed against a file that is then unsent
+  has its text snapshot only.
+- **Staff access (Q2, changed).** Staff open a file in a chat that has an open report, through
+  `GET staff/reports/<id>/messages/<mid>/attachment/`: the same 302, with a
+  `messaging.staff_reported_attachment_viewed` audit row naming every member, written in the
+  request before the redirect. The review lists a file as a link, never an inline image, so each
+  open is a deliberate, logged read.
+- **Suspension.** A suspended member reads and opens files but cannot attach (`access` is read).
+- **Notices.** A file sends the same "New message" notice as text, inside the same transaction.
+- **Messages payload** also carries `unsent` (moderation); an unsent message shows no file.
+- **e2e:** four flows, not three (`dashboard/e2e/msg-attachments.spec.ts`): the fourth reads the
+  thread with a photo and a PDF in Arabic at 320px in both themes under axe. It sorts after
+  `messaging.spec.ts` on purpose, and the five `Send` button queries in `messaging.spec.ts` and
+  `msg-moderation.spec.ts` became exact: an own message younger than ten minutes carries an
+  "Unsend" button whose name also contains "send", so the substring match found four buttons.
+- **CSP.** The dashboard's `img-src` must name the origin images come from; that is the setup
+  checklist's row 11 (`cur-profile-photo` adds the API origin, the credentials step adds the
+  bucket). Until it is enforced the browser only reports.
+
+Mutation checks are recorded in the plan.

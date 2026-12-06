@@ -66,6 +66,12 @@ changing one is a one-line PR. The type is **sniffed from the file's own bytes**
 | `profile_photo` | image |
 | `resource` | pdf, image, audio |
 | `message_attachment` | image, pdf |
+| `message_document` | pdf |
+
+`message_document` is what a student under 18 sends in a chat (`dec-safeguarding-under-18`):
+messaging picks the kind by who is sending, so an image from a child is refused by this
+sniffed check and not by a second one in the consumer. Messaging is the first consumer to
+call these two kinds (`msg-attachments`, ADR-0074).
 
 Megabytes here are 1024 x 1024 bytes. Anything else is refused, including GIF, HEIC, SVG,
 animated PNG and WebP, and every video format (video is shared as a link). A kind that is
