@@ -320,6 +320,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Erasure could call `end_assignment`.** Deleting a user today leaves their assignment, weekly time and future lessons to cascade or linger; `matching.end_assignment` is the one path that ends all three correctly (slot freed, units returned, notices sent). Found 2026-12-06 by adm-sessions-and-teacher-change.
 - **`send_email_message` and the CI worker probe are to be removed in a later release (found 2026-11-22, ntf-identity-emails-relayout).** Nothing in identity calls the task now. It stays one release because a web process of the previous colour may still enqueue it during a blue-green window, and the CI worker probe uses it.
 - **`ACCOUNT_EMAIL_SUBJECT_PREFIX` (`DJANGO_EMAIL_SUBJECT_PREFIX`) is dead (found 2026-11-22, ntf-identity-emails-relayout).** No sent mail reads it any more, because kaleem's own subjects replaced allauth's. Remove the setting and its variable with the next settings sweep.
 - **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
@@ -782,10 +783,6 @@ None blocks the phase; each was reviewed and consciously deferred.
 
 **The rest:**
 
-- **A future `end_assignment` will strand an ACTIVE slot.** Generation filters on an ACTIVE
-  assignment, so an ended one stops generating — but its slot stays ACTIVE and keeps the teacher's
-  time blocked by `unique_active_teacher_slot` forever. Unreachable today (nothing writes
-  `TeacherAssignment.Status.ENDED`); a trap for whoever adds that path.
 - **The concurrent-claim 409 is reasoned, not tested.** The delivered test is sequential; the lock
   argument is sound, but nothing would catch `select_for_update` being removed. Same shape as C1's
   untested accept race — both want a `TransactionTestCase` with two threads.
@@ -813,6 +810,19 @@ None blocks the phase; each was reviewed and consciously deferred.
 
 Logged 2026-09-05 from C1's task reviews and its final whole-branch review. None blocks the
 phase; each was reviewed and consciously deferred rather than missed.
+
+**Spotted by ntf-matching-notifications (2026-11-22):**
+
+- **The stale-request staff alert does not run on its own yet.** `scheduling.tasks.sweep_match_requests`
+  shipped without a beat entry, because the blue-green rule deploys a task name one release before
+  anything enqueues it. The follow-up pin bump adds `scheduling-sweep-match-requests` to
+  `CELERY_BEAT_SCHEDULE` (daily, `crontab(hour="5", minute="11")`), after which the 72-hour alert to
+  staff is automatic. Until then it runs by hand:
+  `python manage.py shell -c "from kaleem.scheduling.tasks import sweep_match_requests; sweep_match_requests()"`.
+- **A teacher who becomes eligible after a request opens is not emailed.** The notice goes out once,
+  when the reconciler opens the request. A teacher who later adds the subject or availability sees the
+  request in their inbox (offers are computed on read) but gets no email. Fixing it needs a per-teacher
+  trigger on a subject or availability change, which is its own unit.
 
 **Worth doing sooner than the rest:**
 
@@ -997,14 +1007,11 @@ proves; all are robustness of an unattended job.
 
 ### Dashboard
 
-- **`ClaimSlotCard.formatSlot` shows a standing weekly time at the viewer's WINTER offset
-  all year.** It formats the slot from an anchor instant on 6 Jan 2024
-  (`dashboard/src/features/booking/components/ClaimSlotCard.tsx`, `KALEEM_WEEK_ANCHOR_UTC`),
-  so in summer it disagrees with the Schedule page, which formats each lesson's real
-  instant. Checked with Node on 2026-11-22: a 17:00Z slot reads "Saturday 5:00 PM" in London
-  where the 4 July 2026 lesson is at 6:00 PM; Cairo and New York are off by one hour the
-  same way. Belongs to `lb-recurring-dst-anchoring`, which owns the dashboard side of the
-  decision in `docs/superpowers/specs/2026-11-22-lb-recurring-dst-spike-design.md`.
+- ~~**`ClaimSlotCard.formatSlot` shows a standing weekly time at the viewer's WINTER offset
+  all year.**~~ **FIXED 2026-11-22** (`lb-recurring-dst-anchoring`, ADR-0071). The label is
+  now the next real occurrence in the viewer's zone, so it agrees with the Schedule page in
+  every season, and the card warns in the week before a clock change. Pinned by
+  `weekly-time-dst.spec.ts` (e2e) and the `ClaimSlotCard` tests.
 - ~~**The touch-target sweep does not model SC 2.5.8's *inline* exception.**~~ **FIXED
   2026-09-13** (dashboard #65) — and the fix reversed the finding. The sweep now implements
   the exception structurally (inline-level, with non-target text in the parent), then was
