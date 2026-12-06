@@ -314,6 +314,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
 - **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
 
 - **The router's default not-found page is not translated.** Any unknown URL, and now the
