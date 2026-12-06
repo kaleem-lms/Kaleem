@@ -134,6 +134,29 @@ The one refine here (`registerSchema.birthdate`) names its key with `params: { k
 field errors are separate and already localized by the backend (ADR-0058). The developer
 guide (`docs/developer-guide/i18n.md`, "Validation messages") has the rules.
 
+## Password policy (lb-password-policy)
+
+Every password kaleem stores meets Django's standard validator set, configured in
+`AUTH_PASSWORD_VALIDATORS` (`config/settings/base.py`): `UserAttributeSimilarityValidator`
+(on `email` and `full_name`, the fields this `User` has), `MinimumLengthValidator` at 10,
+`CommonPasswordValidator` and `NumericPasswordValidator`. The one place that applies it is
+`services._set_new_password(user, password, *, field)`, which `register_user`, `create_child`,
+`set_child_password`, `change_password` and `confirm_password_reset` (so the reset, child
+activation and teacher first-password links) all call. A refusal is the platform
+`ValidationError` on the field the person typed (`password`, or `new_password` for change
+and reset), `error_code: "validation_error"`, in the request language; nothing is written.
+The serializers carry no minimum of their own, so there is one length rule and one wording.
+
+The policy applies when a password is **set**, never at sign-in: an existing password keeps
+working until its owner next changes it, and there is no migration or forced reset. allauth
+mounts no HTTP route here, so its forms are not a path; Django admin and `createsuperuser`
+run the same validators. Seeds write hashes directly, so each is covered on its own:
+`seed_e2e`'s password is asserted against the validators for every seeded account (a test),
+and `seed_staging_pool` runs `validate_password` on the password it reads from stdin and
+refuses without ever printing it. The dashboard refuses fewer than `PASSWORD_MIN_LENGTH`
+(10) characters in the five new-password schemas before sending; every other refusal comes
+from the server and shows under the field.
+
 ## Email addresses (ADR-0022)
 
 A user may hold multiple `EmailAddress` rows (allauth's table — no new model). `User.email`
@@ -197,6 +220,20 @@ unlinks their children, who keep their accounts; no one but the erased person is
 
 A later sender that mails an inactive user hits an undeliverable `.invalid` address:
 notification code should skip `is_active=False` recipients.
+
+## Retention jobs (`identity/retention.py`, lb-gdpr-retention-jobs)
+
+`identity.tasks.apply_retention` (a thin wrapper over `services.apply_retention(*,
+now=None) -> {"sessions": n, "admin_log": n}`) runs nightly at **03:29** UTC (beat entry `identity-apply-retention`) and deletes two
+things, per lb-dec-retention ("logs 30 days"): expired session rows (the configured session
+engine's `clear_expired()`, what `clearsessions` runs, always judged against the real clock),
+and Django admin `LogEntry` rows whose `action_time` is more than 30 days old, in batches of
+1000. It never touches the anonymised `User` and profile rows: other people's lessons, chats
+and reports point at them, and erasure already removed everything personal from them. The
+12-month clock on a closed account is billing's (see `billing.md`, "Retention purge"), which
+asks `services.erased_before(user_ids, cutoff)` which of its candidates were erased in time.
+Idempotent, so both blue-green colours dispatching it is harmless. Application and container
+logs are not this job's: an infra unit (`lb-server-log-retention`) bounds them.
 
 ## e2e fixtures
 
