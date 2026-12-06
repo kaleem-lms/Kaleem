@@ -181,6 +181,12 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
   2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
   DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
+- **The privacy notice and DPIA do not yet cover the leaderboard (found 2026-11-22,
+  eng-leaderboards).** Students who opt in are shown to each other under a generated alias with
+  their month's points, and a minor joins only with a parent's recorded approval. The data, who
+  sees it and how long it is kept are in `docs/architecture/engagement.md`. The owner deferred
+  legal work, so the unit merges without it: `msg-privacy-docs` adds a DPIA addendum and the
+  notice text, counsel reviews them (`hg-counsel-review`). Before real users.
 
 ## Blocks a phase close
 
@@ -330,6 +336,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`seed_e2e_notifications` registers `notifications.sample` in the process-global kind registry**, so tests that run the e2e manifest (`tests/test_dev_seed_dataset.py`) leave it registered for the rest of the session. Nothing reads it today; give that file an autouse fixture that swaps in a fresh `KindRegistry` (as `notifications/tests/conftest.py::fresh_kinds` does). Found 2026-11-22 by ntf-inapp-feed review.
 - **`platform.tasks.send_templated_email` takes the recipient address as its `to` kwarg**, so Celery's worker records (`record.args`/`data`) and any future error tracker's Celery integration can hold it. No caller exists yet; the first caller (ntf-identity-emails-relayout) must pass a redacted `kwargsrepr` or the task should take a user id instead. ADR-0023. Found 2026-11-22 by ntf-email-foundation review fixes.
 - **`signaling/tests/test_app.py::test_media_state_is_never_echoed_back_to_its_sender` can hang in `receive_json`** under machine load (a 28-minute stall in a full gate while other gates ran; 41/41 alone). Add a receive timeout. Found 2026-11-22.
+- **A parent is not told when their child asks to join the leaderboard (found 2026-11-22,
+  eng-leaderboards).** They see the request only by opening the Family page. A notification
+  belongs to the `ntf-*` stream: the request is `engagement.LeaderboardMembership` in status
+  `pending_consent`, and the unit would add an event for it.
+- **The leaderboard's alias nouns and all of its copy, in both languages, are drafts until
+  `hg-arabic-review`** (`dashboard/src/locales/{en,ar}/leaderboard.json`).
+
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
 - **Payout runs: no teacher picker for adjustments** (2026-11-22, pay-payout-runs). Staff cannot add an adjustment from the UI for a teacher with no sessions in the run; the API supports it. Add a teacher picker to the staff run page.
 - **Backend pre-commit refuses git's default merge message** (2026-11-22, pay-payout-runs). The conventional-commit hook rejects "Merge remote-tracking branch ...", so merges in backend need an explicit `chore: merge ...` message.
