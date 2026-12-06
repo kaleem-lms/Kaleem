@@ -142,6 +142,12 @@ the bundle budget (a ratchet; raising it needs an ADR). It is imported by path, 
 travels with the lazy routes that use it. Splitting the rest of the barrel is not done
 here (`rch-dashboard-code-splitting` listed it as out of scope).
 
+The vendor split is explicit in the dashboard's `vite.config.ts` (`codeSplitting` groups for
+React, the TanStack libraries and i18next), so a bundler upgrade cannot fold shared code into
+the entry file and push it over the single-chunk budget. A group may only capture third-party
+code the entry already loads, because a captured module goes into the group's chunk whichever
+route imports it.
+
 ### Target size (SC 2.5.8)
 
 The criterion measures the **target** — the region that accepts a pointer — not the ink.
