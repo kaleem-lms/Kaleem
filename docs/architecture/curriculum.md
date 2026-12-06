@@ -68,11 +68,15 @@ erDiagram
 erDiagram
     Lesson ||--o{ LessonAssignment : "is assigned as"
     User ||--o{ LessonAssignment : holds
+    LessonAssignment {
+        datetime created_at
+        datetime completed_at "nullable"
+    }
 ```
 
 - **LessonAssignment** — `lesson` → `Lesson` (CASCADE, `related_name="assignments"`),
   `student` → user (by string, CASCADE, `related_name="lesson_assignments"`), `created_at`,
-  unique on `(lesson, student)`. The assigner is always the course's owner, so there is no
+  `completed_at` (nullable; null means not done), unique on `(lesson, student)`. The assigner is always the course's owner, so there is no
   `assigned_by`. **Withdrawal is a hard delete**; assigning again later makes a new row. Many
   rows over time, never a `OneToOneField` (rule #7).
 - **What removes a row.** The teacher withdrawing it; deleting the lesson, its unit or its
@@ -84,14 +88,29 @@ erDiagram
   every teacher service checks the link *now*, so a former teacher cannot list, assign to or
   withdraw from that student.
 - **Parents** see their linked children's lessons read-only (dec-cur-parent-visibility,
-  option 1). Completion by a parent is not part of this unit.
+  option 1), including which are done. A parent never marks anything.
+- **Completion** (cur-lesson-completion). Only the student marks a lesson done, and only one
+  they hold: holding the row is the right to mark it, so there is no profile or teaching-link
+  check, and a student still marks after a teacher change. The row holds the current state
+  and nothing else, so there is no history of marks and undos and no new table. Marking sets
+  `completed_at` only where it is null (one `UPDATE`), so a second mark, or two racing, keep
+  the first date. Undo sets it back to null, and neither call fails on a lesson already in
+  the state asked for. A teacher, a parent, a classmate and an unknown id all get the same
+  404 "Lesson not found." (the error carries the `error resource` entry, so it is answered in
+  Arabic). Editing a lesson keeps it done. **Withdrawing a done lesson forgets that it was
+  done** (the row is hard-deleted), and assigning it again starts not done: the owner's answer
+  to Q3, so completion does not survive in a table of its own. Points for a completed lesson
+  are not here; `eng-more-sources` adds the event and the rule, once per student per lesson
+  and never reversed. Curriculum publishes no event and no read service for engagement
+  (engagement may import only identity), so the HTTP reads below are the read API.
 
 ADR-0023 for assignments: the table holds which lessons a student holds and since when,
-linked to the student's user id (for a child account, children's data). It is what the
-student studies and what completion builds on. Kept until the teacher withdraws it, the
+linked to the student's user id (for a child account, children's data), plus whether and
+when the student marked each one done. It is what the student studies and tracks. Kept until
+the teacher withdraws it, the
 lesson, unit or course is deleted, or the student's account is erased. Seen by the student,
-their linked parents (read-only) and the owning teacher while they teach that student; not in
-the Django admin (dec-admin-surface).
+their linked parents (read-only) and the owning teacher while they teach that student, who
+sees only progress, never a way to change it; not in the Django admin (dec-admin-surface).
 
 ADR-0023: the tables hold text a teacher writes (titles, descriptions, lesson bodies),
 linked to the teacher's user id; nothing about students. Kept until the teacher deletes it
@@ -222,10 +241,12 @@ a course nobody owns and a course somebody else owns are the same `NotFoundError
 | `update_course(...)` / `delete_course(...)` | Change only the fields given / hard delete |
 | `add_unit` / `rename_unit` / `delete_unit` / `reorder_units` | By course id, then unit id |
 | `add_lesson` / `update_lesson` / `delete_lesson` / `reorder_lessons` | By unit id, then lesson id |
-| `list_course_assignments(teacher_id, course_id)` | The roster: `{students: [{id, name}], assignments: [{lesson, student}]}`. `students` is who the teacher teaches now (the teaching port, names from `identity.services.get_users`); `assignments` covers this course's lessons and only those students |
+| `list_course_assignments(teacher_id, course_id)` | The roster: `{students: [{id, name}], assignments: [{lesson, student, completed_at}]}`. `students` is who the teacher teaches now (the teaching port, names from `identity.services.get_users`); `assignments` covers this course's lessons and only those students |
 | `assign_lessons(teacher_id, course_id, *, lesson_ids, student_ids)` | Gives every lesson to every student; pairs that exist are skipped. Returns the roster |
 | `withdraw_lessons(...)` | Same signature; deletes the pairs, ignores absent ones. Returns the roster |
-| `get_student_curriculum(student_id)` | `{courses: [{id, title, subject, units: [{id, title, lessons: [{id, title, body}]}]}]}`: only what the student holds, courses oldest first, units and lessons in the teacher's order, in one query. Takes no actor: the caller has decided the viewer is the student or their parent. The subject name is in the language of the request |
+| `complete_lesson(student_id, lesson_id)` | Marks a lesson the student holds done and returns the date; a lesson already done keeps its first date. `NotFoundError` if the student does not hold it. A single-row update, no course lock |
+| `undo_lesson_completion(student_id, lesson_id)` | Marks it not done; `NotFoundError` as above, and a no-op on a lesson not done |
+| `get_student_curriculum(student_id)` | `{courses: [{id, title, subject, units: [{id, title, lessons: [{id, title, body, completed_at}]}]}]}`: only what the student holds, courses oldest first, units and lessons in the teacher's order, in one query. Takes no actor: the caller has decided the viewer is the student or their parent. The subject name is in the language of the request |
 
 Every service except `list_courses` and `delete_course` returns the whole course tree, so
 the dashboard replaces its cache in one step. A course keeps a subject that is retired
@@ -279,6 +300,7 @@ All under `/api/v1/curriculum/`, mounted through `config.api_router` (ADR-0029).
 | `PATCH` `DELETE` | `lessons/<id>/` | the owning teacher |
 | `GET` `POST` | `courses/<id>/assignments/` | the owning teacher; `POST {lessons, students}` assigns, both answer with the roster |
 | `POST` | `courses/<id>/assignments/withdraw/` | the owning teacher; `{lessons, students}`, answers with the roster |
+| `PUT` `DELETE` | `lessons/<id>/completion/` | the student acting on their own row: `PUT` answers 200 `{lesson, completed_at}`, `DELETE` 204, both idempotent. Anyone who does not hold the lesson, a parent included, and an unknown id get the same 404 "Lesson not found."; `GET` is 405 |
 | `GET` | `students/<user id>/lessons/` | that student, or a parent linked to them (`identity.services.is_parent_of`); anyone else, and an unknown id, get the same 404 "Student not found." No write verbs |
 
 Every mutation except a course delete (204) answers with the whole course tree; order is
@@ -303,8 +325,8 @@ touch.
 course trees in the order they built them, with ISO dates; its erase deletes the teacher's
 courses, and keeps its cascade on purpose: erasing a teacher removes their students' lessons too
 (decided with cur-lesson-assignment). The assignments export is a student's lessons as course,
-unit and lesson titles with the date assigned (the lesson text is the teacher's, so it is not in
-it); its erase deletes the student's rows. The subjects erase (lb-gdpr-erasure) deletes the
+unit and lesson titles with the date assigned and the date done, or null (the lesson text is
+the teacher's, so it is not in it); its erase deletes the student's rows. The subjects erase (lb-gdpr-erasure) deletes the
 person's `TeacherSubject` and `StudentSubjectInterest` rows and leaves the `Subject` catalogue
 alone, so curriculum is no longer in the coverage guard's `PENDING_ERASE`.
 
@@ -356,13 +378,22 @@ global `common.json`. The `/curriculum` layout route's `loader` registers it bef
 child route renders, so it stays out of the entry chunk and the initial-JS budget. The
 pattern and its guards are in `docs/developer-guide/i18n.md`.
 
+The student's lessons page carries the **Done** toggle beside each lesson (one stable name,
+"Done: <title>", with the state in `aria-pressed`) and "N of M lessons done" per course; a parent
+sees a plain "Done" and no toggle. The teacher's course builder gets a **Student progress**
+section below the units: each current student with their count, opening to their lessons in this
+course marked "Done on <date>" or "Not done yet". It reads the roster the assign dialog already
+fetches, so it adds no endpoint.
+
 ## Deliberately not here
 
 - **Matching.** No `TeacherAssignment`, no ranking. Phase C1.
 - **Booking, sessions, quota, video.** Phases C2 and C3.
-- **Completion and progress, lesson resources,** moving a lesson to another unit, assigning
+- **Points, badges or an event for a completed lesson** (`eng-more-sources`), a teacher or
+  parent marking a lesson done, a history of marks, and notifying the teacher.
+- **Lesson resources,** moving a lesson to another unit, assigning
   a whole course in one action, due dates, assigning to a group, and sharing, duplicating or
-  publishing a course. Later units (cur-lesson-completion, cur-lesson-resources) build on
+  publishing a course. Later units (cur-lesson-resources) build on
   these tables.
 - **Notifications about an assignment.** cur-assignment-notifications.
 - **Subject proficiency or level** (beginner vs advanced Arabic). A matching refinement; C1

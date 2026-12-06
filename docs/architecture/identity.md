@@ -77,6 +77,8 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   teachers calls `services.send_password_set_link` (the same dashboard set-password link as
   child activation). A first password on an account with no usable password sends no
   "password changed" alert (ADR-0023).
+- Every identity email goes through `kaleem/identity/emails.py` and is rendered in the
+  worker: see "Account mail".
 - URL-path versioned under `/api/v1/` (ADR-0017). Endpoints: `register/`,
   `resend-verification/`, `verify-email/`, `login/`, `logout/`, `me/` (GET+PATCH),
   `me/emails/` (GET+POST), `me/emails/<id>/primary/`, `me/emails/<id>/` (DELETE),
@@ -130,9 +132,8 @@ it (the first render of a device with no choice no longer does). `AccountLocaleS
 and saves an explicit change to the account; a device that already chose keeps its choice
 and writes nothing, so a stale browser cannot overwrite a newer choice made elsewhere.
 Before sign-in the toggle changes the device only; `register` records the negotiated
-request language and the browser's zone. Account mail stays pinned to English
-(`CeleryAccountAdapter`): rendering it in the recipient's language belongs to the
-notification units, which call `get_recipient_locale(s)`.
+request language and the browser's zone. Account mail is written in the recipient's
+language (see "Account mail" below); notification mail calls `get_recipient_locale(s)`.
 
 Personal data (ADR-0023): a language code and a zone name per account, children included
 (a parent-created child starts at `""` / `UTC`); kept for the account's lifetime; visible to
@@ -148,6 +149,74 @@ key in the lazily loaded `validation` catalogue, in the page's language when val
 The one refine here (`registerSchema.birthdate`) names its key with `params: { key }`. Server
 field errors are separate and already localized by the backend (ADR-0058). The developer
 guide (`docs/developer-guide/i18n.md`, "Validation messages") has the rules.
+
+## Account mail
+
+Five kinds go out (spec `docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md`):
+the email verification, a set-password link (a child's activation, a teacher's onboarding),
+the password reset, and the security alert (six actions: address added, primary changed,
+password changed or reset, data exported, account deleted). All are mandatory account mail,
+so there is no preference and no `List-Unsubscribe`, and none is a `notifications` kind
+(`D-ntf-template-ownership`: the copy stays with its module).
+
+- **Queued, not rendered, in the request.** `emails.py` is the one place identity mail is
+  queued from. It calls `platform.tasks.send_templated_email.delay` with a template name
+  (`identity/email/<name>`) and a JSON-safe context of plain strings, plus the recipient's
+  language and zone. The worker renders `.subject.txt`, `.txt` and `.html` on the platform
+  layout, so no request, site or active language reaches the copy. Each email has one action
+  link: on its own line in the text part, a 44px button in the HTML part.
+- **No one is named.** A body holds no address and no name (ADR-0023); the one address in
+  the message is the support address in the layout's footer. The credential in a link rides
+  the URL fragment (ADR-0053). The queued task's `argsrepr` and `kwargsrepr` are address-free
+  too (`platform.md`).
+- **Which language** (`emails.mail_locale`): the recipient's own `User.language`; else, for
+  a child who never chose, their parent's, the lowest parent id when there are two (a
+  parent-created child's language stays blank until they pick one, so an Arabic-speaking
+  family's child would otherwise always get English); else English. Nothing is written to
+  the child's row, and the zone is always the user's own. A deleted account's locale is read
+  before `erase_user`, which resets it.
+- **allauth sends nothing of its own.** `CeleryAccountAdapter.send_confirmation_mail` queues
+  `verify_email` (the signup, the resend, a new address and a child's all say the same, and
+  it reads nothing from `request`, which is `None` on the child path). `send_mail` refuses
+  every other allauth template and logs ERROR naming the template, never the address. That
+  closes the three templates that echo an address (`account_already_exists`,
+  `unknown_account`, `email_changed`) and any template a later allauth release adds.
+  `ACCOUNT_EMAIL_SUBJECT_PREFIX` no longer affects anything sent.
+- **Failure.** The request never fails because of mail. Not configured (production before
+  the setup step): the worker logs ERROR naming the template. A suppressed domain: INFO.
+  Transient SMTP failure: three retries with backoff. A permanent one: logged, not retried.
+  An unknown security-alert action raises `ValueError` before anything is queued.
+- **Blue-green.** `send_templated_email` shipped in `ntf-email-foundation`'s deploy, one
+  release before identity called it, so an old-colour worker never receives a task name it
+  does not know. `send_email_message` stays for one release for an old-colour web process.
+- **Not verifiable here:** how Gmail, Outlook and the Android mail app lay out the
+  right-to-left table and size the button, whether a client keeps the `#uid=…&token=…`
+  fragment intact when the link is tapped, dark-mode inversion, the Arabic font fallback and
+  deliverability (`hg-mail-client-render`). The Arabic copy is a draft until
+  `hg-arabic-review`.
+
+## Password policy (lb-password-policy)
+
+Every password kaleem stores meets Django's standard validator set, configured in
+`AUTH_PASSWORD_VALIDATORS` (`config/settings/base.py`): `UserAttributeSimilarityValidator`
+(on `email` and `full_name`, the fields this `User` has), `MinimumLengthValidator` at 10,
+`CommonPasswordValidator` and `NumericPasswordValidator`. The one place that applies it is
+`services._set_new_password(user, password, *, field)`, which `register_user`, `create_child`,
+`set_child_password`, `change_password` and `confirm_password_reset` (so the reset, child
+activation and teacher first-password links) all call. A refusal is the platform
+`ValidationError` on the field the person typed (`password`, or `new_password` for change
+and reset), `error_code: "validation_error"`, in the request language; nothing is written.
+The serializers carry no minimum of their own, so there is one length rule and one wording.
+
+The policy applies when a password is **set**, never at sign-in: an existing password keeps
+working until its owner next changes it, and there is no migration or forced reset. allauth
+mounts no HTTP route here, so its forms are not a path; Django admin and `createsuperuser`
+run the same validators. Seeds write hashes directly, so each is covered on its own:
+`seed_e2e`'s password is asserted against the validators for every seeded account (a test),
+and `seed_staging_pool` runs `validate_password` on the password it reads from stdin and
+refuses without ever printing it. The dashboard refuses fewer than `PASSWORD_MIN_LENGTH`
+(10) characters in the five new-password schemas before sending; every other refusal comes
+from the server and shows under the field.
 
 ## Email addresses (ADR-0022)
 
