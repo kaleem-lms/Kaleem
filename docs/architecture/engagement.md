@@ -1,9 +1,8 @@
 # engagement — architecture
 
-Points for the lessons a student actually had, a level computed from them, and a weekly
-streak. Today that is three tables, three bus subscribers, one read endpoint and two
-personal-data hook pairs. Badges, leaderboards and the dashboard card are later units
-(`eng-badges`, `eng-leaderboards`, `eng-dashboard-ui`) and build on this.
+Points for the lessons a student actually had, a level computed from them, a weekly
+streak, and an opt-in leaderboard on top. Badges and the dashboard card are later units
+(`eng-badges`, `eng-dashboard-ui`) and build on this.
 
 Specs: `docs/superpowers/specs/2026-11-22-eng-points-levels-design.md`,
 `docs/superpowers/specs/2026-11-22-eng-streaks-design.md` · ADR-0063 (the event bus) ·
@@ -84,8 +83,8 @@ event log only reaches back 90 days and starts 2026-11-08; the replay is idempot
 
 `streak` is zeroed (`0`, `0`, `false`) for a student with no lessons yet. A caller with no student profile gets 403 `permission_denied` (message translated, with an
 Arabic catalog entry). There is no way to name another user. Who may see a student's points:
-the student today; a linked parent in `eng-dashboard-ui`; teachers never; everyone else only
-after `eng-leaderboards` is decided.
+the student; a linked parent in `eng-dashboard-ui`; teachers never. Other students see a
+student's month points only on the leaderboard, below, as an alias.
 
 ## Weekly streaks
 
@@ -153,3 +152,60 @@ through `events.registry.type_named(...).cls` and build users through `identity.
 The real close-out-to-points path is wired and tested once, in
 `backend/tests/test_engagement_points_wiring.py`, and the close-out-and-cancellation-to-streak
 path in `backend/tests/test_engagement_streak_wiring.py`.
+
+## Leaderboard (`eng-leaderboards`)
+
+Spec: `docs/superpowers/specs/2026-11-22-eng-leaderboards-design.md`. Opt-in, generated
+aliases only, the current UTC calendar month only. Code in `kaleem/engagement/leaderboard.py`,
+errors in `errors.py`, views under `/api/v1/engagement/`.
+
+```mermaid
+erDiagram
+    User ||--o{ LeaderboardMembership : "joins (many over time)"
+    User ||--o{ LeaderboardMembership : "consents to (parent, SET_NULL)"
+```
+
+- **LeaderboardMembership** — one row per stint, never a `OneToOne`. `status` is
+  `pending_consent`, `active` or `ended`. Two partial unique constraints, both `WHERE status <>
+  'ended'`: one open row per student, and one open row per alias, so an ended row releases its
+  alias. `needs_consent` is fixed at join (the student was a minor). `consented_by` is the
+  approving parent, `SET_NULL`, null for an adult. Ended rows are kept as the consent record.
+- **Alias** — one noun from the closed `ALIAS_NOUNS` (30 nature words) and a number from 100 to
+  999, drawn at random and retried on a clash (6 draws, then 503 `leaderboard_alias_unavailable`).
+  The server stores the noun's key; the dashboard renders it in the viewer's language.
+- **A minor** is a user under 18 by recorded birthdate, or with no birthdate. Identity answers
+  that yes or no (`identity.services.get_adult_user_ids`, one query, never returns a birthdate).
+  A minor needs their own request AND a linked parent's approval; any one linked parent may
+  approve, decline or remove. A minor with no linked parent cannot join (403
+  `leaderboard_needs_parent`).
+- **Consent lapses with the link.** A minor's row counts only while `consented_by` is still one
+  of the child's parents (`get_parents_of_students`, one batch call). Erasing the parent nulls
+  `consented_by`; the child leaves every board at once and a linked parent may approve again.
+- **A board is computed on read.** Points are not copied: `PointsEntry.amount` summed over the
+  UTC month, for counted members. `all` is every counted member; `level` is the members on the
+  caller's current level (`points.level_table` and `points.level_for`, the rule `state_for` uses,
+  applied to all-time totals in one grouped query). Top 10 plus the caller's own row. Ties share
+  a rank and are ordered by alias. Fewer than 5 counted members: no rows (`too_few`), no rank.
+- **Only active members read a board** (403 `leaderboard_not_member` otherwise; a pending child
+  is not a member). No parent, teacher or staff view. A parent sees only their child's status.
+- **No response carries a name, an email or another person's id.** Guarded by the serializers,
+  a test that searches every endpoint's body for seeded names, a test that bans such field names,
+  and the dashboard's strict zod schemas.
+
+| Endpoint | Who |
+| --- | --- |
+| `GET/POST/DELETE leaderboard/membership/` | the student |
+| `GET leaderboard/?board=all\|level` | an active member |
+| `GET children/<student_profile_id>/leaderboard/` | that child's linked parent |
+| `POST/DELETE children/<student_profile_id>/leaderboard/consent/` | that child's linked parent |
+
+**Personal data.** Hook pair `engagement.leaderboard` over `engagement.LeaderboardMembership`.
+Export, as a student: each stint as `{status, alias, requested_at, consented_at, ended_at,
+ended_reason}`; as a parent: the consents given as `{alias, consented_at}`. No ids. Erase:
+deletes the person's own rows and nulls `consented_by` where they were the consenting parent.
+Retention is the account's lifetime. The privacy-notice and DPIA text is owed
+(`msg-privacy-docs`, `hg-counsel-review`); see `ISSUES.md`.
+
+**Nothing else changed.** No events published or subscribed, no Celery task, no beat slot, no
+import contract. The migration (`0004_leaderboardmembership`) only adds a table, so the old
+release never reads it and it is safe in the blue-green window.
