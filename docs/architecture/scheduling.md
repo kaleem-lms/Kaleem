@@ -20,7 +20,7 @@ Specs: `2026-06-25-scheduling-availability-design.md` (availability) ·
 `2026-09-07-shared-signaling-service-design.md` · `2026-09-12-call-fixes-design.md` (C5) ·
 `2026-09-12-schedule-call-audit-fixes-design.md` (C6) · `2026-10-18-ana-scheduling-read-api-design.md` ·
 `2026-10-18-ana-session-outcomes-design.md` (lesson close-out) · `2026-10-25-eng-event-bus-design.md`
-(domain events).
+(domain events) · `2026-11-22-ntf-matching-notifications-design.md` (matching notices).
 ADRs: 0033 (depends on curriculum and billing) · 0034 (custom WebRTC, group lessons deferred) ·
 0035 (signaling as a separate service) · 0036 (feature components split hook and presentation) ·
 0037 (signaling is shared, not blue-green) · 0064 (a deploy no longer ends a call) · 0039 (pre-negotiated transceivers) · 0046 (v1
@@ -55,6 +55,7 @@ into a model or `save()` one. The DTOs carry ids, times, status, subject and peo
 | User-scoped reads | `upcoming_sessions`, `sessions_between`, `session_history`, `next_sessions`, `next_session_per_child`, `active_assignments`, `sessions_to_close` |
 | Rebooking | `sessions_to_rebook` (id-scoped: the caller authorizes) |
 | Close-out window | `CLOSE_OUT_WINDOW`, `close_out_window`, `may_close` |
+| Staff queue sizes (counts and ids only, for `analytics`) | `staff_queue_counts(*, now)` returns the frozen `StaffQueueCounts`: open match requests, open teacher no-show reports, and scheduled lessons whose close-out window has ended (`starts_at <= now - CLOSE_OUT_WINDOW`), in three `COUNT`s. `held_session_ids_in_window(*, now)` returns the ids of `held` lessons still inside the window (`now - CLOSE_OUT_WINDOW < starts_at <= now`), at most a window of lessons. Both refuse a naive `now`. The match count is what the last reconcile opened: the staff waitlist reconciles before it lists, a read here may not write, so the count can run a little behind that list. |
 | Id-scoped reads | `get_session`, `sessions_by_id` (several ids, one query, an unknown id has no entry), `is_session_party`, `is_assignment_party`, `is_active_teacher_of` |
 
 `services.py` keeps two rules apart, and so must a caller:
@@ -91,6 +92,10 @@ tasks and management commands call them. Their import direction is one way: they
 - **`signaling.tokens`**, one token codec shared with the signaling service (ADR-0035). The
   arrow runs one way: `kaleem.scheduling` imports `signaling`, and a contract forbids the
   reverse.
+- **`notifications`, through `notifications.services` only** (ADR-0059: scheduling is a producer).
+  It registers four kinds in `ready()` and calls `notify()` from `matching.py`. The mirror contract
+  keeps it off `notifications.models`, which is why scheduling's tests watch the public call
+  through a spy fixture instead of reading the rows.
 - `kaleem.platform` (typed exceptions), as every module does.
 
 Held by five import-linter contracts in `pyproject.toml`:
@@ -118,13 +123,18 @@ kaleem.content.services`, because curriculum may now call content and scheduling
 curriculum; a direct `scheduling -> content` import still breaks it.
 
 **No other module imports scheduling today.** It is wired in only from `config` (the API
-router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The roadmap's planned
-`scheduling -> notifications` edge does not exist yet; `ntf-*` opens it.
+router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The roadmap's
+`scheduling -> notifications` edge exists since `ntf-matching-notifications` and
+`ntf-booking-notifications`: scheduling calls `kaleem.notifications.services` (ADR-0059) and
+only that. The mirror contract `scheduling does
+not reach past notifications' public API` forbids `notifications.models`, and exempts
+scheduling's own tests (the close-out matrix reads the rows).
 
 ### Does not do
 
-- **Notifications.** Nothing emails or pushes about a match, a cancellation or a reminder. That
-  is `ntf-*` work, and the producers will call `notifications`.
+- **Most notifications.** Five booking notices exist (see "Notices", below). Nothing yet
+  emails or pushes about a match, a reminder, a teacher no-show or a report; those are other
+  `ntf-*` units, and each calls `notifications` the same way.
 - **Trials.** Dropped in ADR-0046. The roadmap's old `TrialRequest` / `TrialSession` entry is stale.
 - **Group lessons.** A room holds exactly two participants (ADR-0034).
 - **Session reports and ratings.** `assessment`.
@@ -285,6 +295,38 @@ assignment is created. A non-open request is a `ConflictError` (409), an ineligi
 backstop, and an `IntegrityError` from it is translated into the same 409 rather than leaking
 as a 500. `decline_offer` has the same guards and is idempotent (`get_or_create`).
 
+**Matching tells people (ntf-matching-notifications).** Four notification kinds, all sent through
+`notifications.services.notify()` from `scheduling/notices.py` and registered in
+`SchedulingConfig.ready()`. None is mandatory, so a person may switch any off. No notice holds a
+name, an email address or a subject (`D-ntf-pii-in-emails`); the copy says what happened and the
+link says where to look.
+
+| Kind | Sent when | To | Link |
+| --- | --- | --- | --- |
+| `scheduling.match_offered` | `sync_match_requests` opens a request | every teacher `eligible_teacher_ids` returns | `/match-requests` |
+| `scheduling.match_made` | `accept_offer` commits | the student | `/account` |
+| `scheduling.child_match_made` | `accept_offer` commits | each linked parent | `/account` |
+| `scheduling.match_request_waiting` | `alert_stale_match_requests` | every active staff user | `/staff` |
+
+`eligible_teacher_ids(request, reference_date)` is the inverse of `list_offers_for` and calls the
+same `_passes_hard_filters`, so who is told and who is shown cannot disagree; a matrix test
+asserts they agree. Its queries are bulk (`curriculum.teacher_ids_for_subject`,
+`identity.get_teacher_genders`, `get_users`, `to_utc_intervals_for`), so their number does not
+grow with the teachers. The notice is sent after each request's savepoint, in the reconciler's
+transaction, and the email leaves only after the commit. A teacher who becomes eligible later
+gets no email; their inbox still shows the request, because offers are computed when read.
+
+Every kind dedupes on `match-request:<id>:offered|matched|waiting`, so a repeated reconcile,
+sweep or retry sends nothing twice. `accept_offer` notifies inside its atomic block, after the
+assignment exists, so a refused accept (409, 403, 404) rolls back and writes nothing. The
+accepting teacher gets no notice, and teachers who were also offered the request get no
+"withdrawn" notice.
+
+A request still `open` after `STALE_AFTER` (72 hours) is announced once to every active staff
+user (BR-09). With no staff user, `alert_stale_match_requests` logs a WARNING and returns 0
+rather than dropping the alert silently. A staff user added later is told about requests still
+waiting, because the dedupe key is the request.
+
 `list_assignments_for` is role-aware: each side sees the other's name, never their email, and a
 parent also sees their children's active assignments.
 
@@ -324,6 +366,68 @@ before it answers, in the request's transaction, so a failed write fails the req
 list writes `scheduling.staff_waitlist_viewed` naming the student ids shown (an empty list
 writes nothing), and the candidates read writes `scheduling.staff_match_candidates_viewed`
 naming the student and the teachers shown. Staff see full names, never an email address.
+
+## Ending an assignment and changing a teacher
+
+Files: `matching.py` (`end_assignment`, `change_teacher`, `teacher_candidates`), `booking.py`
+(`cancel_with_unit_returned`), `services.py` (`staff_sessions`, `staff_search_assignments`),
+views in `api/staff_views.py`. Spec `adm-sessions-and-teacher-change` (Flow 7, BR-08). Staff
+only; the family's request for a new teacher stays outside the platform in v1.
+
+**One transaction, one lock.** Both actions refuse a non-staff actor (403), an unknown id
+(404) and an assignment that is no longer `active` (409). They lock exactly what `claim_slot`
+locks, in the same order (every active assignment of the teacher and of the student, by id), so
+a family claiming a weekly time while staff act is serialised, and two staff acting in turn
+means the second loses with a 409.
+
+**What ending does, in `_end_locked`:**
+
+- every `scheduled` lesson of the assignment that has not started is cancelled through
+  `booking.cancel_with_unit_returned`: the unit is always returned (`consumes_quota=False`)
+  whatever the notice, no earning line is written (the ledger is append-only, ADR-0066, so a
+  cancelled lesson simply never gets one), the rooms end, and `session_cancelled` is published
+  as on any cancellation. `cancelled_by` is the staff user;
+- its active weekly slot ends. Before this unit nothing did that, and a hand edit of `status`
+  in Django admin left `unique_active_teacher_slot` blocking the teacher's time for good;
+- the assignment becomes `ended`, with `ended_at` and `ended_by` (the staff user).
+
+A lesson that has already started is left alone: its teacher closes it out as usual inside the
+window and is paid for it, because `_close_out` does not look at the assignment's status.
+
+**`change_teacher`** ends the assignment, then creates a new `active` one for the same
+student, subject and `source_request`, with no weekly time. The new teacher must pass
+`is_eligible` (subject, gender preference, shared availability), re-checked under the lock with
+no staff override. The family claims a weekly time through the ordinary `/schedule` flow, and
+the returned units are already back in the quota. **`end_assignment`** alone creates nothing:
+`sync_match_requests` reopens a request for an entitled student who still has the interest.
+`teacher_candidates` applies the same hard filters in bulk (one availability read for every
+teacher) and sorts by overlap, then name.
+
+**Notices** go through `notifications.services.notify` inside the transaction, so they commit or
+roll back with the change. Four kinds, registered in `SchedulingConfig.ready()`, each carrying
+only `subject_id` (no names, no text): `scheduling.teaching_ended` (old teacher),
+`scheduling.teaching_started` (new teacher), `scheduling.family_teacher_changed` and
+`scheduling.family_lessons_ended` (the student and every linked parent). Dedupe key
+`scheduling.teacher_change:<old assignment id>`.
+
+**Staff reads.** The three GETs (`staff/sessions/`, `staff/assignments/?q=`,
+`staff/assignments/<id>/candidates/`) each write one `platform.StaffRead` row naming every
+student and teacher in the response before answering, in the request's transaction, so a failed
+audit write fails the request (ADR-0069). A response that names nobody writes no row. The
+serializers are allow-lists: no birthdate, time zone, preference or room field exists on them,
+and an email appears only on an assignment search result.
+
+**Known limits.** Eligibility counts availability, not free time, so a candidate can pass and
+still have every shared hour booked; the dialog shows `overlap_minutes` so staff can judge. An
+open `sched-teacher-no-show` report on a cancelled lesson of an ended assignment cannot be
+remedied by "rebook", which needs an active assignment: staff choose "credit next cycle".
+Erasure still ends assignments by its own path, not through `end_assignment` (`ISSUES.md`).
+
+**Django admin.** On an existing row `TeacherAssignmentAdmin` makes student, teacher, subject,
+source request, status, `ended_at` and `ended_by` read-only, and `RecurringSlotAdmin` makes
+assignment, teacher, status and `ended_at` read-only, so the hand edit that stranded a slot is
+no longer possible. The add form stays editable: it is staff's manual-match path until
+`adm-manual-match`.
 
 ## Booking and quota
 
@@ -439,8 +543,9 @@ dec-lesson-outcomes. `completed` means "closed out", and `Session.outcome` says 
   (1) lock the row, (2) the actor is the lesson's teacher (403), (3) the lesson is `scheduled`
   (409), (4) the window (409, a message per side), (5) write status, outcome and
   `outcome_recorded_at`, (6) the earning line, written through `billing.services.record_lesson_earning` in this same transaction (ADR-0066; billing decides what the outcome earns), (7) end the
-  lesson's rooms, (8) publish `scheduling.session_completed` (the domain event bus, below;
-  *notices are still reserved for the notification units*). The refusal order is the order of steps 2 to 4, so a non-party learns
+  lesson's rooms, (8) publish `scheduling.session_completed` (the domain event bus, below),
+  (9) when the outcome is `student_absent`, `notices.session_missed` tells the student and their
+  parents (a lesson closed as held sends nothing). The refusal order is the order of steps 2 to 4, so a non-party learns
   nothing about another person's lesson. Each later unit adds its step in its slot and extends
   `tests/test_close_out_matrix.py`, the one table of action x actor x prior status x clock.
 - **Closing ends the call.** The window opens at the start, so a teacher can close a lesson
@@ -523,6 +628,39 @@ names).
 - Pinned by `tests/test_events.py` (payloads) and the `events` column of
   `tests/test_close_out_matrix.py` (which type each of the 216 cells publishes, `()` for every
   refusal).
+
+## Notices
+
+Files: `notices.py`, `booking.py`, `templates/notifications/email/kinds/`. Spec
+`2026-11-22-ntf-booking-notifications-design.md`. Scheduling is a `notifications` producer
+(ADR-0059): `SchedulingConfig.ready()` registers five kinds, and `booking.py` calls one helper per
+trigger inside the booking's own transaction, so the notice commits with the booking and a
+rollback sends nothing. Delivery (in-app row, then email on commit) is `notifications`'; the full
+table of kinds, dedupe keys and parameters is in `notifications.md`.
+
+- **Who is told.** The parties to the session (its teacher, its student, every parent linked to
+  the student) except the person who acted, whose own screen already confirmed it.
+  `notices.parties()` is the one place that rule is written.
+- **One notice per action.** `cancel_session` notifies; `_apply_cancellation` does not, because
+  `end_slot` calls it for every future session and the family must hear about one ending once,
+  as `weekly_time_ended`.
+- **Mandatory.** `session_cancelled` and `weekly_time_ended` ignore the person's switches
+  (`D-ntf-mandatory-kinds`). The other three can be switched off once `ntf-preferences` ships.
+- **No names, structurally.** The kinds' params are `datetime` only, so a name cannot reach the
+  row or the template. A test also fails if a body template reads anything but `params`. Copy
+  says "session", never "lesson" (`dec-cur-terminology`). The Arabic is a draft held for
+  `hg-arabic-review`.
+- **Time.** `weekly_at` is the slot's next occurrence, one instant, shown in each recipient's
+  zone as a weekday and a time. Its DST behaviour is `lb-recurring-dst-anchoring`'s.
+- **Not notified:** sessions the nightly `generate_sessions` creates, a session closed as held,
+  and `teacher_absent` (the absence-report notices are under
+  "Teacher no-show").
+- **Seeds now send mail.** `seed_e2e_*` call `claim_slot`, so each e2e booking writes notices and
+  one email to mailpit. `seed_staging_pool_lessons` is on the suppressed pool domain.
+  `seed_load_scheduling` runs only in the load harness's private local stack (the seed refuses
+  any database whose name lacks `loadtest`), whose accounts are on `.test` and which has no
+  mail host, so it needs no suppression.
+- **e2e:** `booking-notices.spec.ts` (see the D3 table in `CLAUDE.md`).
 
 ## Teacher no-show
 
@@ -729,7 +867,7 @@ mid-lesson. `signaling.app` likewise fails loudly, not silently, without its sec
 
 ## HTTP surface
 
-All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Twenty-eight routes.
+All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029). Thirty-three routes.
 "Profile" means the user holds that profile; a person may hold several.
 
 | Method | Path | Who | Notes |
@@ -762,6 +900,11 @@ All under `/api/v1/scheduling/`, mounted through `config.api_router` (ADR-0029).
 | `GET` | `absence-reports/` | the student; with `?student=`, a parent | The student's reports, newest first, at most 50 |
 | `GET` | `staff/absence-reports/` | staff (`IsStaff`) | `?status=open` (default; oldest first) or `decided` (newest decision first, at most 50); 400 on another status. Adds `teacher_name`, `student_name`, `reported_by_role`, `previous_outcome`, `room_opened`, `teacher_pay`, `rebook_available` |
 | `POST` | `staff/absence-reports/<int:report_id>/decide/` | staff | `{"decision": "upheld", "remedy": "rebook" \| "credit_next_cycle"}` or `{"decision": "rejected"}`; 400 naming `decision` or `remedy`; 409 already decided or rebook unavailable; returns the staff payload |
+| `GET` | `staff/sessions/` | staff | Query `start`, `end` (aware ISO, at most 31 days), optional `status`, `student`, `teacher`. At most 200 rows ascending, with `truncated`. Audit-logged (`scheduling.staff_sessions_listed`). 400 on a bad window |
+| `GET` | `staff/assignments/?q=` | staff | Active assignments by name or email of either side, `q` 3 to 100 characters, at most 20 rows with `truncated`. Audit-logged (`scheduling.staff_assignment_search`). The query string is never logged |
+| `GET` | `staff/assignments/<int:assignment_id>/candidates/` | staff | Eligible teachers, best overlap first. Audit-logged (`scheduling.staff_teacher_candidates_listed`). 404, 409 when ended |
+| `POST` | `staff/assignments/<int:assignment_id>/change-teacher/` | staff | Body `{teacher_id}`; 201 `{assignment_id}`. 400 for the same teacher or one `is_eligible` refuses; 404; 409 when ended |
+| `POST` | `staff/assignments/<int:assignment_id>/end/` | staff | 204; 404; 409 when ended |
 
 The view layer is thin: it checks the profile, calls one service, and serializes. Cancel and
 complete return a payload built from the public read after the transaction committed, never
@@ -780,11 +923,15 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `scheduling-generate-sessions` | `tasks.generate_sessions` -> `booking.generate_sessions` | Beat, `crontab(hour="2", minute="43")`. Retries only on `OperationalError`, for lock contention with an interactive `claim_slot` |
 | `scheduling-purge-call-diagnostics` | `tasks.purge_call_diagnostics` -> `diagnostics.purge_expired` | Beat, `crontab(hour="4", minute="11")`, after the other nightly jobs |
 | `platform-sweep-pending-events`, `platform-purge-old-events` | `kaleem.platform.tasks` (the bus, `platform.md`) | Beat, `crontab(minute="*/10")` and `crontab(hour="4", minute="41")`. Listed here because the events they deliver are scheduling's |
+| `sweep_match_requests` | `tasks.sweep_match_requests` -> `matching.sync_match_requests`, then `alert_stale_match_requests` | **No beat entry yet.** The blue-green rule deploys a task name one release before anything enqueues it; the `scheduling-sweep-match-requests` entry (daily, 05:11 UTC) lands in a follow-up pin bump. Until then it can be run by hand. No autoretry: both halves are idempotent and it runs again the next day |
 | `sync_match_requests` | management command | By hand, for staff. Production never strictly needs it: the same reconcile runs on read |
 | `seed_e2e_matching` | management command | Fixture for the e2e suite; separate from identity's `seed_e2e` because identity may not import curriculum or billing |
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
 | `seed_e2e_manual_match` | management command | Fixture for the staff manual-match flow; see "E2E fixtures" below |
+| `seed_e2e_booking_notices` | management command | Fixture for the booking-notices flow: one student, one teacher, a weekly time with four sessions |
 | `seed_e2e_absence` | management command | Fixture for the teacher no-show flows; see "E2E fixtures" below |
+| `seed_e2e_teacher_change` | management command | Fixture for the staff teacher-change flow: `e2e.change.student` with a Quran assignment to `e2e.change.teacher.old`, a claimed weekly time and four sessions, and an eligible `e2e.change.teacher.new`. Converges on re-run |
+| `seed_e2e_match_notices` | management command | Fixture for the matching-notices flows; see "E2E fixtures" below |
 
 Beat times are crontab hours in the Celery timezone, which `config/settings/base.py` sets from
 `TIME_ZONE` (UTC). The task bodies stay thin wrappers so the logic is testable without a broker
@@ -823,6 +970,30 @@ has a PRICED earning line) and `scheduled` (now - 2 hours, nobody closed it). Bo
 re-run deletes the student's sessions (their reports with them) and `grant_dev_subscription`
 clears their credits, so it converges after the flows ran.
 
+`seed_e2e_close_out` (pay-lesson-completion) gives the close-out teacher (`e2e.closeout.teacher`) one
+student (`e2e.closeout.student`, Quran, with a linked parent `e2e.closeout.parent`) and the four
+lessons a close-out flow starts from, repositioned onto offsets from the seed's run: `deliver`
+(now - 20 min, scheduled), `absent` (now - 10 min, scheduled), `cancelled` (now - 5 min, cancelled
+by the teacher while it was still in the future, then moved) and `future` (now + 2 days). `deliver`
+and `absent` overlap on purpose: `GET sessions/` drops a lesson at its end and no read returns
+ended ones, so two lessons still running 40 minutes after the seed are the only way both outcomes
+stay readable after a reload. Both parties are available Wednesday 21:00-23:00 UTC, a window no
+other seeded account uses. It converges on a re-run, including after a flow closed the lessons.
+
+`seed_e2e_match_notices` is the matching-notices flows' fixture: a parent on a family plan, the
+child it covers (a password, availability, a preference for a female teacher, and **no** subject
+interest, request or assignment) and a female Quran teacher whose window overlaps the child's.
+The flow's own first step adds the subject interest, which is what opens the request and sends
+the teacher's email. The seed never calls the reconciler, so seeding sends nothing. The female
+preference keeps every other seeded teacher out of this request, and the Friday 06:00-08:00 UTC
+window is one no other seed uses, so none of those teachers' requests reach this inbox either.
+It resets the child's state on every run, so a re-run after the flow starts clean.
+
+Seeds that do call `sync_match_requests` (`seed_load_scheduling`, `seed_staging_pool_lessons`,
+the e2e seeds) now write notices as a side effect. They stay idempotent, because every kind
+dedupes. The staging pool's and the load fixture's addresses are in
+`EMAIL_SUPPRESSED_DOMAINS`, so those notices are recorded as suppressed and never sent.
+
 ## Personal data held
 
 Described here, not changed by this doc (ADR-0023). Scheduling holds, per person:
@@ -831,7 +1002,10 @@ Described here, not changed by this doc (ADR-0023). Scheduling holds, per person
 - **Match requests and declines**: which student wants which subject, and which teacher declined.
 - **Assignments**: who teaches whom, in what subject, since when, and for a staff placement the
   staff member who made it (`assigned_by`). It lives as long as the assignment and is nulled if
-  that staff user is erased; the child's assignment stays.
+  that staff user is erased; the child's assignment stays. An assignment staff ended also
+  records which staff user did it (`ended_by`, nulled if that user is erased), and a session
+  staff cancelled records the same in `cancelled_by`. Left out of the person's export, because
+  ADR-0069 does not name the staff member.
 - **Slots and sessions**: the standing weekly time and each lesson's instant, status, and, for a
   cancelled lesson, who cancelled it and when. A rebooked lesson also links to the cancelled
   session it replaces (`rescheduled_from`): it records why a unit was spent twice in one cycle
@@ -848,6 +1022,11 @@ Described here, not changed by this doc (ADR-0023). Scheduling holds, per person
   a teacher missed a lesson, who said it, and the staff decision with who made it. The reporter
   may be a child. Kept for the life of the lesson (also the teacher's pay record). Visible to
   the student and linked parents, to staff, and, without who reported or when, to the teacher.
+- **Matching notices** are held by `notifications`, not by scheduling: which user was told that a
+  student is waiting, that they have a teacher, or that a request has waited too long, and when.
+  They hold no name, address or subject, and the staff notice also holds when the request opened.
+  Some recipients (`match_made`) are children. The 90-day notification purge applies, and the
+  recipient and nobody else sees them. The `notifications.records` hooks cover export and erase.
 
 The signaling service keeps user ids in process memory for the life of a socket and persists
 nothing.
@@ -867,7 +1046,8 @@ The dashboard uses the module through four routes, each a thin page over a featu
 | --- | --- |
 | `/availability` | `features/scheduling` (weekly editor, timezone bar, unsaved-changes guard) |
 | `/match-requests` | `features/matching` (teacher offer list, student's teacher card, parent's children's teachers) |
-| `/schedule` | `features/booking` (a "Booking for" picker, a booking panel per child or self, one claim card per subject, a "Sessions to rebook" card with its reschedule dialog, session list with a "Rebooked" chip, cancel dialog, quota badge, join button) and a parent's per-child availability editor from `features/identity`. The rebook copy is the lazily loaded `reschedule` catalogue, loaded by the route |
+| `/schedule` | `features/booking` (a "Booking for" picker, a booking panel per child or self, one claim card per subject, a "Sessions to rebook" card with its reschedule dialog, session list with a "Rebooked" chip, cancel dialog, quota badge, join button, the teacher's close-out control and To close list) and a parent's per-child availability editor from `features/identity`. The rebook copy is the lazily loaded `reschedule` catalogue, loaded by the route |
+| `/staff/lessons` | `features/admin/lessons` (staff only: a week of sessions with a status filter, and a teacher search whose rows open the change-teacher and end-assignment dialogs). Copy is the lazily loaded `staffLessons` catalogue. The page reads "Sessions", not "Lessons", under the terminology guard; the URL keeps the spec's name |
 | `/sessions/$sessionId/room` | `features/call` (lobby, call room, controls, diagnostics reporter) |
 
 The folder names diverge from the backend, which keeps booking inside `scheduling`
@@ -902,15 +1082,35 @@ When both peers rejoin, the relay sends `peer-joined` and the teacher re-offers 
 runs, which `ship.sh` uses to leave the container alone when nothing it runs changed. It is a CLI
 (`python -m signaling.fingerprint`) and adds no route, wire change or stored data.
 
+**The teacher's close-out surface** (`pay-lesson-completion`). One control, `CloseOutControl` in
+`features/booking`, is the only way the dashboard closes a lesson: **Delivered** and **Student
+absent**, each behind one confirmation (closing is final, and ends a live call, `_close_out` step
+7). It renders only when the server set `may_complete` on the row, never from the viewer's role,
+because one person can be a parent and the teacher on the same row. It calls
+`POST sessions/<id>/complete/` and `POST sessions/<id>/no-show/`; a 409 (already closed, not
+started, window passed) is read from the status alone and keeps the dialog open with its own
+message, and both mutations invalidate `sessions` and `to-close` on success **and** failure,
+since a refusal means the cache is stale. It appears in three places that share it: on the
+session card of a lesson that has started, in the **To close** list (`GET sessions/to-close/`,
+oldest first, fetched only for a person holding a teacher profile because the endpoint answers
+403 to anyone else), and as the Teaching panel on Home. On `/schedule` the list shows only rows
+whose booked end has passed (`hasScheduledEnd`, the instant the server drops a lesson from
+`GET sessions/`), so a running lesson is not shown twice; Home shows every row. A teacher's past
+card shows the recorded outcome (Delivered, Student absent, Teacher absent); students and
+parents keep **Completed** until the owner decides families see attendance. The copy is the lazy
+`closeout` catalogue, loaded by the `/schedule` and `/` route loaders. The teacher sees no pay
+figure here: closing a lesson already writes the earning line on the server (ADR-0066).
+
 ## Deliberately not here
 
-- **Notifications** on match, cancel or reminder (`ntf-*`).
+- **Notifications** on match, reminder, no-show or report (other `ntf-*` units). The five
+  booking notices are in "Notices".
 - **Trials** (ADR-0046) and **group lessons** (ADR-0034).
 - **Moving a single occurrence in place.** A cancelled session's refunded unit can be rebooked
   onto a one-off (see Booking and quota), but an occurrence is never moved: it is cancelled and
   a new session is made (OQ-C2-1 stays unbuilt).
 - **Carrying a unit into the next cycle** (BR-02), and telling the teacher about a rebooked
-  session (`ntf-booking-notifications`).
+  session (built: `session_rebooked`, see "Notices").
 - **Session reports and ratings** (`assessment`). The outcome itself lives here.
 - **Setting `teacher_absent`** and its remedy (`sched-teacher-no-show`).
 - **Teacher earnings** (`billing`).

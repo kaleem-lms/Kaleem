@@ -330,6 +330,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Erasure could call `end_assignment`.** Deleting a user today leaves their assignment, weekly time and future lessons to cascade or linger; `matching.end_assignment` is the one path that ends all three correctly (slot freed, units returned, notices sent). Found 2026-12-06 by adm-sessions-and-teacher-change.
 - **`send_email_message` and the CI worker probe are to be removed in a later release (found 2026-11-22, ntf-identity-emails-relayout).** Nothing in identity calls the task now. It stays one release because a web process of the previous colour may still enqueue it during a blue-green window, and the CI worker probe uses it.
 - **`ACCOUNT_EMAIL_SUBJECT_PREFIX` (`DJANGO_EMAIL_SUBJECT_PREFIX`) is dead (found 2026-11-22, ntf-identity-emails-relayout).** No sent mail reads it any more, because kaleem's own subjects replaced allauth's. Remove the setting and its variable with the next settings sweep.
 - **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
@@ -792,10 +793,6 @@ None blocks the phase; each was reviewed and consciously deferred.
 
 **The rest:**
 
-- **A future `end_assignment` will strand an ACTIVE slot.** Generation filters on an ACTIVE
-  assignment, so an ended one stops generating — but its slot stays ACTIVE and keeps the teacher's
-  time blocked by `unique_active_teacher_slot` forever. Unreachable today (nothing writes
-  `TeacherAssignment.Status.ENDED`); a trap for whoever adds that path.
 - **The concurrent-claim 409 is reasoned, not tested.** The delivered test is sequential; the lock
   argument is sound, but nothing would catch `select_for_update` being removed. Same shape as C1's
   untested accept race — both want a `TransactionTestCase` with two threads.
@@ -823,6 +820,19 @@ None blocks the phase; each was reviewed and consciously deferred.
 
 Logged 2026-09-05 from C1's task reviews and its final whole-branch review. None blocks the
 phase; each was reviewed and consciously deferred rather than missed.
+
+**Spotted by ntf-matching-notifications (2026-11-22):**
+
+- **The stale-request staff alert does not run on its own yet.** `scheduling.tasks.sweep_match_requests`
+  shipped without a beat entry, because the blue-green rule deploys a task name one release before
+  anything enqueues it. The follow-up pin bump adds `scheduling-sweep-match-requests` to
+  `CELERY_BEAT_SCHEDULE` (daily, `crontab(hour="5", minute="11")`), after which the 72-hour alert to
+  staff is automatic. Until then it runs by hand:
+  `python manage.py shell -c "from kaleem.scheduling.tasks import sweep_match_requests; sweep_match_requests()"`.
+- **A teacher who becomes eligible after a request opens is not emailed.** The notice goes out once,
+  when the reconciler opens the request. A teacher who later adds the subject or availability sees the
+  request in their inbox (offers are computed on read) but gets no email. Fixing it needs a per-teacher
+  trigger on a subject or availability change, which is its own unit.
 
 **Worth doing sooner than the rest:**
 
@@ -1214,6 +1224,16 @@ proves; all are robustness of an unattended job.
   service worker unit measured +1,934 bytes against `main`, of which the bundler's extra shared
   chunks were about two thirds. The next unit that adds to the entry graph should expect to pay for
   it by moving something out, not by raising the budget.
+
+- **`seed_e2e_booking_notices` cannot clear the notices an earlier run wrote.** Scheduling may not
+  import `notifications.models`, and `notifications.services` has no "delete one user's notices"
+  call, so a long-lived development database keeps every earlier run's notices in the teacher's
+  bell. CI starts empty, and `booking-notices.spec.ts` finds its notice by title, so nothing fails;
+  it only means the "bell keeps it" step proves less on a reused database.
+
+- **The "weekly time booked" email says "Your weekly session", to the teacher and parents too.**
+  It is the owner-approved copy, written for the student. A teacher or parent reads it as about
+  themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
 
 - **msg-moderation's two cleanup tasks have no beat entry yet.** `messaging.blank_unsent_messages`
   (unsent bodies, 30 days) and `messaging.purge_moderation_records` (reports and suspensions,

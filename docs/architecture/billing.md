@@ -68,6 +68,7 @@ All inter-module and API-layer access goes through here.
 | `lesson_pay_states` | `(session_ids) -> dict[int, str]` | `earned`, `reversed` or `none` per lesson, one query. |
 | `grant_session_credit` | `(*, student_id, source_session_id, after_cycle_end, granted_by_id) -> SessionCredit` | Owes a student one lesson, in the caller's transaction. See "Session credits". |
 | `is_entitled_to` | `(user, capability: Capability) -> bool` | The entitlement gate other modules call. `capability` is currently unused (every capability resolves to the same subscription check) — kept for a stable signature. |
+| `count_open_incidents` | `() -> int` | How many `BillingIncident` rows are unresolved (`resolved_at` null), in one `COUNT`. A recurring incident is one row with a rising `occurrences`, so it counts once. Read by `analytics.get_admin_overview` for the staff overview; no row, no id, no personal data. |
 
 Errors are typed (`platform.exceptions.NotFoundError` / `ValidationError` /
 `PermissionDeniedError`), never bare `Exception`.
