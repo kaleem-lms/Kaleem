@@ -34,7 +34,7 @@ No end-user behaviour changes. The operator flow:
 
    | Address | Role | State |
    | --- | --- | --- |
-   | `pool.<slug>.teacher@pool.kaleem.test` | teacher | verified, gender male, teaches `quran`, `is_in_pool=False`, available Thursday 15:00–18:00 UTC |
+   | `pool.<slug>.teacher@pool.kaleem.test` | teacher | verified, gender male, teaches `quran`, `is_in_pool=False` (the accounts seed; `seed_staging_pool_lessons` then sets it `True` for the match it accepts, since adm-teacher-onboarding gates acceptance on the pool), available Thursday 15:00–18:00 UTC |
    | `pool.<slug>.student@pool.kaleem.test` | student | verified, interest `quran`, same availability, live fixture subscription, assigned to the teacher, slot Thursday 15:00 UTC |
    | `pool.<slug>.parent@pool.kaleem.test` | parent | verified, linked to the student |
 

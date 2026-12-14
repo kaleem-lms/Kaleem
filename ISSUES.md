@@ -135,11 +135,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   BEFORE the row is updated and a first-time activation stays silent; that guard is
   mutation-checked. Adding two actions also forced the `else` fallback below to become an
   exhaustive match that raises.
-- **allauth templates still echo an email address in the body** —
-  `account_already_exists_message.txt`, `unknown_account_message.txt`,
-  `email_changed_message.txt` (ADR-0023 violation). Currently unreachable: `RegisterView`
-  raises `ValidationError` for duplicates and we do not use allauth's native signup/change
-  flows. **Override these before enabling any allauth-native signup or social-auth path.**
 - **The staging VPS filled its disk and a deploy died mid-swap (2026-09-12).**
   Root cause and all three code defects are FIXED (infra `ship.sh`, PR #11): no disk
   precheck, a non-atomic state write that left `.active-color` EMPTY rather than stale,
@@ -203,6 +198,12 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
   2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
   DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
+- **The privacy notice and DPIA do not yet cover the leaderboard (found 2026-11-22,
+  eng-leaderboards).** Students who opt in are shown to each other under a generated alias with
+  their month's points, and a minor joins only with a parent's recorded approval. The data, who
+  sees it and how long it is kept are in `docs/architecture/engagement.md`. The owner deferred
+  legal work, so the unit merges without it: `msg-privacy-docs` adds a DPIA addendum and the
+  notice text, counsel reviews them (`hg-counsel-review`). Before real users.
 
 ## Blocks a phase close
 
@@ -327,9 +328,20 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   gender) — they are only set at child creation (`POST children/`). Needs its own endpoint
   and UI.
 - Plan/Price creation is manual in Stripe; no programmatic sync (B1 scope).
-- Dunning UX beyond mirroring `past_due` (retry/notice flow) is deferred.
+- Dunning notices shipped (`ntf-billing-notifications`): a payment-failed, an on-hold and
+  a subscription-ended notice, to the payer only. Still deferred: a mid-retry reminder
+  between `past_due` and `unpaid` (would be a fourth kind), and Stripe's own emails
+  (receipts, renewal reminders) are not bilingual. Stripe's failed-payment and 3-D Secure
+  emails stay on until the owner flips the dashboard switches
+  (`docs/runbook/stripe-billing.md` section 3e).
 
 ## Someday
+
+- **Erasure could call `end_assignment`.** Deleting a user today leaves their assignment, weekly time and future lessons to cascade or linger; `matching.end_assignment` is the one path that ends all three correctly (slot freed, units returned, notices sent). Found 2026-12-06 by adm-sessions-and-teacher-change.
+- **`send_email_message` and the CI worker probe are to be removed in a later release (found 2026-11-22, ntf-identity-emails-relayout).** Nothing in identity calls the task now. It stays one release because a web process of the previous colour may still enqueue it during a blue-green window, and the CI worker probe uses it.
+- **`ACCOUNT_EMAIL_SUBJECT_PREFIX` (`DJANGO_EMAIL_SUBJECT_PREFIX`) is dead (found 2026-11-22, ntf-identity-emails-relayout).** No sent mail reads it any more, because kaleem's own subjects replaced allauth's. Remove the setting and its variable with the next settings sweep.
+- **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
+- **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
 
 - **`msg-retention`'s purge must also delete a message's attachment.** `msg-attachments` stores a
   photo or PDF with its message (`messaging.MessageAttachment`, content's upload id as a plain
@@ -341,7 +353,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 - **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
 
-- **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
 - **The router's default not-found page is not translated.** Any unknown URL, and now the
   removed `/insights`, renders TanStack Router's built-in "Not Found" text. Needs a real
   not-found component, translated in `en` and `ar` (spotted 2026-11-22 by `ana-foundation`,
@@ -352,9 +363,17 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`seed_e2e_notifications` registers `notifications.sample` in the process-global kind registry**, so tests that run the e2e manifest (`tests/test_dev_seed_dataset.py`) leave it registered for the rest of the session. Nothing reads it today; give that file an autouse fixture that swaps in a fresh `KindRegistry` (as `notifications/tests/conftest.py::fresh_kinds` does). Found 2026-11-22 by ntf-inapp-feed review.
 - **`platform.tasks.send_templated_email` takes the recipient address as its `to` kwarg**, so Celery's worker records (`record.args`/`data`) and any future error tracker's Celery integration can hold it. No caller exists yet; the first caller (ntf-identity-emails-relayout) must pass a redacted `kwargsrepr` or the task should take a user id instead. ADR-0023. Found 2026-11-22 by ntf-email-foundation review fixes.
 - **`signaling/tests/test_app.py::test_media_state_is_never_echoed_back_to_its_sender` can hang in `receive_json`** under machine load (a 28-minute stall in a full gate while other gates ran; 41/41 alone). Add a receive timeout. Found 2026-11-22.
+- **A parent is not told when their child asks to join the leaderboard (found 2026-11-22,
+  eng-leaderboards).** They see the request only by opening the Family page. A notification
+  belongs to the `ntf-*` stream: the request is `engagement.LeaderboardMembership` in status
+  `pending_consent`, and the unit would add an event for it.
+- **The leaderboard's alias nouns and all of its copy, in both languages, are drafts until
+  `hg-arabic-review`** (`dashboard/src/locales/{en,ar}/leaderboard.json`).
+
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
 - **Payout runs: no teacher picker for adjustments** (2026-11-22, pay-payout-runs). Staff cannot add an adjustment from the UI for a teacher with no sessions in the run; the API supports it. Add a teacher picker to the staff run page.
 - **Backend pre-commit refuses git's default merge message** (2026-11-22, pay-payout-runs). The conventional-commit hook rejects "Merge remote-tracking branch ...", so merges in backend need an explicit `chore: merge ...` message.
+- **A person's name interpolated into translated copy is not bidi-isolated (found 2026-11-22, asm-report-views review).** `Booking for {{name}}`, `Teacher: {{name}}`, `Session reports for {{name}}` and their Arabic forms drop the name in raw, so a name in the other script that starts or ends with punctuation or digits ("Omar (Abu Ali)" in the Arabic UI) can reorder the line around it. asm-report-views isolates only its own detail header (U+2068…U+2069). A fix is one helper applied to every `{{name}}` value, plus test strings that name the isolates.
 - **`.github/scripts/check-security-headers.sh` line 41 dies silently if the Dockerfile is missing**: `sed ... | head -n 1` under pipefail exits rc=2 with no message instead of printing "no nginx image ... found in the Dockerfile". Found 2026-11-22 by rch-mkt-foundation review fixes.
 - **A returning Arabic visitor sees the English home for a moment (found 2026-11-22,
   rch-mkt-foundation).** The marketing site is static, so `/` redirects to `/ar/` in the browser
@@ -422,9 +441,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`SessionAdmin` still lets staff edit `status`.** Moving a closed lesson back to `scheduled`
   in the admin now violates `session_outcome_only_when_completed` and returns a 500 rather
   than a form error. Found 2026-10-18 by ana-session-outcomes.
-- **The allauth confirmation email greets "Hello from !"** — the site name is empty, so the
-  greeting has nothing after "from". Seen in the first real e2e inbox mail. Found 2026-10-18 by
-  ntf-mail-e2e-harness.
 - **`dashboard/public/icons.svg` is dead.** It is Vite's template sprite of social icons and
   nothing references it (seen in `rch-pwa-manifest-head`). It ships in every build. Delete it
   in a unit that already touches `public/`.
@@ -793,10 +809,6 @@ None blocks the phase; each was reviewed and consciously deferred.
 
 **The rest:**
 
-- **A future `end_assignment` will strand an ACTIVE slot.** Generation filters on an ACTIVE
-  assignment, so an ended one stops generating — but its slot stays ACTIVE and keeps the teacher's
-  time blocked by `unique_active_teacher_slot` forever. Unreachable today (nothing writes
-  `TeacherAssignment.Status.ENDED`); a trap for whoever adds that path.
 - **The concurrent-claim 409 is reasoned, not tested.** The delivered test is sequential; the lock
   argument is sound, but nothing would catch `select_for_update` being removed. Same shape as C1's
   untested accept race — both want a `TransactionTestCase` with two threads.
@@ -824,6 +836,19 @@ None blocks the phase; each was reviewed and consciously deferred.
 
 Logged 2026-09-05 from C1's task reviews and its final whole-branch review. None blocks the
 phase; each was reviewed and consciously deferred rather than missed.
+
+**Spotted by ntf-matching-notifications (2026-11-22):**
+
+- **The stale-request staff alert does not run on its own yet.** `scheduling.tasks.sweep_match_requests`
+  shipped without a beat entry, because the blue-green rule deploys a task name one release before
+  anything enqueues it. The follow-up pin bump adds `scheduling-sweep-match-requests` to
+  `CELERY_BEAT_SCHEDULE` (daily, `crontab(hour="5", minute="11")`), after which the 72-hour alert to
+  staff is automatic. Until then it runs by hand:
+  `python manage.py shell -c "from kaleem.scheduling.tasks import sweep_match_requests; sweep_match_requests()"`.
+- **A teacher who becomes eligible after a request opens is not emailed.** The notice goes out once,
+  when the reconciler opens the request. A teacher who later adds the subject or availability sees the
+  request in their inbox (offers are computed on read) but gets no email. Fixing it needs a per-teacher
+  trigger on a subject or availability change, which is its own unit.
 
 **Worth doing sooner than the rest:**
 
@@ -984,7 +1009,7 @@ proves; all are robustness of an unattended job.
   subscription table with its own personal-data hooks, the sender and a settings opt-in).
   Kinds opt into push explicitly (`DEFAULT_CHANNELS` omits it), so nothing logs an error
   until a producer asks for push.
-- Email security alerts dispatch via `send_email_message.delay(...)` *inside*
+- Email security alerts dispatch via `emails.queue_email` (`send_templated_email.delay(...)`) *inside*
   `@transaction.atomic` (`identity.services.add_email_address` / `set_primary_email`). In
   prod the worker can pick the task up before commit. The clean fix is
   `transaction.on_commit(...)`, but that breaks pytest-django's non-committing test
@@ -1008,14 +1033,11 @@ proves; all are robustness of an unattended job.
 
 ### Dashboard
 
-- **`ClaimSlotCard.formatSlot` shows a standing weekly time at the viewer's WINTER offset
-  all year.** It formats the slot from an anchor instant on 6 Jan 2024
-  (`dashboard/src/features/booking/components/ClaimSlotCard.tsx`, `KALEEM_WEEK_ANCHOR_UTC`),
-  so in summer it disagrees with the Schedule page, which formats each lesson's real
-  instant. Checked with Node on 2026-11-22: a 17:00Z slot reads "Saturday 5:00 PM" in London
-  where the 4 July 2026 lesson is at 6:00 PM; Cairo and New York are off by one hour the
-  same way. Belongs to `lb-recurring-dst-anchoring`, which owns the dashboard side of the
-  decision in `docs/superpowers/specs/2026-11-22-lb-recurring-dst-spike-design.md`.
+- ~~**`ClaimSlotCard.formatSlot` shows a standing weekly time at the viewer's WINTER offset
+  all year.**~~ **FIXED 2026-11-22** (`lb-recurring-dst-anchoring`, ADR-0071). The label is
+  now the next real occurrence in the viewer's zone, so it agrees with the Schedule page in
+  every season, and the card warns in the week before a clock change. Pinned by
+  `weekly-time-dst.spec.ts` (e2e) and the `ClaimSlotCard` tests.
 - ~~**The touch-target sweep does not model SC 2.5.8's *inline* exception.**~~ **FIXED
   2026-09-13** (dashboard #65) — and the fix reversed the finding. The sweep now implements
   the exception structurally (inline-level, with non-target text in the parent), then was
@@ -1218,6 +1240,16 @@ proves; all are robustness of an unattended job.
   service worker unit measured +1,934 bytes against `main`, of which the bundler's extra shared
   chunks were about two thirds. The next unit that adds to the entry graph should expect to pay for
   it by moving something out, not by raising the budget.
+
+- **`seed_e2e_booking_notices` cannot clear the notices an earlier run wrote.** Scheduling may not
+  import `notifications.models`, and `notifications.services` has no "delete one user's notices"
+  call, so a long-lived development database keeps every earlier run's notices in the teacher's
+  bell. CI starts empty, and `booking-notices.spec.ts` finds its notice by title, so nothing fails;
+  it only means the "bell keeps it" step proves less on a reused database.
+
+- **The "weekly time booked" email says "Your weekly session", to the teacher and parents too.**
+  It is the owner-approved copy, written for the student. A teacher or parent reads it as about
+  themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
 
 - **msg-moderation's two cleanup tasks have no beat entry yet.** `messaging.blank_unsent_messages`
   (unsent bodies, 30 days) and `messaging.purge_moderation_records` (reports and suspensions,

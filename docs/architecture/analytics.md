@@ -1,10 +1,12 @@
 # Analytics
 
-**Status:** foundation shipped by `ana-foundation` (2026-11-22). The module holds a boundary,
-a write guard and an empty public API. It has no model, no migration, no route, no cache and
-no event subscriber; the three role dashboards and the staff overview add the first services.
+**Status:** foundation shipped by `ana-foundation` (2026-11-22), the staff overview added by
+`adm-overview`. The module holds a boundary, a write guard, one public read
+(`get_admin_overview`) and one route. It has no model, no migration, no cache and no event
+subscriber; the three role dashboards add the next services.
 
-Spec: `docs/superpowers/specs/2026-11-22-ana-foundation-design.md`. Decision: ADR-0070.
+Specs: `docs/superpowers/specs/2026-11-22-ana-foundation-design.md`,
+`docs/superpowers/specs/2026-11-22-adm-overview-design.md`. Decision: ADR-0070.
 
 ## What it is for
 
@@ -20,7 +22,10 @@ Boundary rule 3: it **only reads**, and never writes to another module.
 | 2 | Services-only test (`analytics/tests/test_boundaries.py`) | Any import from non-test analytics code to `kaleem.<module>.<anything but services>`, the bare package included. `kaleem.platform` and analytics itself are open | grimp, on the graph `lint-imports` builds |
 | 3 | Write guard (`analytics/readonly.py`) | A write made anywhere beneath an analytics call, including by another module's service that analytics called | runtime |
 
-The identity-models mirror contract stays. No module may import analytics, and each module's
+The identity-models mirror contract stays. Both contracts carry an `ignore_imports` line for
+`kaleem.analytics.tests.*` (identity's and curriculum's models), as other modules' contracts do:
+the overview's tests build users, profiles and a lesson as fixtures. Non-test code is still bound
+to `<module>.services` by the services-only test. No module may import analytics, and each module's
 own contract already forbids it.
 
 **Import form.** grimp records `from kaleem.scheduling import services` as an import of
@@ -52,9 +57,39 @@ token added with a test, never a bypass.
 
 ## The public API: `kaleem.analytics.services`
 
-`__all__ = []` today. **Every name later added must be a `@read_only` function**:
+`__all__ = ["get_admin_overview"]`. **Every name added must be a `@read_only` function**:
 `tests/test_services_contract.py` fails on one that is not. A new dashboard unit adds a
 service, decorates it, lists it in `__all__`, and mounts a section (below).
+
+## The staff overview (`adm-overview`)
+
+`get_admin_overview(*, now=None) -> AdminOverview` returns a frozen dataclass of five counts,
+each one global and measured at `now` (default: the present). It reads `scheduling`,
+`assessment` and `billing` through `services` only, the edges ADR-0070 opened.
+
+| Field | Counts | Source |
+| --- | --- | --- |
+| `open_match_requests` | `MatchRequest` rows with status `open` | `scheduling.staff_queue_counts` |
+| `open_absence_reports` | `TeacherAbsenceReport` rows with status `open` | `scheduling.staff_queue_counts` |
+| `unclosed_lessons` | lessons still `scheduled` whose window has ended (`starts_at + 7d <= now`) | `scheduling.staff_queue_counts` |
+| `unreported_lessons` | lessons `held`, window still open, with no `SessionReport` | `scheduling.held_session_ids_in_window` minus `assessment.reported_session_ids` |
+| `open_billing_incidents` | `BillingIncident` rows with `resolved_at` null | `billing.count_open_incidents` |
+
+- **Unreported is the teacher's open work, counted across all teachers.** A held lesson whose
+  window has ended can no longer get a report, and counting those would take a lifetime join
+  across two modules. The query count is 6 with at least one held lesson and 5 with none (Django
+  sends no query for an empty `__in`); tests pin both.
+- **The open-request count can run behind `/staff/matching`.** That page reconciles requests
+  (a write) before it lists them; analytics may not write, so it counts what the last
+  reconcile opened. It catches up on the next load of Home.
+- **Route:** `GET /api/v1/analytics/staff/overview/`, `IsStaff`, mounted on
+  `config.api_router`. A non-staff or signed-out caller gets 403 with the platform
+  `error_code`. The serializer lists the five fields by hand, so a field added to the service
+  reaches the wire only on purpose.
+- **No `StaffRead` row is written.** ADR-0069 section 2: a read that returns nobody's data has
+  no subject, and `record` refuses an empty subject list. The pages the tiles link to keep
+  their own audit.
+- **Personal data:** none. The response is five integers; nothing is stored.
 
 ## Personal data
 
@@ -75,9 +110,14 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
   section that claims it. A section with nothing to show is left out.
 - **Mounting a dashboard:** set that profile's `Panel` (`ComponentType<{ me: Me }>`). It
   renders first, full width, inside its section.
-- **Mounting the staff overview:** append `{ id: "staff", titleKey, shows: (me) => me.is_staff
-  === true, Panel }`. Until then staff see only Shortcuts, and no Staff tile (the nav entry
-  from `adm-staff-shell` stays in the sidebar).
+- **The staff overview is mounted:** the last entry is `{ id: "staff", titleKey:
+  "home.sections.staff", shows: (me) => me.is_staff === true, Panel: StaffOverviewPanel }`.
+  It is appended last, so it claims no Shortcuts tile. Only a literal `true` shows it, so a
+  bundle talking to an older API fails closed. Its copy is the lazy `staffOverview` namespace,
+  which the Home route's loader fetches for staff only. Two of its five tiles link:
+  Waiting students to `/staff/matching`, Teacher no-show reports to `/staff/absence-reports`.
+  Billing incidents live in Django admin and the two lesson counts have no staff page, so those
+  tiles are not links.
 - Headings: the page `h1`, each section an `h2` (`aria-labelledby`), lead cards and tiles `h3`
   (`BentoTile` takes `as`; its default stays `h2`, so `/design-preview` is unchanged).
 - `/insights` no longer exists. Its route, page, nav item and locale keys are gone, and a
@@ -85,7 +125,9 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
 
 ## Tests
 
-`analytics/tests/`: `test_readonly.py` (the guard: passes a `SELECT` and a savepoint; refuses
+`analytics/tests/`: `test_admin_overview.py` (each count at its boundary, the query counts),
+`test_staff_overview_api.py` (the five keys, 403 for a teacher, a parent and a signed-out visitor,
+no `StaffRead` row), `test_readonly.py` (the guard: passes a `SELECT` and a savepoint; refuses
 `INSERT`, `UPDATE`, `DELETE`, DDL, every row lock and a second statement; removed on exit
 whether the body returns or raises), `test_services_contract.py`, `test_boundaries.py` (a
 hand-built graph pins what the checker reports and allows; the real graph must be clean).
