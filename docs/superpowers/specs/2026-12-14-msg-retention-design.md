@@ -72,6 +72,9 @@ plus `chat.last_message_at` and `chat.created_at` in every case.
      already gone and is skipped;
    - delete the `Chat`. The cascade takes its memberships, messages, attachment rows and any
      reports left from more than 12 months ago (`MessagingSuspension.report` is `SET_NULL`).
+   - only the hold is re-checked under the lock. If a teaching link starts again between the
+     scan and the delete, the old chat (already due at scan time) is still deleted and the next
+     message opens a new one; accepted.
 4. If content raises `StorageNotConfigured`, that chat's transaction rolls back and it is
    skipped and retried the next night: a message row is never deleted while its file stays
    stored. Each skip is logged with the chat id only.

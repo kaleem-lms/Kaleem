@@ -86,7 +86,7 @@ its beat entry (blue-green rule).
   `parent_teacher` candidates. Bounded and nightly; no new identity API in this unit.
 - **A link restarting during the run.** If an assignment is re-created between the scan and the
   delete with no message posted yet, the old chat is deleted and the next message opens a new
-  one. The old history was due at scan time. Accepted, noted in the spec.
+  one. The old history was due at scan time. Accepted, noted in the spec (What the job does, step 3).
 - **Storage not configured on staging** (credentials deferred): attachments cannot exist
   there, so nothing is skipped; the skip path is covered by the `not_configured` fixture.
 - **Wrong deletion is irreversible.** Mitigated by the activity floor, the hold re-check under a
