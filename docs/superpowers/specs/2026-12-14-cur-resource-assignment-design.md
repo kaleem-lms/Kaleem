@@ -2,7 +2,7 @@
 name: cur-resource-assignment
 phase: v1 (wave 4, content stream)
 modules: [content, dashboard (resources, shell)]
-status: draft
+status: approved
 created: 2026-12-14
 closed: null
 ---
@@ -262,7 +262,7 @@ filesystem), a teacher change (backend test over the port), and any browser but 
 
 ## Open questions
 
-For the owner (`dec-spec-approval`). Each has a recommendation; the unit builds the
+**Approved 2026-12-14: all six as recommended.** For the owner (`dec-spec-approval`). Each has a recommendation; the unit builds the
 recommendation unless told otherwise.
 
 1. **Where students and parents see resources:** on the existing `/resources` page, with
