@@ -179,6 +179,16 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
+- **Counsel has not reviewed the moderation retention and erasure rules (msg-moderation, owner
+  question Q5).** Staff may read a chat while it has an open report (every read audited,
+  ADR-0069), reports and their text snapshots are kept 12 months after resolution, a reported
+  chat is held from the messaging purge for as long, and erasing an account is refused while an
+  open report names it as the reported person. The legal basis for each is for counsel to
+  confirm together with the privacy texts (`msg-privacy-docs`, `hg-counsel-review`). Legal work
+  is deferred by the owner, so the unit ships without it; **before real users**, counsel's answer
+  is recorded here. If counsel rejects the erasure refusal, the contained change is
+  `messaging/personal_data_reports.py::erase_reports`: keep the reports and blank only the
+  person's notes.
 - **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
   2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
   DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
@@ -1234,6 +1244,14 @@ proves; all are robustness of an unattended job.
 - **The "weekly time booked" email says "Your weekly session", to the teacher and parents too.**
   It is the owner-approved copy, written for the student. A teacher or parent reads it as about
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
+
+- **msg-moderation's two cleanup tasks have no beat entry yet.** `messaging.blank_unsent_messages`
+  (unsent bodies, 30 days) and `messaging.purge_moderation_records` (reports and suspensions,
+  12 months) ship in the unit's release; their `CELERY_BEAT_SCHEDULE` entries follow in the next
+  release (branch `feat/msg-moderation-beat`), because a new task name must be deployed one
+  release before anything enqueues it (ADR-0069's blue-green rule). Until the entries land,
+  unsent bodies stay in the table past 30 days (hidden from members either way) and nothing is
+  purged.
 
 ## Known-good gotchas (not bugs — read before panicking)
 
