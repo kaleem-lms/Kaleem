@@ -63,7 +63,8 @@ changes anything.
   once. Nothing asks first and nothing is kept. `content` cannot see curriculum's links
   (ADR-0049), so a link whose resource no longer resolves is dropped from every read and
   pruned on the lesson's next resource write. The library's Delete confirmation gains "It
-  is also removed from any lesson it is on."
+  is also taken off anything it is attached to." (the terminology guard keeps the noun
+  "lesson" out of the `resources` catalogue, so the sentence does not name it)
 - **The teacher deletes a lesson, unit or course**: its links go with it (cascade). The
   resources stay in the library.
 - **The lesson is withdrawn from a student**: the student loses its resources with it.
@@ -168,8 +169,8 @@ teacher, not per lesson.
   other builder mutations do. A 404 or 409 refetches the course.
 - `StudentLessons`' `LessonItem` renders a `LessonResourceList` beside the body. Download
   calls the new endpoint and navigates to the returned URL, as `ResourceRow` does.
-- The library's `DeleteResourceDialog` body gains the "also removed from any lesson"
-  sentence.
+- The library's `DeleteResourceDialog` body gains the "taken off anything it is
+  attached to" sentence.
 - `schemas.ts`: a `LessonResource` type; `Lesson` gains `resources`.
 - Copy: new keys in `src/locales/{en,ar}/curriculum.json` and one in `resources.json`.
   Arabic goes to `hg-arabic-review` (deferred, owed).

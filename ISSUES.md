@@ -338,6 +338,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Arabic word for "resource" differs between backend and dashboard (found 2026-12-14, cur-lesson-resources).** The backend catalogs say الموارد ("manage resources", the 500-resource limit, "Resource not found."), the dashboard's `resources.json` and `curriculum.json` say المصادر. Pick one at the Arabic review (`hg-arabic-review`) and make both agree.
 - **marketing pins `css-what` up with a pnpm override (found 2026-12-14).** Three moderate advisories reached production deps only through `astro > svgo`, and `pnpm audit --prod` turned every meta PR red. The override in `marketing/pnpm-workspace.yaml` comes out once svgo depends on css-what 8.1.0 or later itself.
 - **Flaky billing export test (found 2026-12-06).** `kaleem/billing/tests/test_personal_data.py::test_a_staff_users_own_run_actions_are_exported` asserts `"99" not in json.dumps(...)`. That fails whenever a timestamp's microseconds contain 99. Use a distinctive id, as the earnings-export fix did.
 - **Flaky e2e: `e2e/staff-teachers.spec.ts` "staff create a teacher" (found 2026-12-06).** It failed once in CI and passed on retry. Cause not yet known.
