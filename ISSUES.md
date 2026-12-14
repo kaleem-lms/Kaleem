@@ -348,14 +348,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
 - **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
 
-- **`msg-retention`'s purge must also delete a message's attachment.** `msg-attachments` stores a
-  photo or PDF with its message (`messaging.MessageAttachment`, content's upload id as a plain
-  integer). An unsend (`msg-moderation`) and an author's erasure already remove it; the retention
-  purge will not unless it calls `content.services.delete_upload(upload_id)` for each attachment in
-  the same transaction as the message (its object goes after commit). Otherwise the file stays
-  stored, counted against the sender's 1 GiB, and reachable by a signed URL only through a message
-  that no longer exists.
-
 - **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
 
 - **The router's default not-found page is not translated.** Any unknown URL, and now the

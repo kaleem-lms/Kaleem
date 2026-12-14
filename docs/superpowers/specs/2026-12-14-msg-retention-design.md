@@ -59,7 +59,7 @@ plus `chat.last_message_at` and `chat.created_at` in every case.
 
 `messaging.tasks.purge_expired_chats` → `services.purge_expired_chats(now=None) -> int`.
 
-1. Candidates: chats whose `Coalesce(last_message_at, created_at)` is at least 365 days old,
+1. Candidates: chats whose `Greatest(created_at, last_message_at)` is at least 365 days old,
    not in the hold set, walked by ascending id in batches of `RETENTION_BATCH_SIZE` (a keyset
    on id, because a candidate that turns out not due still matches the filter).
 2. Per batch, gather link ends in a fixed number of queries: one scheduling read for every

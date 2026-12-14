@@ -32,7 +32,7 @@ its beat entry (blue-green rule).
    status, which is exactly the null-`ended_at` fallback case. Cover every row of the spec's
    "Clock" test plan through `services.purge_expired_chats(now=...)` with fixed instants
    (365 days exactly is due; one second inside is not). Implement the private helpers in
-   `services.py`: candidates (`Coalesce(last_message_at, created_at) <= cutoff`, excluding the
+   `services.py`: candidates (`Greatest(created_at, last_message_at) <= cutoff`, excluding the
    hold set, keyset by id), then per-batch link ends (one `link_ends` call, one
    `ChatMembership` query for group seats, `identity_services.get_children` once per distinct
    parent).
