@@ -1,12 +1,14 @@
 # Analytics
 
 **Status:** foundation shipped by `ana-foundation` (2026-11-22), the staff overview added by
-`adm-overview`. The module holds a boundary, a write guard, one public read
-(`get_admin_overview`) and one route. It has no model, no migration, no cache and no event
-subscriber; the three role dashboards add the next services.
+`adm-overview`, the student's Home read by `ana-student-dashboard`. The module holds a
+boundary, a write guard, two public reads (`get_admin_overview`, `get_student_dashboard`) and
+two routes. It has no model, no migration, no cache and no event subscriber; the teacher and
+parent dashboards add the next services.
 
 Specs: `docs/superpowers/specs/2026-11-22-ana-foundation-design.md`,
-`docs/superpowers/specs/2026-11-22-adm-overview-design.md`. Decision: ADR-0070.
+`docs/superpowers/specs/2026-11-22-adm-overview-design.md`,
+`docs/superpowers/specs/2026-12-14-ana-student-dashboard-design.md`. Decision: ADR-0070.
 
 ## What it is for
 
@@ -57,7 +59,7 @@ token added with a test, never a bypass.
 
 ## The public API: `kaleem.analytics.services`
 
-`__all__ = ["get_admin_overview"]`. **Every name added must be a `@read_only` function**:
+`__all__ = ["get_admin_overview", "get_student_dashboard"]`. **Every name added must be a `@read_only` function**:
 `tests/test_services_contract.py` fails on one that is not. A new dashboard unit adds a
 service, decorates it, lists it in `__all__`, and mounts a section (below).
 
@@ -91,6 +93,56 @@ each one global and measured at `now` (default: the present). It reads `scheduli
   their own audit.
 - **Personal data:** none. The response is five integers; nothing is stored.
 
+## The student dashboard (`ana-student-dashboard`)
+
+`get_student_dashboard(user, *, now=None) -> StudentDashboard` returns the viewer's own next
+sessions as a student (ids, at most 3, soonest first, a session in progress included) and their
+attendance over the last 12 weeks. The window maths and the counting are in the private
+`analytics/student.py`, pure and database-free; `services.py` gains the wrapper and one
+`__all__` entry.
+
+**The window.** 84 local calendar days, today included. `window_start` is 00:00 on the user's
+own date 83 days before their local today (`User.timezone`, UTC with a warning when the stored
+name is unusable), built through `zoneinfo`, never by subtracting hours. A DST change inside the
+window therefore moves the UTC instant and nothing else, and a midnight that does not exist
+(Santiago) resolves to that date's first instant. Counted: a session that ended in
+`[window_start, now)`.
+
+| Session | Counts as |
+| --- | --- |
+| `outcome = held` | attended |
+| `outcome = student_absent` | missed |
+| `outcome = teacher_absent` | nothing (never the student's absence) |
+| `status = cancelled` | nothing |
+| ended, `outcome` null | not yet recorded (never inferred from null: a close-out by the previous release has none) |
+
+"Attended X of Y" is `Y = attended + missed`; no percentage, so no rounding rule.
+
+- **Reads:** `scheduling.next_sessions(role="student", limit=3)` and
+  `scheduling.session_history(role="student", before=..., limit=100)`, paged by its keyset
+  cursor until a page's oldest row ended before the window or the rows run out. The query count
+  is `1 + pages`, the same for 2 and 30 sessions. `role="student"` is what keeps sessions the
+  user teaches, and their children's, out.
+- **Route:** `GET /api/v1/analytics/student/dashboard/`, authenticated and holding a student
+  profile (`identity.get_student_profile`), else 403 `permission_denied` (signed out:
+  `not_authenticated`); `POST` is 405. The body is `{ next_lesson_ids: [int], attendance:
+  { attended, missed, unrecorded, window_weeks } }`, from a serializer.
+- **Why ids and not sessions.** Join and cancel are decided in scheduling's API layer
+  (`can_join_at`, `may_join`, `may_cancel`, `cancellation_refunds`), which analytics may not
+  import. The panel renders the real `SessionCard` from the `GET scheduling/sessions/` list it
+  shares with `/schedule`, and this route says which of those rows are the viewer's own next
+  ones. An id absent from the list is skipped.
+- **Personal data (ADR-0023):** derived attendance counts of one student, who may be a minor,
+  and the ids of their next three sessions. Not stored; computed per request and held in the
+  browser's React Query memory only. Seen by that student about themself and nobody else: the
+  route answers only for the signed-in user. Parents, teachers and staff get no new view, and
+  per-session chips stay "Completed" for students and parents (owner decision, 2026-12-14).
+- **Copy:** the user-facing noun is *session* (`dec-cur-terminology`; the spec said "lesson").
+  The Arabic is owed to `hg-arabic-review`, deferred to the final pass.
+- **e2e fixture:** `seed_e2e_learning` (scheduling) gives `e2e.learning.student@kaleem.test`
+  twelve sessions directly (no subscription, interest or availability, so the global matching
+  sync never opens a request for it); `e2e.learning.empty@kaleem.test` has none.
+
 ## Personal data
 
 Stores nothing: no model, no cache, no table, so no export or erase hook (ADR-0048) and no new
@@ -108,6 +160,13 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
   student) and the nav items whose `requires` or `requiresAny` names its profile, minus any
   destination an earlier section already showed. A destination appears once, in the first
   section that claims it. A section with nothing to show is left out.
+- **The student panel is mounted:** the `student` entry's `Panel` is `StudentDashboardPanel`
+  (`features/analytics/student/`): two `h3` blocks, Next sessions (the real `SessionCard`s) and
+  Attendance, with one alert and one "Try again" that refetches both reads, skeletons with
+  `aria-busy`, and two empty states. Its copy is the lazy `learning` namespace; the Home loader
+  fetches `learning`, `booking` and `reschedule` (the card's copy) for a student only. The
+  last-report card (`asm-*`) and the streak card (`eng-dashboard-ui`) are reserved: each adds one
+  child after these two blocks.
 - **Mounting a dashboard:** set that profile's `Panel` (`ComponentType<{ me: Me }>`). It
   renders first, full width, inside its section.
 - **The staff overview is mounted:** the last entry is `{ id: "staff", titleKey:
@@ -126,6 +185,9 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
 ## Tests
 
 `analytics/tests/`: `test_admin_overview.py` (each count at its boundary, the query counts),
+`test_student_attendance.py` (the counting table, the window edges, the DST cases against a
+"use now's offset" implementation, the zone fallback), `test_student_dashboard.py` (role
+exclusion, paging past 100, constant query count, the write guard), `test_student_dashboard_api.py`,
 `test_staff_overview_api.py` (the five keys, 403 for a teacher, a parent and a signed-out visitor,
 no `StaffRead` row), `test_readonly.py` (the guard: passes a `SELECT` and a savepoint; refuses
 `INSERT`, `UPDATE`, `DELETE`, DDL, every row lock and a second statement; removed on exit
