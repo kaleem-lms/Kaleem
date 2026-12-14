@@ -2,7 +2,7 @@
 name: ana-teacher-dashboard
 phase: v1 (wave 4, ana stream)
 modules: [analytics, home (dashboard), booking (dashboard, type only)]
-status: draft
+status: approved (owner, 2026-12-14; the three readings below approved as proposed)
 created: 2026-12-14
 closed: null
 ---
@@ -27,8 +27,10 @@ Decisions applied:
 - **`dec-lesson-outcomes`**: the close-out window and outcomes are unchanged. The agenda
   mounts the existing `CloseOutControl`, gated only on the server's `may_complete`.
 
-Human gate **`hg-arabic-review`** is owed for this unit's Arabic copy. It is deferred to the
-owner's final pass and holds this spec's closure, not the build or the merge.
+Human gate **`hg-arabic-review`** is owed for this unit's Arabic copy: the `teacherDashboard`
+catalogue and analytics' first Arabic `.po` are drafts. It is deferred to the owner's final
+pass (owner standing decision, 2026-12) and holds this spec's closure, not the build or the
+merge.
 
 ## User flow
 
@@ -231,7 +233,7 @@ D3 table: a new `analytics` — teacher dashboard row.
 
 ## Open questions
 
-None blocks the build. Readings for the approver:
+None. The owner approved all three readings on 2026-12-14:
 1. **The strip is the next seven days from today**, not the Saturday-to-Friday week, so it
    never shows six past days late in the week.
 2. **Home no longer lists earlier days' lessons to close**; it shows their count and links

@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-14-ana-teacher-dashboard-design.md
-status: draft
+status: in-progress
 ---
 
 Paths use `R=/home/abdulkhalek/Projects/kaleem-worktrees`. Worktrees `${R}/backend-ana-teacher-dashboard`
