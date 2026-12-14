@@ -2,7 +2,7 @@
 name: ana-parent-dashboard
 phase: v1
 modules: [analytics, scheduling, dashboard]
-status: draft
+status: approved
 created: 2026-12-14
 closed: null
 ---
@@ -17,10 +17,10 @@ scheduling reads), both merged. Plan: `docs/superpowers/plans/2026-12-14-ana-par
 
 - `ana-dec-dashboard-placement`: answered 2026-11-22, recommended option. The dashboard is
   the `Panel` of Home's **Family** section. There is no new route.
-- `ana-dec-parent-quota` ("Show lessons left per child?"): **open**. The recommended answer
-  is Yes (BR-06, BR-11), and this spec is written assuming Yes. Everything quota-related is
-  one self-contained piece: the per-child "lessons left" line in step 5 of the plan. If the
-  owner answers No, that line and its tests are dropped and nothing else changes.
+- `ana-dec-parent-quota` ("Show lessons left per child?"): **answered Yes, 2026-12-14**
+  (BR-06, BR-11). The Family panel shows each child's lessons left, read through the
+  existing scheduling quota endpoint as designed below. Everything quota-related is one
+  self-contained piece: the per-child "lessons left" line.
 
 ## Goal
 
@@ -212,4 +212,5 @@ e2e (`e2e/home-family.spec.ts`, budget about 25 s):
 
 ## Open questions
 
-- `ana-dec-parent-quota`: open. Recommended Yes, and this spec assumes Yes.
+- None. `ana-dec-parent-quota` was answered Yes on 2026-12-14, and the owner approved this
+  spec as written the same day.
