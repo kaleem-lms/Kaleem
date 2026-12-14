@@ -117,6 +117,63 @@ linked to the teacher's user id; nothing about students. Kept until the teacher 
 or the account is erased. Seen by the owning teacher only, through the API; not registered
 in the Django admin.
 
+### Lesson resources (cur-lesson-resources)
+
+```mermaid
+erDiagram
+    Lesson ||--o{ LessonResource : "lists"
+    LessonResource }o..|| Resource : "resource_id (no FK, content's table)"
+```
+
+A teacher puts resources from their own library (`content.Resource`) on a lesson, in an
+order they choose. A student who holds the lesson, and that student's parents, read the
+list and download a file or open a link. Spec:
+`docs/superpowers/specs/2026-12-14-cur-lesson-resources-design.md`.
+
+- **LessonResource** (migration `0008_lessonresource`) — `lesson` (CASCADE, `related_name`
+  `resource_links`), `resource_id` (a plain `BigIntegerField`, as
+  `ApplicationDocument.upload_id` is: curriculum never touches content's tables),
+  `position` (0-based, dense), `created_at`. `UniqueConstraint(lesson, resource_id)` and a
+  DEFERRED `UniqueConstraint(lesson, position)`, the builder's reorder pattern.
+- **Services** (`curriculum.services`): `attach_lesson_resource(teacher_id, lesson_id,
+  resource_id)`, `detach_lesson_resource(...)`, `reorder_lesson_resources(teacher_id,
+  lesson_id, resource_ids)` and `lesson_resource_download_url(student_id, lesson_id,
+  resource_id)`. The three writes lock the course row first (the builder's rule), prune the
+  lesson's dead links, then act, and answer with the whole course tree. `_tree` and
+  `get_student_curriculum` carry `resources` on every lesson, in position order.
+- **Reads go through `content.services.get_resources(owner_id, ids)`**, one owner-scoped
+  query. The student view groups by the course's owner, so it costs one content query per
+  distinct teacher and none for a lesson list with no resources, never one per lesson.
+- **Rules.** At most 20 resources per lesson (400 on `resource`, "A lesson can have at most
+  20 resources."). Attaching one already on the lesson is a no-op. A resource that is not
+  the teacher's and one that does not exist are the same 404 "Resource not found.". A
+  reorder whose ids are not exactly the lesson's current set is a 409 and writes nothing.
+- **Deleting a resource** removes it from every lesson at once, with no in-use refusal and
+  no copy kept. `content` cannot see curriculum's links (ADR-0049), so a link whose resource
+  no longer resolves is left out of every read and pruned, with the rest renumbered, on the
+  lesson's next resource write. Dead rows can sit until then; they are invisible and
+  bounded by the per-lesson limit. Deleting a lesson, unit or course drops its links; the
+  resources stay in the library. Withdrawing the lesson from a student takes its resources
+  with it. After a teacher change the student keeps the lesson, so its resources, for as
+  long as the teacher keeps both.
+- **Download.** `GET students/<user id>/lessons/<lesson id>/resources/<resource id>/download/`
+  is for that student or a linked parent (the view); the service then checks that the
+  student holds the lesson and that the link exists, and returns
+  `content.services.resource_download_url(course.owner_id, resource_id)`, made absolute
+  with `request.build_absolute_uri` as content's own download is. A stranger, a lesson not
+  held, a resource not on the lesson, a deleted resource and a link (it has no file) all
+  get the same 404 body.
+- **Personal data (ADR-0023).** Which of a teacher's resources are on which of their
+  lessons, linked to the teacher through the course. Through the link a resource's title,
+  address, file name and file are visible to the students who hold the lesson and to their
+  parents, and a file can contain anything the teacher put in it, so this can be children's
+  data shown to other students. Held until the teacher detaches it, deletes the resource,
+  lesson, unit or course, or their account is erased. Seen by the owning teacher, a student
+  while they hold the lesson, and that student's parents (read only); not in the Django
+  admin. `COURSES_MODELS` gains `curriculum.LessonResource`; the teacher's export lists each
+  lesson's resource ids in order (the resources themselves are in `content.resources`),
+  and erasure is the existing course cascade. A student's export is unchanged.
+
 ### Teacher applications (adm-teacher-application)
 
 Someone who wants to teach applies at the public `/apply`, and staff decide under `/staff`
@@ -301,9 +358,13 @@ All under `/api/v1/curriculum/`, mounted through `config.api_router` (ADR-0029).
 | `GET` `POST` | `courses/<id>/assignments/` | the owning teacher; `POST {lessons, students}` assigns, both answer with the roster |
 | `POST` | `courses/<id>/assignments/withdraw/` | the owning teacher; `{lessons, students}`, answers with the roster |
 | `PUT` `DELETE` | `lessons/<id>/completion/` | the student acting on their own row: `PUT` answers 200 `{lesson, completed_at}`, `DELETE` 204, both idempotent. Anyone who does not hold the lesson, a parent included, and an unknown id get the same 404 "Lesson not found."; `GET` is 405 |
+| `POST` | `lessons/<id>/resources/` | the owning teacher; `{resource: id}`, answers with the course tree |
+| `DELETE` | `lessons/<id>/resources/<resource id>/` | the owning teacher; one not on the lesson changes nothing |
+| `PUT` | `lessons/<id>/resource-order/` | the owning teacher; `{resources: [id]}`, exactly the current set or 409 |
+| `GET` | `students/<user id>/lessons/<lesson id>/resources/<resource id>/download/` | that student, or a linked parent; `{url}`, absolute. Every other case is one 404 "Resource not found." |
 | `GET` | `students/<user id>/lessons/` | that student, or a parent linked to them (`identity.services.is_parent_of`); anyone else, and an unknown id, get the same 404 "Student not found." No write verbs |
 
-Every mutation except a course delete (204) answers with the whole course tree; order is
+Lessons in the course tree and in the lessons view carry `resources: [{id, kind, title, url, file: {name, content_type, size} | null}]`. Every mutation except a course delete (204) answers with the whole course tree; order is
 the array order and positions are not exposed. "Teacher" means a teacher *profile*, so an
 account that is also a student can build. A course that is not yours and one that does not
 exist return the same 404.
@@ -322,7 +383,8 @@ touch.
 `kaleem/curriculum/personal_data.py` registers three hook sets from `CurriculumConfig.ready()`
 (ADR-0048), each with an export and an erase hook: `curriculum.courses`,
 `curriculum.lesson_assignments` and `curriculum.subjects`. The courses export is the teacher's
-course trees in the order they built them, with ISO dates; its erase deletes the teacher's
+course trees in the order they built them, with ISO dates and each lesson's resource ids in
+order; its erase deletes the teacher's
 courses, and keeps its cascade on purpose: erasing a teacher removes their students' lessons too
 (decided with cur-lesson-assignment). The assignments export is a student's lessons as course,
 unit and lesson titles with the date assigned and the date done, or null (the lesson text is
@@ -332,7 +394,9 @@ alone, so curriculum is no longer in the coverage guard's `PENDING_ERASE`.
 
 `seed_e2e_curriculum` (listed in `config/e2e_seeds.txt` after `seed_e2e_matching`) deletes
 `e2e.teacher@kaleem.test`'s courses and rebuilds "E2E Course" through the services: Unit 1
-with Lesson A, B and C, and an empty Unit 2. It adds no `TeacherSubject` row, so matching
+with Lesson A, B and C, and an empty Unit 2. It also empties that teacher's resource library
+through `content.services` (the lesson-resource e2e spec fills it through the UI), and leaves
+every other teacher's resources alone. It adds no `TeacherSubject` row, so matching
 state is unaffected, and it refuses `DEBUG=False`. Deleting the courses cascades to any
 assignment, so a re-run leaves `e2e.booked` holding no lessons, which is what the assignment
 e2e flows start from.
@@ -349,9 +413,13 @@ plus the `AUTH_USER_MODEL` string. Three import-linter contracts hold it there:
 - `curriculum does not reach past content's public API` — the same shape for
   `kaleem.content.models`.
 
-The `content` edge is allowed by ADR-0049 and nothing uses it yet; cur-lesson-resources
-creates it. Scheduling's contract ignores that one import (`curriculum → content.services`)
-so the transitive rule does not turn it red.
+The `content` edge is allowed by ADR-0049. Teacher applications use it for their files, and
+cur-lesson-resources reads resources through it (`get_resources`, `resource_download_url`;
+the e2e seed also calls `list_resources` and `delete_resource`). Scheduling's contract
+ignores that one import (`curriculum → content.services`) so the transitive rule does not
+turn it red; the `unmatched_ignore_imports_alerting = "warn"` that waited for the edge is
+gone, so a future change that removes the edge turns the contract red instead of silently
+passing.
 
 **`curriculum` never imports `scheduling`** (`scheduling → curriculum` exists, ADR-0033, and
 the reverse would be a cycle). "Does this teacher teach this student?" is answered by the
@@ -385,15 +453,32 @@ section below the units: each current student with their count, opening to their
 course marked "Done on <date>" or "Not done yet". It reads the roster the assign dialog already
 fetches, so it adds no endpoint.
 
+Each lesson row in the builder has a **Resources** button ("Resources for <lesson>", with the
+count when some are attached) opening `LessonResourcesDialog`: the resources on the lesson in
+order, each with move up, move down (buttons only, SC 2.5.7) and Remove, then "Add from your
+library" with the teacher's other resources. Every change saves at once and announces
+"Resources updated"; Add stops at 20 with the reason attached to the control. The library
+comes from the resources feature's own `useResources`. A student or parent opening a lesson
+sees "Resources" under its text, a Download button for a file and an Open link
+(`rel="noopener noreferrer"`, `http`/`https` only) for a link, and nothing that changes
+anything. The library's delete confirmation says the resource is also taken off anything it is
+attached to (worded without the noun "lesson", which the terminology guard keeps out of the
+`resources` catalogue).
+
 ## Deliberately not here
 
 - **Matching.** No `TeacherAssignment`, no ranking. Phase C1.
 - **Booking, sessions, quota, video.** Phases C2 and C3.
 - **Points, badges or an event for a completed lesson** (`eng-more-sources`), a teacher or
   parent marking a lesson done, a history of marks, and notifying the teacher.
-- **Lesson resources,** moving a lesson to another unit, assigning
+- **Resources on a unit or a course, uploading from the builder, per-student resources**
+  (`cur-resource-assignment`), copying a resource so it survives its deletion, a "used in"
+  view in the library, refusing to delete an attached resource, takedown and hidden
+  resources (`cur-content-moderation`), and telling students of a new attachment
+  (`cur-assignment-notifications`).
+- Moving a lesson to another unit, assigning
   a whole course in one action, due dates, assigning to a group, and sharing, duplicating or
-  publishing a course. Later units (cur-lesson-resources) build on
+  publishing a course. Later units build on
   these tables.
 - **Notifications about an assignment.** cur-assignment-notifications.
 - **Subject proficiency or level** (beginner vs advanced Arabic). A matching refinement; C1
