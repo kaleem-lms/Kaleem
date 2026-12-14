@@ -69,7 +69,7 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
    `seed_e2e_close_out` uses, then the spec's 12 lessons created directly, with the
    generated ones removed. Append `seed_e2e_learning` to `config/e2e_seeds.txt`.
 
-5. [ ] **Backend full gate:** `_tools/backend-gate.sh <wt>` (migrate, makemigrations
+5. [x] **Backend full gate:** `_tools/backend-gate.sh <wt>` (migrate, makemigrations
    --check, pytest with coverage, ruff, format, lint-imports). Add one `ISSUES.md` line
    (meta) for the duplicated `zone_for`.
 
@@ -101,12 +101,12 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
    `reflow.spec.ts` still pass for `/` as the base student (the panel now renders there).
    Optional local run in an e2e slot; CI is the authority.
 
-10. [ ] **Dashboard full gate:** `_tools/dashboard-gate.sh <wt>` (tsc, lint, coverage,
+10. [x] **Dashboard full gate:** `_tools/dashboard-gate.sh <wt>` (tsc, lint, coverage,
     build, built-CSS check, bundle budget).
 
 ### Hand-back
 
-11. [ ] Merge `origin/main` into each feature branch (never rebase), re-run both full
+11. [x] Merge `origin/main` into each feature branch (never rebase), re-run both full
     gates, then the runbook section 3 checks: clean tree, `gitleaks-range.sh` CLEAN, no
     floor touched. Commit with explicit paths, `PIP_CONFIG_FILE=/dev/null`. Hand-back
     block names the mutation checks from steps 1 and 2.
