@@ -393,7 +393,10 @@ jobs:
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 25, not 15: setup is normally ~3 min and the tests ~5, but a slow Playwright browser
+    # download (519 s on 2026-12-14) once used most of 15 and cancelled a green shard.
+    # This is a job ceiling, not a quality gate; Playwright's own globalTimeout is unchanged.
+    timeout-minutes: 25
     needs: triage
     strategy:
       fail-fast: false
