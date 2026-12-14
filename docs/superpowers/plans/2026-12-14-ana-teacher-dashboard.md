@@ -102,9 +102,10 @@ no ADR, no floor edit, no dependency change. Merge `origin/main` (never rebase) 
 
 ### Meta
 
-15. [x] `docs/architecture/analytics.md`: the new read and endpoint. `CLAUDE.md` D3 table: an
-    `analytics` — teacher dashboard row (1 new flow, close-out flow 3 rewritten). Commit:
-    `docs: teacher dashboard architecture and D3 row`.
+15. [x] `docs/architecture/analytics.md`: the new read and endpoint (committed). The
+    `CLAUDE.md` D3 table row (`analytics` — teacher dashboard: 1 new flow, close-out flow 3
+    rewritten) is handed to the conductor in the hand-back, and `CLAUDE.md` is not edited
+    on this branch.
 
 16. [ ] Merge `origin/main` into each feature branch, re-run both full gates, hand back.
 
