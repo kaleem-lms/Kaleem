@@ -64,7 +64,8 @@ be changed. No children and no student profile: "Link a child to see their resou
 linking to `/family`.
 
 A teacher who is also a student or parent sees their library first, then the assigned view
-under it (as `/curriculum` does).
+under it (as `/curriculum` does). In that stacked case the student's own heading reads "Shared with you" (an `h2`), because
+the library's list heading already says "Your resources".
 
 **After a teacher change** (the teaching link ends): the student keeps every resource they
 hold and can still download it. The former teacher no longer lists that student and can
