@@ -81,3 +81,19 @@ Bad / costs:
   the row says who was shown, not which of them the staff member then opened.
 - The daily purge only starts once its beat entry lands in the follow-up release.
 - No screen reads the log in v1.
+
+## Amendment 2026-12-06: reads of people with no account
+
+`adm-teacher-application` has staff read an applicant's CV, answers and email before any user
+exists, so decision 1 (a read names user ids) cannot name them, and a second audit table is
+what this ADR rejected. `StaffRead` gains `subject_refs`, an array of
+`"<app_label>.<model>:<id>"` strings (additive migration, GIN index, default empty).
+
+- `record(actor_id, action, subject_user_ids, *, subject_refs=())` requires at least one of
+  the two, so a read that names nobody still writes no row, and refuses a malformed ref.
+- `forget_refs(refs)` deletes every row naming one of them. Erasing a person deletes the rows
+  that name them (decision 5); for someone with no account that is the consumer's erase path,
+  not the user-keyed registry. The 12-month purge already covers these rows.
+- Rows still hold ids, an action and a time only: a ref names a record, never a person.
+- Once an applicant becomes a user, the staff read names the user id as well, so the person's
+  own export and erasure (decision 5) find it.
