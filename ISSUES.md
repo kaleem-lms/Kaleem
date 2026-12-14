@@ -338,6 +338,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Home's Next sessions cards show only the time (found 2026-12-14, ana-student-dashboard review).** On /schedule the cards sit under day headings; on Home there are none, so a sighted student sees "10:00" with no date (the date is only in the Join and cancel labels). Show the date on the card when it is not under a day heading.
+
+- **`zone_for` exists twice.** `analytics/student.py` carries a six-line copy of
+  `engagement/streaks.py`'s "the user's zone, or UTC with a warning", because analytics may
+  not import engagement internals. If a third caller appears, move it to `platform`. Found
+  2026-12-14 by ana-student-dashboard.
+
 - **marketing pins `css-what` up with a pnpm override (found 2026-12-14).** Three moderate advisories reached production deps only through `astro > svgo`, and `pnpm audit --prod` turned every meta PR red. The override in `marketing/pnpm-workspace.yaml` comes out once svgo depends on css-what 8.1.0 or later itself.
 - **Flaky billing export test (found 2026-12-06).** `kaleem/billing/tests/test_personal_data.py::test_a_staff_users_own_run_actions_are_exported` asserts `"99" not in json.dumps(...)`. That fails whenever a timestamp's microseconds contain 99. Use a distinctive id, as the earnings-export fix did.
 - **Flaky e2e: `e2e/staff-teachers.spec.ts` "staff create a teacher" (found 2026-12-06).** It failed once in CI and passed on retry. Cause not yet known.
