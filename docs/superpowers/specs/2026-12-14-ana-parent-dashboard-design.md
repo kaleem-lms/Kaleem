@@ -58,6 +58,12 @@ Parents get **no Join control**. A parent is not a party to the call. The panel 
 5. Loading: the list is `aria-busy` with skeleton cards, and the spinner label is read to
    assistive technology only.
 
+**Wording.** The spec's prose says "lesson" and "lessons left". The shipped copy says
+"session" and "sessions left" (`dec-cur-terminology`: a booked occurrence is a session
+everywhere a user meets one, and `src/locales/terminology.test.ts` fails on the English
+noun in any feature catalogue but curriculum's). The quota text now reads the same as the
+schedule's own quota badge.
+
 ## Data model delta
 
 None. No table, no field, no migration, and nothing cached. Each request computes the
