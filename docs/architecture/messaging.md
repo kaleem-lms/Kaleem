@@ -8,11 +8,12 @@ The dashboard polls (ADR-0050); nothing here holds a socket.
 A change to the module updates the section it touches in the same PR. **Group chats** were
 added by `msg-group-chats` (2026-11-22) in two releases: migration `0002_group_chats` and the
 read path, then the create and manage endpoints. Spec: `2026-11-22-msg-group-chats-design.md`.
-The moderation added by `msg-moderation` (2026-11-22) has its own section below.
+The moderation added by `msg-moderation` (2026-11-22) and the attachments added by
+`msg-attachments` (2026-11-22) each have their own section below.
 
 Spec: `2026-10-18-msg-core-backend-design.md` · ADRs: 0023 (personal data), 0048 (export and
 erase hooks), 0050 (chat transport), 0055 (the messaging to scheduling edge), 0072 (group
-chats without a class entity). Product
+chats without a class entity), 0074 (the messaging to content edge). Product
 decisions applied: `dec-msg-visibility`, `dec-safeguarding-under-18` (option 1 each),
 `dec-msg-retention`, `lb-dec-erasure-semantics`.
 
@@ -21,7 +22,8 @@ decisions applied: `dec-msg-visibility`, `dec-safeguarding-under-18` (option 1 e
 ### Owns
 
 Three tables in `kaleem/messaging/models.py`, migrations `0001_initial` and `0002_group_chats`,
-and two more from `msg-moderation` (migration `0003_moderation`, see "Moderation" below). No other module reads or
+two more from `msg-moderation` (migration `0003_moderation`, see "Moderation" below) and one
+from `msg-attachments` (`0004_message_attachment`, see "Attachments" below). No other module reads or
 writes them. None is registered in the Django admin: staff reads go through the audited
 report review.
 
@@ -74,6 +76,8 @@ Every one of them answers a chat the caller may not read exactly like an unknown
   whom. The edge is ADR-0055. The import-linter contract names the one transitive edge it
   tolerates (`scheduling.services -> billing.services`) and a mirror forbids
   `scheduling.models`.
+- `content.services` (ADR-0074): `upload_user_file`, `download_url`, `delete_upload`,
+  `UploadThrottle`. Nothing else of `content`; a mirror contract forbids its models.
 - `platform`: `exceptions`, `pagination` (`NewestFirstCursorPagination`, new, for history),
   `personal_data`.
 - `notifications.services`: `register_kind` and `notify`, for the notice below. The edge is
@@ -335,6 +339,100 @@ unsend seen by the other side after a reload; the review in Arabic at 320px in b
 axe. Suspension is covered by unit tests only, because it would make the shared seeded chats
 read-only for every other spec.
 
+## Attachments (`msg-attachments`)
+
+Spec: `2026-11-22-msg-attachments-design.md` · ADR-0074 · decisions `dec-msg-attachments`,
+`dec-safeguarding-under-18` (option 1), `dec-msg-retention`. The owner approved the spec and
+Q1 to Q5 as recommended on 2026-11-22; Q2 and Q4 were widened when `msg-moderation` landed
+(staff open a reported chat's files; an unsend deletes the file). The privacy-notice addendum
+naming attachments is owed (legal deferred) and recorded in `ISSUES.md`.
+
+One photo or PDF per message, with an optional caption, in a **direct** chat. A group has no
+attachments in this release: its summary lists no `attachment_types`, an attach is a 403, and a
+file cannot get into one through the API, but whoever may read a group may open a file that is
+there (the policy is the read policy, never `chat.counterpart`).
+
+### Table (migration `0004_message_attachment`, one new table, nothing altered)
+
+- **MessageAttachment**: `message` (one-to-one, cascade: a file is a fixed property of one
+  message), `upload_id` (content's `UserUpload` id as a plain, unique integer: not a foreign
+  key, because messaging never touches content's tables), `name`, `content_type`, `size`
+  (copied from `UploadInfo` at send time, so history costs no call into content).
+  `Message.body` may be empty when the message has a file.
+
+### Who may attach, who may open
+
+- **Attach** needs `Access.POST` in a `student_teacher` or `parent_teacher` chat
+  (`policy.attachment_families`, a pure function: no queries). A student under 18 in a
+  `student_teacher` chat sends PDFs only; the teacher and every adult send either. A read-only
+  chat, a reading parent, a suspended member, a group and an outsider send nothing. The server
+  uploads an under-18 student's file under the `message_document` kind, so content's own
+  sniffed check refuses a photo.
+- **Open** follows the read policy: both members for good, the linked parent of an under-18
+  student, a current group member or the parent of a minor member, a suspended member too.
+  Anyone else, an unknown message, a message in another chat, one with no file, an erased one and
+  an unsent one all get the same 404 as an unknown chat. Staff open a file only through the
+  report review.
+
+### API
+
+| Method and path | Result |
+| --- | --- |
+| `POST chats/<id>/attachments/` multipart `{file, body?}` | 201 with the message; 400 `validation_error` (no file, caption over 4,000), 400 `upload_type_not_allowed`, `upload_too_large`, `upload_unreadable`, `upload_quota_exceeded`; 403; 404; 429; 503 `storage_not_configured` |
+| `GET chats/<id>/messages/<mid>/attachment/` | 302 to a fresh 300-second signed URL, `Cache-Control: no-store`; 404 as above; 503 when storage is not configured |
+| `GET staff/reports/<id>/messages/<mid>/attachment/` | `IsStaff`; the same redirect while the chat has an open report; one `messaging.staff_reported_attachment_viewed` audit row naming every member; 404 otherwise |
+
+Check order on POST: the throttles (`chat-send` and content's `UploadThrottle`, scope `upload`,
+60 an hour), the read check (404), the post check (403), the caption, then
+`upload_user_file`. The upload, the message and the attachment row are written in one
+transaction, and the notice for the other side is sent inside it, as for a text message.
+The message payload gains `attachment: null | {name, content_type, size}`, never a URL (it
+would expire inside the history cache); the chat summary gains `attachment_types`
+(`["image","pdf"]`, `["pdf"]` or `[]`).
+
+### Unsend, erasure, retention
+
+- **Unsend** (`msg-moderation`) deletes the attachment row and, through
+  `content.delete_upload`, the stored upload in the same transaction (the object goes after
+  commit). The staff review of a reported chat therefore cannot open the file of a message that
+  was unsent; its text stays for staff as before, the file does not.
+- **Erasure** (`messaging.chats` hook, before `content.uploads` at order 900): the person's
+  attachment rows are deleted, then content deletes their uploads and objects. Export adds
+  each message's attachment name, type and size. Another person's file in the same thread stays.
+- **Retention** is `msg-retention`'s: the purge must delete a message's file with it
+  (`ISSUES.md`).
+
+### Personal data (ADR-0023)
+
+- **What:** the file (a photo can show a child), its name, type, size, who sent it and when.
+  Images are stored re-encoded, without their metadata.
+- **Why:** lesson communication (a worksheet, a marked mushaf page, a homework scan).
+- **How long:** with its message: until the author's erasure, an unsend, or `msg-retention`'s
+  purge. It counts against the sender's 1 GiB until then.
+- **Who sees it:** whoever reads the chat; staff only through an open report, audited.
+
+### Dashboard (`features/messaging`, lazy `messaging` chunk)
+
+The composer has an **Attach** button, shown only when the chat's `attachment_types` is not
+empty; it opens the shared `FileUpload` (progress, Cancel, Retry) with an `accept` that mirrors
+what this person may send, and a finished upload becomes a message and closes the panel with
+focus back on Attach. `MessageItem` draws a photo inline (`alt` "Image: name", lazy, never wider
+than the bubble) or a PDF as a link row; both go to the API's redirect, so a thread left open
+for an hour still loads. A photo that fails to load becomes the file row, named as an image. Refusals are worded by
+`error_code`. The staff review shows each file as a link to the audited staff route and never
+loads one by itself. The dashboard's `img-src` names the API's origin (the unit carries that entry; it is
+identical to `cur-profile-photo`'s); the stored object's own origin follows the credentials
+step (the setup checklist, row 11).
+
+### Tests
+
+Backend: `test_policy.py` (`test_attachment_families`), `test_services.py`,
+`test_api.py`, `test_access_matrix.py` (attach and open columns, groups included),
+`test_attachments_in_moderation.py` (unsend, suspension, groups, notice, staff open),
+`test_personal_data.py`; content's `test_policy.py` and `test_services.py` for the new kind.
+End to end, `dashboard/e2e/msg-attachments.spec.ts`: see the D3 table in `CLAUDE.md` for
+what is and is not covered. Every regression test was mutation-checked.
+
 ## Tests
 
 - `test_access_matrix.py`: every caller by every chat by list, read, post and mark-read, plus
@@ -361,8 +459,9 @@ read-only for every other spec.
 
 ## Not here
 
-Attachments, push, notifications (to staff or to a reporter), self-serve blocking, the retention
-purge itself (`msg-retention`, which honours `retention_hold_chat_ids`), editing, and the
-privacy notice. For groups: classes, group sessions and calls, per-class leaderboards, students
-creating or leaving a group, parents posting, co-teachers, renaming a group, attachments,
-mentions, reactions, and staff-created groups.
+Attachments in a group, several files in one message, previews or thumbnails, deleting a file
+without deleting its message, push, notifications (to staff or to a reporter), self-serve
+blocking, the retention purge itself (`msg-retention`, which honours `retention_hold_chat_ids`
+and deletes files with their messages), editing, and the privacy notice. For groups: classes,
+group sessions and calls, per-class leaderboards, students creating or leaving a group, parents
+posting, co-teachers, renaming a group, mentions, reactions, and staff-created groups.
