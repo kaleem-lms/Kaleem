@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-14-cur-lesson-resources-design.md
-status: draft
+status: approved
 ---
 
 # Plan: cur-lesson-resources

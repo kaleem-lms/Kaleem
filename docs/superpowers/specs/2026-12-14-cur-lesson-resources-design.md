@@ -2,7 +2,7 @@
 name: cur-lesson-resources
 phase: v1 (wave 4, curriculum stream)
 modules: [curriculum, content (one new read), dashboard (curriculum)]
-status: draft
+status: approved
 created: 2026-12-14
 closed: null
 ---
@@ -257,7 +257,7 @@ owner's standing decision; neither blocks the build.
 
 ## Open questions
 
-For the owner's approval (`dec-spec-approval`), with a recommendation each:
+Approved by the owner on 2026-12-14, all four as recommended (`dec-spec-approval`):
 
 1. **Students and parents see attached resources**, including the file, while the student
    holds the lesson. Recommended: yes (the point of the unit).
