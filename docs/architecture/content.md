@@ -2,16 +2,19 @@
 
 Durable, private storage for the files people upload, the checks every upload passes, a
 small Python API to use it, and two consumers of it: the teacher's profile photo
-(`/api/v1/content/profile-photo/`) and a teacher's resource library. The store is one table,
-the service functions, one storage alias, the upload policy, the personal-data hooks and one
-operator command. The library adds two tables, its services, its routes under
-`/api/v1/content/` and a **Resources** screen (see "Teacher resources" below). Every other
-consumer (`msg-attachments`) adds its own endpoint and its own access check.
+(`/api/v1/content/profile-photo/`) and a teacher's resource library, which the teacher can
+share with the students they teach. The store is one table, the service functions, one
+storage alias, the upload policy, the personal-data hooks and one operator command. The
+library adds two tables, its services, its routes under `/api/v1/content/` and a
+**Resources** screen (see "Teacher resources" below); sharing adds one more table and
+five services (see "Assigning resources"). Every other consumer (`msg-attachments`) adds
+its own endpoint and its own access check.
 
 Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md`,
 `docs/superpowers/specs/2026-11-22-cur-upload-safety-design.md` (the upload checks),
 `docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md` (the profile photo) and
-`docs/superpowers/specs/2026-11-22-cur-resources-library-design.md` (the library) ·
+`docs/superpowers/specs/2026-11-22-cur-resources-library-design.md` (the library) and
+`docs/superpowers/specs/2026-12-14-cur-resource-assignment-design.md` (sharing) ·
 
 ADR-0062 (storage and file serving) · ADR-0049 (the edges to curriculum) · ADR-0048 (export and erase hooks).
 
@@ -200,8 +203,8 @@ deliberately lacks.
 ## Teacher resources
 
 A teacher keeps files and links in one private library. A resource is visible only to the
-teacher who made it (`dec-cur-ownership`, option 1): no student, parent or staff view exists
-until `cur-resource-assignment` and `cur-content-moderation`.
+teacher who made it (`dec-cur-ownership`, option 1) until they share it with a student (see
+"Assigning resources"). There is no staff view until `cur-content-moderation`.
 
 ```mermaid
 erDiagram
@@ -265,14 +268,79 @@ the file's original name and `created_at`, in id order. Erase: removes the rows 
 `ProtectedError`. The category table is reference data, listed as such in the
 personal-data coverage guard.
 
-**Screen.** `/resources` (teachers only in the nav; anyone else who opens it is told it is for
-teachers). The route, page, dialogs and the English and Arabic text are lazy chunks. The
+**Screen.** `/resources` (the nav shows it to teachers, students and parents; anyone with none
+of the three who opens it is told it is not for them). The route, page, dialogs and the
+English and Arabic text are lazy chunks. The
 upload is the `FileUpload` primitive, which shows the server's own message for
 `upload_*`, `throttled` and `storage_not_configured`.
 
 **e2e.** `seed_e2e` creates `e2e.resources.teacher@kaleem.test`, and `seed_e2e_resources`
 (DEBUG only, listed in `config/e2e_seeds.txt`) empties that teacher's resources through the
 services before each run.
+
+## Assigning resources
+
+A teacher gives a resource of their own library to the students they teach now, and takes it
+back; a student sees what they hold, and a linked parent sees their children's, read only
+(`dec-cur-parent-visibility`). Spec `2026-12-14-cur-resource-assignment-design.md`.
+
+```mermaid
+erDiagram
+    Resource ||--o{ ResourceAssignment : "is assigned as"
+    User ||--o{ ResourceAssignment : "holds"
+```
+
+- **ResourceAssignment** — `resource` (FK, `CASCADE`, `related_name="assignments"`),
+  `student` (FK to the user model by string, `CASCADE`, `related_name="+"`), `created_at`.
+  Unique on `(resource, student)`; the index `(student, -created_at)` serves the student's
+  list. There is no `assigned_by` (the assigner is always the owner) and withdrawal is a hard
+  delete, so assigning again makes a new row. Not in the admin.
+
+**Who may do what.** The teaching link gates the teacher's side only: assign and withdraw
+check every student against `kaleem.platform.teaching.student_ids_taught_by(teacher_id)`
+(scheduling answers the port; `content` imports neither `scheduling` nor `curriculum`). The
+student's side takes no actor and no link check, so **a student keeps what they were given
+after a teacher change** (`dec-cur-ownership`). The view authorizes the viewer: the student
+or `identity.services.is_parent_of`. Anyone else, and an id that is not an account, get the
+same 404.
+
+| Call | What it does |
+| --- | --- |
+| `list_resource_assignments(teacher_id, id)` | `ResourceRoster`: the teacher's current students (name order) and which of them hold the resource. |
+| `assign_resource(teacher_id, id, student_ids=...)` | Locks the owned resource row, checks every student against the port (404 "Student not found." for any that is not taught, nothing written), then `bulk_create(ignore_conflicts=True)`. 1 to 50 students (`students` 400 otherwise). Returns the roster. |
+| `withdraw_resource(teacher_id, id, student_ids=...)` | The same checks, then one filtered delete; an absent pair is ignored. |
+| `list_student_resources(student_id)` | `AssignedResourceInfo` list, newest assignment first, with the teacher's name. Two queries however many rows. |
+| `student_resource_download_url(student_id, id)` | The signed URL of a held file. A resource the student does not hold, and a link, are the same 404. |
+
+A teacher's edit shows through (no snapshot). Deleting a resource, or erasing its owner, removes
+every student's row through the `CASCADE`; a teacher change does not.
+
+Routes, all under `/api/v1/content/`:
+
+| Route | Answer |
+| --- | --- |
+| `GET resources/<id>/assignments/` | `{students: [{id, name}], assigned: [student id]}`; teacher profile and ownership |
+| `POST resources/<id>/assignments/` | `{students: [id]}`, the roster |
+| `POST resources/<id>/assignments/withdraw/` | `{students: [id]}`, the roster |
+| `GET students/<user id>/resources/` | `[{id, kind, title, description, category, url, file, teacher: {name}, assigned_at}]`; the student or their parent |
+| `GET students/<user id>/resources/<id>/download/` | `{"url": <absolute signed URL>}`; 503 `storage_not_configured` with no bucket |
+
+**Personal data (`content.resource_assignments`).** Export: the resource's title and kind and
+the date assigned, in id order (no address, no file key; the resource is the teacher's data).
+Erase: the student's rows at `order=700`, before `content.resources` (800). A teacher's erase
+needs no hook of its own: deleting their resources removes their students' rows. Who sees the
+rows: the student, their linked parents (read only) and the owning teacher while they teach
+that student; not the Django admin.
+
+**Screen.** `/resources` is role-aware. A teacher gets the library, with an **Assign** dialog
+on each row (a checkbox per current student; Save sends exactly the difference). A student
+gets "Your resources", a parent "Resources for <child>" with a picker when there is more than
+one choice, and an account that is both a teacher and a student or parent gets the library
+first, then the shared list under it. A file has **Download**, a link **Open**; nothing writes.
+
+**e2e.** `seed_e2e_resource_assignment` (DEBUG only, listed after `seed_e2e_resources` in `config/e2e_seeds.txt`)
+empties `e2e.teacher@kaleem.test`'s library; `e2e/resource-assignment.spec.ts` drives assign,
+the student's list and download, the parent's read-only view and withdraw.
 
 ## Bucket and IAM setup
 
@@ -320,10 +388,10 @@ deploy and `--existing` after the colour flip to prove a file survives.
 
 ## Not here
 
-Any endpoint or permission check other than the profile photo's and the resource library's
-(the other consumers, such as message attachments);
-student, parent or staff views of resources, sharing, lesson attachments, reports and takedown
-(`cur-resource-assignment`, `cur-lesson-resources`, `cur-content-moderation`); replacing a
+Any endpoint or permission check other than the profile photo's, the resource library's and
+assignment's (the other consumers, such as message attachments); notifications on assign
+(`cur-assignment-notifications`); a staff view, lesson attachments, reports and takedown
+(`cur-lesson-resources`, `cur-content-moderation`); replacing a
 file in place, folders, tags, search and pagination of resources; retention purges and the orphan sweep
 
 (`cur-content-retention`); the offsite copy and restore drill (`cur-media-backup`); serving
