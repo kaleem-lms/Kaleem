@@ -16,7 +16,7 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
 
 ### Backend
 
-1. [ ] **Window and counting (pure).** Write first, in
+1. [x] **Window and counting (pure).** Write first, in
    `kaleem/analytics/tests/test_student_attendance.py`:
    - `test_each_outcome_lands_in_its_row` (held, student_absent, teacher_absent,
      cancelled, scheduled-and-ended, completed-with-no-outcome);
@@ -33,7 +33,7 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
    with `tzinfo=zone`, to UTC), and `count_attendance(rows, start)`.
    **Mutation check:** compute the start with now's fixed offset; both London tests go red.
 
-2. [ ] **`get_student_dashboard`.** Write first, in
+2. [x] **`get_student_dashboard`.** Write first, in
    `kaleem/analytics/tests/test_student_dashboard.py` (fixtures from the analytics
    `conftest.py` `world`, extended with a second teacher and a child where needed):
    - `test_next_lessons_are_the_students_own_three_soonest_scheduled`;
@@ -51,7 +51,7 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
    "student", before=now, limit=100)` until the oldest row's `ends_at < start`.
    **Mutation check:** drop `role="student"` and the exclusion test goes red.
 
-3. [ ] **Endpoint.** Write first, `kaleem/analytics/tests/test_student_dashboard_api.py`:
+3. [x] **Endpoint.** Write first, `kaleem/analytics/tests/test_student_dashboard_api.py`:
    exact keys and values for a seeded student; 403 `permission_denied` for teacher,
    parent and staff-without-student accounts; 403 `not_authenticated` signed out; 405 on
    `POST`; the URL starts `/api/v1/analytics/`. Then add `StudentDashboardView` (profile
@@ -59,7 +59,7 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
    `path("student/dashboard/", ...)` in `kaleem/analytics/api/urls.py`. The API
    versioning test stays green.
 
-4. [ ] **e2e fixture.** Add three accounts to `identity/management/commands/seed_e2e.py`
+4. [x] **e2e fixture.** Add three accounts to `identity/management/commands/seed_e2e.py`
    (`e2e.learning.teacher@`, `e2e.learning.student@`, `e2e.learning.empty@kaleem.test`;
    a `_seed_learning_accounts` method next to `_seed_closeout_family`) and extend
    `test_seed_e2e.py`. Write `scheduling/tests/test_seed_e2e_learning.py` first (refuses
@@ -75,12 +75,12 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
 
 ### Dashboard
 
-6. [ ] **API and query.** Write first `src/features/analytics/student/api.test.ts`
+6. [x] **API and query.** Write first `src/features/analytics/student/api.test.ts`
    (parses the payload; refuses a missing key, a negative count, a non-integer id) and
    `queries.test.tsx` (key `["analytics", "student-dashboard"]`, `retry: false`). Then
    `api.ts` (zod schema, `api.get("analytics/student/dashboard/")`) and `queries.ts`.
 
-7. [ ] **Panel.** Write first `StudentDashboardPanel.test.tsx`: cards for the listed ids
+7. [x] **Panel.** Write first `StudentDashboardPanel.test.tsx`: cards for the listed ids
    only, in id order, unknown id skipped; a lesson the API did not list is not shown;
    attendance sentence with formatted numbers; unrecorded line present at 1 and absent
    at 0; both empty states (with the `/schedule` link); one alert whose retry refetches
@@ -88,14 +88,14 @@ dependencies (`ana-foundation`, `ana-scheduling-read-api`, `ana-session-outcomes
    dashboard key. Then `StudentDashboardPanel.tsx` and `locales/{en,ar}/learning.json`
    (all six Arabic plural forms), and register `learning` in `FEATURE_CATALOGUES`.
 
-8. [ ] **Mount.** Extend `src/routes/_authed/index.test.tsx`, which already covers
+8. [x] **Mount.** Extend `src/routes/_authed/index.test.tsx`, which already covers
    `homeContent` and `HOME_SECTIONS` (the student entry renders the panel; teacher and
    parent sections do not), and `src/lib/i18n-namespaces.test.ts` (the Home loader loads
    `learning`, `booking`, `reschedule` for a student and none of them for a
    teacher-only account). Then set `Panel` in `sections.ts` and extend the loader in
    `src/routes/_authed/index.tsx`.
 
-9. [ ] **e2e.** `e2e/accounts/learning.ts` (emails equal the seed's constants) and
+9. [x] **e2e.** `e2e/accounts/learning.ts` (emails equal the seed's constants) and
    `e2e/home-learning.spec.ts` with the spec's two flows; register the accounts where
    `fixtures.ts` collects them. Confirm `home.spec.ts`, `arabic-sweep.spec.ts` and
    `reflow.spec.ts` still pass for `/` as the base student (the panel now renders there).

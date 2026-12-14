@@ -8,6 +8,13 @@ approved: 2026-12-14 (owner; a student sees their own 12-week attendance totals;
 closed: null
 ---
 
+> **Wording amendment (build time, 2026-12-14).** The user-facing noun for a booked occurrence
+> is *session* (`dec-cur-terminology`, enforced by `src/locales/terminology.test.ts` on every
+> feature catalogue), so the copy below reads "Next sessions", "Attended 5 of 7 sessions in the
+> last 12 weeks", "1 more session not yet recorded", "No upcoming sessions" and "No sessions
+> recorded in the last 12 weeks." The behaviour is unchanged. Prose in this spec keeps
+> "lesson", as the backend's own names (`next_lesson_ids`) do.
+
 ## Goal
 
 Give a student's **Learning** section on Home its content: their next lessons, with the
