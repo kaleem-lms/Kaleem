@@ -339,6 +339,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 ## Someday
 
 - **Three near-identical "for whom" pickers (found 2026-12-14 by cur-resource-assignment).** `LessonsForPicker` (curriculum) and `ResourcesForPicker` (resources) differ only in their label key, and the schedule has a third shape. Fold them into one `@/ui` primitive taking the label as a prop. Kept separate in that unit so students and parents meet one behaviour while each feature shipped.
+- **Home's Next sessions cards show only the time (found 2026-12-14, ana-student-dashboard review).** On /schedule the cards sit under day headings; on Home there are none, so a sighted student sees "10:00" with no date (the date is only in the Join and cancel labels). Show the date on the card when it is not under a day heading.
+
+- **`zone_for` exists twice.** `analytics/student.py` carries a six-line copy of
+  `engagement/streaks.py`'s "the user's zone, or UTC with a warning", because analytics may
+  not import engagement internals. If a third caller appears, move it to `platform`. Found
+  2026-12-14 by ana-student-dashboard.
+
 - **marketing pins `css-what` up with a pnpm override (found 2026-12-14).** Three moderate advisories reached production deps only through `astro > svgo`, and `pnpm audit --prod` turned every meta PR red. The override in `marketing/pnpm-workspace.yaml` comes out once svgo depends on css-what 8.1.0 or later itself.
 - **Flaky billing export test (found 2026-12-06).** `kaleem/billing/tests/test_personal_data.py::test_a_staff_users_own_run_actions_are_exported` asserts `"99" not in json.dumps(...)`. That fails whenever a timestamp's microseconds contain 99. Use a distinctive id, as the earnings-export fix did.
 - **Flaky e2e: `e2e/staff-teachers.spec.ts` "staff create a teacher" (found 2026-12-06).** It failed once in CI and passed on retry. Cause not yet known.
@@ -348,14 +355,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`ACCOUNT_EMAIL_SUBJECT_PREFIX` (`DJANGO_EMAIL_SUBJECT_PREFIX`) is dead (found 2026-11-22, ntf-identity-emails-relayout).** No sent mail reads it any more, because kaleem's own subjects replaced allauth's. Remove the setting and its variable with the next settings sweep.
 - **Opening a chat directly does not mark its bell notice read (found 2026-11-22, msg-notifications).** The feed has no "read by link" service: the notice is marked read only when the person picks it in the bell, so one who opens the thread from the Messages page keeps an unread "New message" item until they open the bell. Needs a notifications service that marks the rows for a link read, and a call from the thread route.
 - **A teacher outside the matching pool sees no explanation.** Since adm-teacher-onboarding the matcher honours `TeacherProfile.is_in_pool`: a teacher staff have not ticked in is offered no students and cannot accept one, and nothing on their own pages says why (`/matching` just reads empty). A short line on the teacher's match page, driven by a pool flag on `GET /me/`, would stop the support question. Existing staging teachers left the pool on deploy and need ticking back in.
-
-- **`msg-retention`'s purge must also delete a message's attachment.** `msg-attachments` stores a
-  photo or PDF with its message (`messaging.MessageAttachment`, content's upload id as a plain
-  integer). An unsend (`msg-moderation`) and an author's erasure already remove it; the retention
-  purge will not unless it calls `content.services.delete_upload(upload_id)` for each attachment in
-  the same transaction as the message (its object goes after commit). Otherwise the file stays
-  stored, counted against the sender's 1 GiB, and reachable by a signed URL only through a message
-  that no longer exists.
 
 - **Side-effects guard treats top-level initializers as inert** (2026-11-22, rch-dashboard-side-effects review). `src/lib/side-effects.test.ts` counts a `VariableStatement` or `ExportAssignment` as a declaration, so a load-time effect inside `export const x = f()` or `export default register()` would be dropped once its export is unused, and the guard would not notice. Nothing like that ships today; widen the rule if one appears.
 

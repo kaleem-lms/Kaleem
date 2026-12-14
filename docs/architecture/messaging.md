@@ -170,9 +170,9 @@ throttled by scope `chat-send`: 30 per minute per user in `base.py`; `local.py` 
 - **What:** message bodies, who wrote them and when, chat membership (a group's title, who is
   or was in it and when they left), read positions.
 - **Why:** lesson-related communication between a teacher and a family.
-- **How long:** until `msg-retention` purges at assignment end plus 12 months
-  (`dec-msg-retention`). This unit stores no field for that: the end date is scheduling's. A
-  group's clock starts when it has no actively taught member (`msg-retention` owns that).
+- **How long:** until `purge_expired_chats` deletes the chat 12 months after the teaching link
+  behind it ended (`dec-msg-retention`; see "Retention of whole chats" below). No field stores
+  the end date: it is scheduling's, read through `scheduling.link_ends`.
 - **Who sees it:** the members; a linked parent of an under-18 student (of an under-18 member
   of a group, the whole group), read-only; nobody else through this API. Staff only through
   `msg-moderation`'s audited reads, which work on a group unchanged (it is one more chat id).
@@ -264,7 +264,8 @@ row names all of them. The rules are in the moderation spec's "Group chats" sect
 | `my_suspension(user)` | whether the caller is suspended, and until when |
 | `staff_report_queue`, `staff_report_rows`, `staff_get_report`, `staff_reported_messages` | the staff reads; a chat opens only while it has an open report, otherwise `NotFoundError` |
 | `staff_resolve`, `staff_suspend`, `staff_lift` | the staff writes, recorded on the rows themselves |
-| `blank_unsent_messages`, `purge_moderation_records`, `retention_hold_chat_ids` | retention, run by `messaging.tasks`; the hold is `msg-retention`'s to honour |
+| `blank_unsent_messages`, `purge_moderation_records`, `retention_hold_chat_ids` | retention of moderated content, run by `messaging.tasks` |
+| `purge_expired_chats(*, now=None)` | deletes every chat whose retention clock has run out, with its messages, memberships and files; returns how many; run by `messaging.tasks` (see "Retention of whole chats") |
 
 ### API (all under `/api/v1/messaging/`)
 
@@ -295,7 +296,7 @@ reported person is never told, and the reporter sees only a status.
   open report). A report with its snapshot and notes is deleted 12 months after it was
   resolved. A suspension is deleted 12 months after it ended or was lifted, whichever was
   first. A chat with an open report, or one resolved in the last 12 months, is held from
-  `msg-retention`'s purge. Staff reads stay ADR-0069's 12 months.
+  `purge_expired_chats`. Staff reads stay ADR-0069's 12 months.
 - **Who sees it:** the reporter sees their own report's status; staff see the queue and, while
   a report is open, the chat; the reported person sees nothing; a suspended person sees that
   they are suspended and until when.
@@ -311,7 +312,37 @@ reported person is never told, and the reporter sees only a status.
 `messaging.blank_unsent_messages` (30 days) and `messaging.purge_moderation_records` (12
 months) are idempotent and batched. **They ship without beat entries**: the blue-green rule
 deploys a task name one release before anything enqueues it, so the entries follow in a stacked
-release (`ISSUES.md`).
+release (`ISSUES.md`). `messaging.purge_expired_chats` (below) ships the same way: the task in
+`msg-retention` part 1, its beat entry one release later.
+
+### Retention of whole chats (`msg-retention`)
+
+`services.purge_expired_chats(now=None) -> int`, run by `tasks.purge_expired_chats`. A chat is
+**due** when 365 days (`CHAT_RETENTION`) have passed since the latest of: its last message, its
+creation, and the end of the teaching link behind it. It is **never** due while a link is still
+taught, or while `retention_hold_chat_ids` holds it.
+
+| Chat kind | Link end (read from scheduling) |
+| --- | --- |
+| `student_teacher` | the (teacher, student) pair's end |
+| `parent_teacher` | the latest end over (teacher, child) for the parent's **current** children; one child still taught keeps the chat; a parent with no current child runs on the chat's activity |
+| `group` | the latest seat end: a seat ends at the earlier of its `left_at` and its (teacher, student) link end; a seat still open on a pair still taught keeps the group; the teacher's own seat is ignored |
+
+A pair's end is the latest `ended_at` of their assignments, and none while any assignment is
+`ACTIVE` in any subject. An ended assignment with no recorded `ended_at` gives no end: the
+chat's own activity is the clock. The walk is by ascending id in batches of
+`RETENTION_BATCH_SIZE`: the candidate filter is "activity at least a year old and not held",
+and per batch the inputs are read in a fixed number of queries (one `scheduling.link_ends`, one
+membership query, one `identity.get_children` per distinct parent).
+
+Each due chat is deleted in its own transaction: lock the row, re-check the hold (a report
+filed since the scan wins), delete each attached upload through `content.delete_upload` (a
+missing upload is skipped), then the chat; the cascade takes memberships, messages, attachment
+rows and old reports (`MessagingSuspension.report` is `SET_NULL`). If `content` has no store
+(`StorageNotConfigured`) that chat's transaction rolls back and it is retried the next night:
+a message row never goes while its file stays stored. Logs carry counts and chat ids only.
+Idempotent, so both blue-green colours' beats are harmless. Not here: rolling deletion of old
+messages inside a live chat, and any staff tool to run or pause it.
 
 ### Dashboard
 
@@ -399,16 +430,16 @@ would expire inside the history cache); the chat summary gains `attachment_types
 - **Erasure** (`messaging.chats` hook, before `content.uploads` at order 900): the person's
   attachment rows are deleted, then content deletes their uploads and objects. Export adds
   each message's attachment name, type and size. Another person's file in the same thread stays.
-- **Retention** is `msg-retention`'s: the purge must delete a message's file with it
-  (`ISSUES.md`).
+- **Retention** (`msg-retention`): `purge_expired_chats` deletes each attachment's upload with
+  its chat, in the chat's transaction (the object after commit).
 
 ### Personal data (ADR-0023)
 
 - **What:** the file (a photo can show a child), its name, type, size, who sent it and when.
   Images are stored re-encoded, without their metadata.
 - **Why:** lesson communication (a worksheet, a marked mushaf page, a homework scan).
-- **How long:** with its message: until the author's erasure, an unsend, or `msg-retention`'s
-  purge. It counts against the sender's 1 GiB until then.
+- **How long:** with its message: until the author's erasure, an unsend, or the
+  chat's retention purge. It counts against the sender's 1 GiB until then.
 - **Who sees it:** whoever reads the chat; staff only through an open report, audited.
 
 ### Dashboard (`features/messaging`, lazy `messaging` chunk)
@@ -461,7 +492,6 @@ what is and is not covered. Every regression test was mutation-checked.
 
 Attachments in a group, several files in one message, previews or thumbnails, deleting a file
 without deleting its message, push, notifications (to staff or to a reporter), self-serve
-blocking, the retention purge itself (`msg-retention`, which honours `retention_hold_chat_ids`
-and deletes files with their messages), editing, and the privacy notice. For groups: classes,
+blocking, editing, and the privacy notice. For groups: classes,
 group sessions and calls, per-class leaderboards, students creating or leaving a group, parents
 posting, co-teachers, renaming a group, mentions, reactions, and staff-created groups.
