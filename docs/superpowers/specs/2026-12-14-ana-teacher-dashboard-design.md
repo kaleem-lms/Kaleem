@@ -159,7 +159,8 @@ get_teacher_dashboard(user, *, zone: str, now: dt.datetime | None = None) -> Tea
   all it reads. Every current caller still type-checks. No behaviour change.
 - **Home:** `sections.ts` sets the teacher `Panel` to `TeacherDashboardPanel`.
   `features/home/TeacherToClose.tsx` is deleted. `ToCloseList` stays on `/schedule`.
-- **Copy:** a new lazy catalogue `teacherDashboard` (`locales/{en,ar}/teacherDashboard.json`,
+- **Copy:** the UI says **session**, never "lesson", per `dec-cur-terminology` (the terminology
+  gate fails on it); this spec's prose says lesson for the thing itself. A new lazy catalogue `teacherDashboard` (`locales/{en,ar}/teacherDashboard.json`,
   in `FEATURE_CATALOGUES`). The Home loader awaits it only when `me.profiles` includes
   `teacher`; it keeps loading `closeout` as today. Arabic goes to `hg-arabic-review`.
 - **Styles:** existing primitives and tokens only, logical properties, RTL-safe. Headings

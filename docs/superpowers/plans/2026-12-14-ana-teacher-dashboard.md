@@ -12,7 +12,7 @@ no ADR, no floor edit, no dependency change. Merge `origin/main` (never rebase) 
 
 ### Backend
 
-1. [ ] **Service: tests first.** `kaleem/analytics/tests/test_teacher_dashboard.py`, using the
+1. [x] **Service: tests first.** `kaleem/analytics/tests/test_teacher_dashboard.py`, using the
    existing `world` fixture (extend it with a second teacher and a parent of the student where
    needed). Write and see red:
    - `test_seven_days_start_on_the_local_today` (Kiritimati vs Pago_Pago at one `now`);
@@ -30,45 +30,45 @@ no ADR, no floor edit, no dependency change. Merge `origin/main` (never rebase) 
    in `kaleem/analytics/services.py`, added to `__all__`.
    Gate: `"${R}/_tools/backend-gate.sh" "${R}/backend-ana-teacher-dashboard" kaleem/analytics`.
 
-2. [ ] **Endpoint: tests first.** `kaleem/analytics/tests/test_teacher_dashboard_api.py`: exact
+2. [x] **Endpoint: tests first.** `kaleem/analytics/tests/test_teacher_dashboard_api.py`: exact
    keys and values; 403 for student, parent, staff-only (`permission_denied`) and signed out
    (`not_authenticated`); 400 with field `timezone` for missing and `Mars/Olympus`; 405 on POST;
    URL under `/api/v1/analytics/`. Then `TeacherDashboardView` (`IsAuthenticated`, profile check,
    `validate_timezone`), nested serializers in `api/serializers.py` (explicit fields, as
    `AdminOverviewSerializer`), and `path("teacher/dashboard/", ...)` in `api/urls.py`.
 
-3. [ ] **Arabic catalogue.** The view's 403 string makes analytics a gettext app. Add
+3. [x] **Arabic catalogue.** The view's 403 string makes analytics a gettext app. Add
    `kaleem/analytics/locale/ar/LC_MESSAGES/django.po`, following the newest app catalogue
    (`kaleem/engagement/locale/ar/`) for header and committed files. `tests/test_translation_catalogs.py`
    proves it is complete and matches the source. The Arabic joins the `hg-arabic-review` batch.
 
-4. [ ] **Mutation checks**, each reverted after seeing red: bucket by start date only (the
+4. [x] **Mutation checks**, each reverted after seeing red: bucket by start date only (the
    midnight test fails); drop `role="teacher"` (own-children test); build day starts with a
    fixed 24 h step (DST tests); drop the profile check (403 tests); count cancelled.
 
-5. [ ] **Full backend gate:** `"${R}/_tools/backend-gate.sh" "${R}/backend-ana-teacher-dashboard"`.
+5. [x] **Full backend gate:** `"${R}/_tools/backend-gate.sh" "${R}/backend-ana-teacher-dashboard"`.
    Commit: `feat(analytics): teacher dashboard read and endpoint`.
 
 ### Dashboard
 
-6. [ ] **API and schema: tests first.** `src/features/analytics/teacher/api.test.ts`: parses a
+6. [x] **API and schema: tests first.** `src/features/analytics/teacher/api.test.ts`: parses a
    full body; rejects six days, a missing `may_complete`, an unknown outcome; `get("Africa/Cairo")`
    calls `analytics/teacher/dashboard/` with `params.timezone`. Then `api.ts`.
 
-7. [ ] **Query: tests first.** `queries.test.tsx`: the key is `["sessions", "teacher-dashboard", zone]`;
+7. [x] **Query: tests first.** `queries.test.tsx`: the key is `["sessions", "teacher-dashboard", zone]`;
    `invalidateQueries({ queryKey: ["sessions"] })` refetches it; no retry on error. Then `queries.ts`
    and the exports in `features/analytics/index.ts`.
 
-8. [ ] **`CloseOutTarget` (booking, type only).** Narrow the prop, export the type from
+8. [x] **`CloseOutTarget` (booking, type only).** Narrow the prop, export the type from
    `features/booking/index.ts`, extend `index.test.ts`; a `CloseOutControl.test.tsx` case
    renders it with a bare `{ id, subject_name, may_complete }`. `pnpm tsc` proves every caller.
 
-9. [ ] **Catalogue.** `locales/{en,ar}/teacherDashboard.json` (Arabic plurals `_zero` … `_other`),
+9. [x] **Catalogue.** `locales/{en,ar}/teacherDashboard.json` (Arabic plurals `_zero` … `_other`),
    one `FEATURE_CATALOGUES` line, update the sorted list in `i18n-namespaces.test.ts`. The Home
    loader (`routes/_authed/index.tsx`) awaits it for a teacher only; a loader test checks a
    parent never downloads it.
 
-10. [ ] **Components: tests first.**
+10. [x] **Components: tests first.**
     - `WeekStrip.test.tsx`: seven items in order, `aria-current="date"` on the first, each item's
       full accessible text, en and ar plurals (1, 2, 3, 11), and under `TZ=America/Los_Angeles`
       a `2026-12-14` cell still reads the 14th.
@@ -80,16 +80,16 @@ no ADR, no floor edit, no dependency change. Merge `origin/main` (never rebase) 
       fake timers.
     Then the three components.
 
-11. [ ] **Home.** Set the teacher `Panel` in `sections.ts`; delete `features/home/TeacherToClose.tsx`.
+11. [x] **Home.** Set the teacher `Panel` in `sections.ts`; delete `features/home/TeacherToClose.tsx`.
     Rewrite `routes/_authed/index.test.tsx` "Home To close panel" as "Home teacher dashboard":
     rendered in the Teaching region with h3 parts; requested for teacher and teacher-and-parent;
     never requested for student, parent, staff-only (with the teacher as positive control).
 
-12. [ ] **Mutation checks**, each reverted after seeing red: move the key out of `["sessions"]`;
+12. [x] **Mutation checks**, each reverted after seeing red: move the key out of `["sessions"]`;
     format the strip date without `timeZone: "UTC"`; show the control on status instead of
     `may_complete`; drop the midnight timer; mount the panel for every profile.
 
-13. [ ] **e2e.**
+13. [x] **e2e.** (Written; not run locally, memory is tight and CI is the authority.)
     - New `e2e/teacher-dashboard.spec.ts` as the spec's flow 1, logging in `closeoutTeacher`,
       reading the API response with `page.waitForResponse`, expected dates computed in-page with
       an explicit `timeZone`. Header comment states what it does and does not prove.
@@ -97,12 +97,12 @@ no ADR, no floor edit, no dependency change. Merge `origin/main` (never rebase) 
       the header bullets; keep the retry-safe branch.
     - Optional local run in an e2e slot (runbook §2); CI is the authority.
 
-14. [ ] **Full dashboard gate:** `"${R}/_tools/dashboard-gate.sh" "${R}/dashboard-ana-teacher-dashboard"`.
+14. [x] **Full dashboard gate:** `"${R}/_tools/dashboard-gate.sh" "${R}/dashboard-ana-teacher-dashboard"`.
     Commit: `feat(analytics): teacher dashboard on Home`.
 
 ### Meta
 
-15. [ ] `docs/architecture/analytics.md`: the new read and endpoint. `CLAUDE.md` D3 table: an
+15. [x] `docs/architecture/analytics.md`: the new read and endpoint. `CLAUDE.md` D3 table: an
     `analytics` — teacher dashboard row (1 new flow, close-out flow 3 rewritten). Commit:
     `docs: teacher dashboard architecture and D3 row`.
 
