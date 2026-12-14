@@ -2,7 +2,7 @@
 name: msg-retention
 phase: v1 (wave 5, msg stream)
 modules: [messaging, scheduling]
-status: draft
+status: approved
 created: 2026-12-14
 closed: null
 ---

@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-14-msg-retention-design.md
-status: draft
+status: approved
 ---
 
 Worktree: `backend-msg-retention` on `feat/msg-retention` (runbook section 1). Backend only:
