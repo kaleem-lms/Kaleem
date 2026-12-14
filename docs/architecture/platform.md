@@ -134,6 +134,31 @@ staff_reads.record(request.user.pk, "identity.staff_family_viewed", [parent_id, 
   `billing.staff_family_billing_viewed`. Later staff units add an action name and a test, not
   a table.
 
+**Subjects with no account (amendment 2026-12-06).** `StaffRead` also holds `subject_refs`, an
+array of `"<app_label>.<model>:<id>"` strings (a GIN index), for a read that names someone who
+has no user yet: a teacher applicant (`curriculum.teacherapplication:42`).
+`record(actor_id, action, subject_user_ids, *, subject_refs=())` needs at least one of the two
+and refuses a malformed ref; `forget_refs(refs)` deletes every row naming one of them, which is
+how whoever erases the person's data honours ADR-0069 section 5 for someone the user-keyed
+erase hook cannot reach. Rows still hold ids, an action and a time only.
+
+## The security check on public forms
+
+`kaleem/platform/captcha.py` verifies a Cloudflare Turnstile token on the server. A public
+form that stores an upload for someone with no account asks `is_configured()`; when it is
+true, `verify(token, remote_ip)` posts the secret, the token and the address to the provider
+with a 5-second timeout, before anything is kept. `widget_config()` is what the form
+endpoint hands the browser (the public site key, the script address, the support address); the
+secret never leaves the module. Not configured (`DJANGO_TURNSTILE_SITE_KEY` or
+`DJANGO_TURNSTILE_SECRET_KEY` missing) is a supported state, and the owning module warns once at
+startup. Failures are typed: `CaptchaFailed` (400, a field error on `captcha` with the stable
+code in `field_codes`: `captcha_required` or `captcha_failed`) and `CaptchaUnavailable` (503
+`captcha_unavailable`, for an unreachable provider, an unreadable reply, a provider fault or a
+wrong secret). A configured check is never skipped because the provider is down.
+
+The API's exception handler gained one general feature with it: a `KaleemError` may carry
+`field_errors` (several fields at once) and `field_codes` (a stable name per field, such as an
+upload code). The body keeps `error_code: "validation_error"` and adds `field_codes`.
 ## Email
 
 Spec: `docs/superpowers/specs/2026-11-22-ntf-email-foundation-design.md`.
