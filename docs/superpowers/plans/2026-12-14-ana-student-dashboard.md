@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-14-ana-student-dashboard-design.md
-status: draft
+status: approved
 ---
 
 ## Setup

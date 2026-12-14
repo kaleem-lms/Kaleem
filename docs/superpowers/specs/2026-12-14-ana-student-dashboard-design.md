@@ -2,8 +2,9 @@
 name: ana-student-dashboard
 phase: v1 (wave 3, ana stream)
 modules: [analytics, scheduling (e2e seed only), identity (e2e accounts only)]
-status: draft
+status: approved
 created: 2026-12-14
+approved: 2026-12-14 (owner; a student sees their own 12-week attendance totals; per-lesson chips stay Completed)
 closed: null
 ---
 
