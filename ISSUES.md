@@ -338,6 +338,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Home's Next sessions cards show only the time (found 2026-12-14, ana-student-dashboard review).** On /schedule the cards sit under day headings; on Home there are none, so a sighted student sees "10:00" with no date (the date is only in the Join and cancel labels). Show the date on the card when it is not under a day heading.
+
 - **`zone_for` exists twice.** `analytics/student.py` carries a six-line copy of
   `engagement/streaks.py`'s "the user's zone, or UTC with a warning", because analytics may
   not import engagement internals. If a third caller appears, move it to `platform`. Found
