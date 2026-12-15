@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-15-ana-report-panels-design.md
-status: draft
+status: approved
 ---
 
 ## Setup

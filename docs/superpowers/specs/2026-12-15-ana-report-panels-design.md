@@ -2,7 +2,7 @@
 name: ana-report-panels
 phase: v1 (wave 5, ana stream)
 modules: [analytics, assessment (one read service), dashboard home]
-status: draft
+status: approved
 created: 2026-12-15
 closed: null
 ---
