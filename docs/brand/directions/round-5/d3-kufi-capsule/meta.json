@@ -1,0 +1,101 @@
+{
+ "id": "d3-kufi-capsule",
+ "name": "Kufi capsule",
+ "face": {
+  "id": "reem",
+  "family": "Reem Kufi",
+  "style": "Kufi",
+  "file": "ReemKufi[wght].ttf",
+  "version": "Version 2.000",
+  "sha256": "33ead1986cd48c138c4d906c9e5a6341877268461f97623409a2014de1cd4aa4",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/reemkufi/ReemKufi%5Bwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/reemkufi/OFL.txt",
+  "licence_sha256": "3e1dea8822e6e4008fe0ebd2f65f88579683cfee198c0089407fa197535dbe65",
+  "instance": {
+   "wght": 600
+  }
+ },
+ "latin_face": {
+  "id": "inter",
+  "family": "Inter",
+  "style": "Latin sans",
+  "file": "Inter[opsz,wght].ttf",
+  "version": "Version 4.001;git-66647c0bb",
+  "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/OFL.txt",
+  "licence_sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+  "instance": {
+   "wght": 600,
+   "opsz": 28
+  }
+ },
+ "form": "bare",
+ "text": "كليم",
+ "text_codepoints": [
+  "U+0643",
+  "U+0644",
+  "U+064A",
+  "U+0645"
+ ],
+ "senses": [
+  "letterform alone"
+ ],
+ "draws_on": "The letterform alone, in a plain capsule: the word is cut out of a solid shape, so it prints, embosses and crops as one piece.",
+ "alterations": [
+  "the word is cut out of a capsule (rounded bar) as a hole; the capsule is added geometry"
+ ],
+ "composition_notes": [
+  "The capsule is one solid with the word as a hole; do not outline it.",
+  "Keep the clear space between the word and the capsule edge equal on all sides."
+ ],
+ "layout": {
+  "ltr": {
+   "params": {
+    "arrange": "side",
+    "ratio": 0.62,
+    "gap": 0.2,
+    "align": "center",
+    "dy": 0.0
+   },
+   "arabic_bounds": [
+    -317.7,
+    -42.7,
+    2527.7,
+    1650.7
+   ],
+   "latin_bounds": [
+    2866.4,
+    279.0,
+    7432.3,
+    1329.0
+   ]
+  },
+  "rtl": {
+   "params": {
+    "arrange": "stack",
+    "ratio": 0.36,
+    "gap": 0.24,
+    "justify": "start",
+    "indent": 0.0
+   },
+   "arabic_bounds": [
+    -317.7,
+    -42.7,
+    2527.7,
+    1650.7
+   ],
+   "latin_bounds": [
+    -123.4,
+    2057.1,
+    2527.7,
+    2666.8
+   ]
+  }
+ },
+ "arabic_first": true,
+ "single_colour": true,
+ "sacred_text": false,
+ "divine_name": false,
+ "mushaf": false
+}

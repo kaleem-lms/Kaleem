@@ -30,6 +30,17 @@ changes in this spec:
   `brand.mjs` export (E15). E2 and E3 also amend ADR-0043. E11 records
   that the brief was rewritten on 2026-10-25 (`inf-brand-brief-rewrite`), drafted by the
   conductor, owner to review.
+- **E16 the direction is picked (2026-12-15).** At `hg-brand-direction-pick` the owner picked
+  round 5's `d2-reed`, "The cut reed" (`inf-brand-direction`; recorded in
+  `docs/brand/directions/SELECTED.md`). This settles three things. The form is **vocalised**,
+  كَلِيم, which is also the mark's Arabic accessible name. The source typeface
+  (`dec-brand-typeface`) is **Amiri Bold**, `Amiri-Bold.ttf` 1.002 from `google/fonts`, by
+  SHA-256, in place of "Reem Kufi or Amiri". The Arabic display companion is **Amiri**, the
+  same family. The direction is Arabic-first with the Latin secondary, so the Decisions table
+  below stands. The direction's two alterations after shaping (one tatweel before the meem,
+  the meem's foot cut at 38 degrees) and its composition notes bind the redraw (plan Task 5).
+  The plan's Global Constraints are amended to match. The brief's accessible-name
+  line now names كَلِيم.
 
 ## Goal
 

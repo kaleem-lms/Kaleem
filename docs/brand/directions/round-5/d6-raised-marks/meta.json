@@ -1,0 +1,105 @@
+{
+ "id": "d6-raised-marks",
+ "name": "Marks raised",
+ "face": {
+  "id": "markazi",
+  "family": "Markazi Text",
+  "style": "Contemporary text",
+  "file": "MarkaziText[wght].ttf",
+  "version": "Version 1.001",
+  "sha256": "424b7331681160ff2a4b209bfc356ea9564d429a7daea43ee4dc28de8ff4f9fe",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/markazitext/MarkaziText%5Bwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/markazitext/OFL.txt",
+  "licence_sha256": "6e7f259edf178c70b2ee36acfcc934b76d1cd56bb58d2c8f2ab8b5dded8bd430",
+  "instance": {
+   "wght": 600
+  }
+ },
+ "latin_face": {
+  "id": "fraunces",
+  "family": "Fraunces",
+  "style": "Latin display",
+  "file": "Fraunces[SOFT,WONK,opsz,wght].ttf",
+  "version": "Version 1.000;[b76b70a41]",
+  "sha256": "177ff6c0f14e5550a3c624247cd1189611d4eb65d000b14944c63d967958abbb",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/OFL.txt",
+  "licence_sha256": "bdf4c22802eaf804f998195871c6b8938aac2ac14b2d78a8bd66a6f1eced833b",
+  "instance": {
+   "wght": 500,
+   "opsz": 72,
+   "SOFT": 0,
+   "WONK": 0
+  }
+ },
+ "form": "vocalised",
+ "text": "كَلِيم",
+ "text_codepoints": [
+  "U+0643",
+  "U+064E",
+  "U+0644",
+  "U+0650",
+  "U+064A",
+  "U+0645"
+ ],
+ "senses": [
+  "religious"
+ ],
+ "draws_on": "The name's religious sense (the owner's own wording is owed, so it is not stated here). The visual move: the vowel marks are enlarged so the voiced word carries the weight, not the letter skeleton. No sacred text, divine name or mushaf is present or implied.",
+ "alterations": [
+  "vowel marks enlarged 1.35x about their own centres and moved 140 font units away from the baseline, letters unchanged"
+ ],
+ "composition_notes": [
+  "The enlarged fatha and kasra are the idea; keep them at this scale.",
+  "Keep them clear of the letters and of each other."
+ ],
+ "layout": {
+  "ltr": {
+   "params": {
+    "arrange": "side",
+    "ratio": 0.38,
+    "gap": 0.14,
+    "align": "baseline",
+    "dy": 0.0
+   },
+   "arabic_bounds": [
+    97.0,
+    224.5,
+    2871.0,
+    2427.0
+   ],
+   "latin_bounds": [
+    3179.4,
+    893.3,
+    6658.7,
+    1730.3
+   ]
+  },
+  "rtl": {
+   "params": {
+    "arrange": "stack",
+    "ratio": 0.3,
+    "gap": 0.1,
+    "justify": "start",
+    "indent": 0.1
+   },
+   "arabic_bounds": [
+    97.0,
+    224.5,
+    2871.0,
+    2427.0
+   ],
+   "latin_bounds": [
+    -96.1,
+    2647.3,
+    2650.7,
+    3308.0
+   ]
+  }
+ },
+ "arabic_first": true,
+ "single_colour": true,
+ "sacred_text": false,
+ "divine_name": false,
+ "mushaf": false
+}

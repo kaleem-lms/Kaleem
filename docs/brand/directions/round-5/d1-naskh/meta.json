@@ -1,0 +1,100 @@
+{
+ "id": "d1-naskh",
+ "name": "Naskh, as written",
+ "face": {
+  "id": "amiri-bold",
+  "family": "Amiri",
+  "style": "Naskh (Bold)",
+  "file": "Amiri-Bold.ttf",
+  "version": "Version 1.002",
+  "sha256": "cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/Amiri-Bold.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/OFL.txt",
+  "licence_sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
+  "instance": null
+ },
+ "latin_face": {
+  "id": "fraunces",
+  "family": "Fraunces",
+  "style": "Latin display",
+  "file": "Fraunces[SOFT,WONK,opsz,wght].ttf",
+  "version": "Version 1.000;[b76b70a41]",
+  "sha256": "177ff6c0f14e5550a3c624247cd1189611d4eb65d000b14944c63d967958abbb",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/OFL.txt",
+  "licence_sha256": "bdf4c22802eaf804f998195871c6b8938aac2ac14b2d78a8bd66a6f1eced833b",
+  "instance": {
+   "wght": 500,
+   "opsz": 72,
+   "SOFT": 0,
+   "WONK": 0
+  }
+ },
+ "form": "bare",
+ "text": "كليم",
+ "text_codepoints": [
+  "U+0643",
+  "U+0644",
+  "U+064A",
+  "U+0645"
+ ],
+ "senses": [
+  "letterform alone"
+ ],
+ "draws_on": "The letterform alone: the word as the Naskh face writes it, nothing added.",
+ "alterations": [
+  "unaltered"
+ ],
+ "composition_notes": [
+  "The cascade from the kaf down to the tail of the meem is the silhouette; keep it.",
+  "The two dots under the ya sit in the hollow below the join; keep that clearance."
+ ],
+ "layout": {
+  "ltr": {
+   "params": {
+    "arrange": "side",
+    "ratio": 0.27,
+    "gap": 0.16,
+    "align": "baseline",
+    "dy": 0.0
+   },
+   "arabic_bounds": [
+    77.4,
+    326.5,
+    1244.2,
+    1767.4
+   ],
+   "latin_bounds": [
+    1474.8,
+    740.7,
+    3092.0,
+    1129.7
+   ]
+  },
+  "rtl": {
+   "params": {
+    "arrange": "stack",
+    "ratio": 0.22,
+    "gap": 0.12,
+    "justify": "center"
+   },
+   "arabic_bounds": [
+    77.4,
+    326.5,
+    1244.2,
+    1767.4
+   ],
+   "latin_bounds": [
+    1.9,
+    1940.3,
+    1319.7,
+    2257.3
+   ]
+  }
+ },
+ "arabic_first": true,
+ "single_colour": true,
+ "sacred_text": false,
+ "divine_name": false,
+ "mushaf": false
+}

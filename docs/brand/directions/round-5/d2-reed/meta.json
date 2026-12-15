@@ -1,0 +1,105 @@
+{
+ "id": "d2-reed",
+ "name": "The cut reed",
+ "face": {
+  "id": "amiri-bold",
+  "family": "Amiri",
+  "style": "Naskh (Bold)",
+  "file": "Amiri-Bold.ttf",
+  "version": "Version 1.002",
+  "sha256": "cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/Amiri-Bold.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/OFL.txt",
+  "licence_sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
+  "instance": null
+ },
+ "latin_face": {
+  "id": "fraunces",
+  "family": "Fraunces",
+  "style": "Latin display",
+  "file": "Fraunces[SOFT,WONK,opsz,wght].ttf",
+  "version": "Version 1.000;[b76b70a41]",
+  "sha256": "177ff6c0f14e5550a3c624247cd1189611d4eb65d000b14944c63d967958abbb",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/OFL.txt",
+  "licence_sha256": "bdf4c22802eaf804f998195871c6b8938aac2ac14b2d78a8bd66a6f1eced833b",
+  "instance": {
+   "wght": 500,
+   "opsz": 72,
+   "SOFT": 0,
+   "WONK": 0
+  }
+ },
+ "form": "vocalised",
+ "text": "كَلِيـم",
+ "text_codepoints": [
+  "U+0643",
+  "U+064E",
+  "U+0644",
+  "U+0650",
+  "U+064A",
+  "U+0640",
+  "U+0645"
+ ],
+ "senses": [
+  "qalam"
+ ],
+ "draws_on": "The qalam: a long pen-stroke join before the meem, and the tail of the meem cut flat at the reed's nib angle.",
+ "alterations": [
+  "one tatweel (U+0640) lengthens the join before the meem (shaped, outline untouched)",
+  "foot of the final meem cut along a straight line at 38 degrees (the reed's nib angle)"
+ ],
+ "composition_notes": [
+  "Keep the long baseline stroke; it is the pen laid flat.",
+  "Keep the nib cut at the foot of the meem at the same angle."
+ ],
+ "layout": {
+  "ltr": {
+   "params": {
+    "arrange": "side",
+    "ratio": 0.28,
+    "gap": 0.14,
+    "align": "baseline",
+    "dy": 0.0
+   },
+   "arabic_bounds": [
+    57.0,
+    90.2,
+    1635.2,
+    1630.0
+   ],
+   "latin_bounds": [
+    1850.8,
+    699.2,
+    3643.1,
+    1130.3
+   ]
+  },
+  "rtl": {
+   "params": {
+    "arrange": "stack",
+    "ratio": 0.28,
+    "gap": 0.1,
+    "justify": "start",
+    "indent": 0.06
+   },
+   "arabic_bounds": [
+    57.0,
+    90.2,
+    1635.2,
+    1630.0
+   ],
+   "latin_bounds": [
+    -249.5,
+    1784.0,
+    1542.8,
+    2215.1
+   ]
+  }
+ },
+ "arabic_first": true,
+ "single_colour": true,
+ "sacred_text": false,
+ "divine_name": false,
+ "mushaf": false
+}
