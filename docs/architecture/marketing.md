@@ -84,7 +84,9 @@ Spec: `docs/superpowers/specs/2026-12-15-rch-mkt-blog-scaffold-design.md` (`rch-
 The scaffold ships no published post.
 
 - **Content.** One Astro content collection, `blog` (`marketing/src/content.config.ts`): the glob
-  loader over `src/content/blog/**/*.mdx`, so an entry id is `<locale>/<slug>`, and a schema of
+  loader over `src/content/blog/**/*.mdx` with its own `generateId` (the raw file path, because Astro's
+  default slugifies file names and lets a frontmatter `slug` replace the id), so an entry id is
+  `<locale>/<slug>`, and a schema of
   `title`, `description` (non-blank), `pubDate` and `draft` (default false). `@astrojs/mdx` is the
   only integration; `markdown.syntaxHighlight` is `false` because the highlighter writes `style=""`
   attributes that the ADR-0056 check refuses.
@@ -93,7 +95,9 @@ The scaffold ships no published post.
   translation counts. A language's blog index is indexable only once it lists a post.
 - **Pages.** `/blog/` and `/ar/blog/` (index plus an RSS autodiscovery link), `/blog/<slug>/` and
   `/ar/blog/<slug>/` (`getStaticPaths` over published posts only, so a draft is a 404), and an RSS 2.0
-  feed per language served as `application/xml`. There is no header link until the first post.
+  feed per language served as `application/xml` by the endpoint (nginx's default `text/xml` for `.xml`).
+  There is no header link until the first post. An indexable index names only the indexable
+  languages as `hreflang` alternates, as the sitemap does.
 - **Indexing.** `Layout` gained three optional props for a page that is not an ordinary
   two-language page: `noindex` (adds the robots meta even in an `index` build, never removes the
   build's), `translations` (the hreflang set and `og:locale:alternate` name only languages the page

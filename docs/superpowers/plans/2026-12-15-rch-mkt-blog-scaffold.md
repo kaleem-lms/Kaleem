@@ -162,4 +162,7 @@ XML, `/blog/example-draft/` is a 404.
   the lockfile (42 lines); a pnpm 10.28.0 frozen install passes with and without them.
 - `getStaticPaths` returning `[]` neither warns nor fails the build.
 - The sitemap also restricts a blog index's alternates to the indexable languages (not in the
-  spec): `/blog/` must not name a `noindex` `/ar/blog/` as an alternate.
+  spec): `/blog/` must not name a `noindex` `/ar/blog/` as an alternate.  The page head does the same: the index pages pass the indexable languages to `BlogIndex`, which
+  forwards them to `Layout` as `translations` only when the index is itself indexable.
+- Astro's default glob id slugifies file names, so `parsePostId` never saw a bad name; the collection
+  now sets `generateId` to the raw path (found in review).

@@ -71,7 +71,10 @@ first post adds the header link (with its own strings), in the unit that publish
 ## Data model delta
 
 None in the backend. One Astro content collection, `blog`, in `src/content.config.ts`: the `glob`
-loader over `src/content/blog/**/*.mdx`, so an entry `id` is `<locale>/<slug>`. Schema (from
+loader over `src/content/blog/**/*.mdx` with its own `generateId` (the raw file path without
+`.mdx`), so an entry `id` is `<locale>/<slug>` exactly as the file is named. Astro's default id
+slugifies every path segment and lets a frontmatter `slug` replace it, which would hide a bad file
+name from the check in step 2 of the user flow. Schema (from
 `astro/zod`): `title` and `description` non-empty strings, `pubDate` coerced to a date, `draft`
 boolean defaulting to `false`. Locale and slug are parsed from the `id`, never repeated in
 frontmatter.
@@ -82,9 +85,9 @@ Personal data (ADR-0023): none. No cookie, no form, no third-party resource, no 
 
 None (static site; no `/api/v1/` route). New static outputs: `/blog/`, `/ar/blog/`,
 `/blog/<slug>/`, `/ar/blog/<slug>/`, `/blog/rss.xml`, `/ar/blog/rss.xml`. The feeds are served
-as `application/xml; charset=utf-8` by the endpoint and by extension from nginx and `astro
-preview`; never `application/rss+xml`, which Chromium downloads instead of showing, breaking the
-link crawl.
+as `application/xml; charset=utf-8` by the endpoint; nginx serves `.xml` as `text/xml` by its
+default `mime.types`; never `application/rss+xml`, which Chromium downloads instead of showing,
+breaking the link crawl.
 
 ## Frontend
 
