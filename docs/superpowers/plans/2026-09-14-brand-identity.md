@@ -70,11 +70,19 @@ list (`docs/superpowers/specs/2026-09-14-brand-identity-design.md`, Errata).
   exports `./brand.mjs`, which imports `@resvg/resvg-js` at top level, so a consumer that
   imports it gets `ERR_MODULE_NOT_FOUND`. Either drop the export or import resvg lazily
   inside `emit()`; tracked in `ISSUES.md` for `inf-brand-tokens-pipeline`.
+- **E16 the direction is picked.** Task 2 ran as `inf-brand-direction` (round 5) and the owner
+  picked `d2-reed`, "The cut reed", on 2026-12-15 (`docs/brand/directions/SELECTED.md`).
+  The form is vocalised, كَلِيم; the source typeface is **Amiri Bold** (`Amiri-Bold.ttf` 1.002,
+  SHA-256 `cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827`); the Arabic display
+  companion is Amiri. Global Constraints below name Amiri Bold in place of "Reem Kufi or
+  Amiri". Task 5's `outline.py` shapes كَلِيـم (the vocalised name with one tatweel before the
+  meem) from that file, and the redraw keeps SELECTED.md's alterations and composition notes.
+  Task 2's own text below is kept as the record of how the task was specified.
 
 ## Global Constraints
 
 - **Mark form:** Arabic-first calligraphic **كليم**. Latin "kaleem" is secondary, never the primary mark.
-- **Letterforms come from a real typeface's outlines**, never traced from a generated image. Open-licence only: **Reem Kufi** or **Amiri**, both OFL.
+- **Letterforms come from a real typeface's outlines**, never traced from a generated image. Open-licence only: **Amiri Bold** (OFL), `Amiri-Bold.ttf` 1.002 by SHA-256, picked with direction `d2-reed` on 2026-12-15 (E16, `docs/brand/directions/SELECTED.md`).
 - **Generated images inform direction only** — composition, weight, mood, colour. Every generated artefact is labelled as having non-real Arabic.
 - **No hex literals in source SVGs.** Source uses `currentColor`; emitted assets bake a value *resolved from a token alias* at build time.
 - **The ADR-0040 palette is a constraint.** No palette value changes in this plan.

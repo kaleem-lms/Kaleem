@@ -2,9 +2,9 @@
 name: inf-brand-direction
 phase: "n/a — brand stream of the v1 programme (ADR-0045)"
 modules: [design-system]
-status: draft
+status: shipped
 created: 2026-12-15
-closed: null
+closed: 2026-12-15
 ---
 
 ## Goal

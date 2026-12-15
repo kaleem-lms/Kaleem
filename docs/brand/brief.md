@@ -102,7 +102,7 @@ needs an Arabic companion for the display role, and `dec-brand-typeface` must se
 ## Accessibility
 
 - The baseline is **WCAG 2.2 AA** plus **EN 301 549** (ADR-0020, ADR-0040).
-- The mark has an **accessible name** in each locale: `kaleem` in English, and in Arabic the form the chosen mark carries (bare or vocalised, settled at the direction pick; see "Owner's answers", item 1), matching the visible mark.
+- The mark has an **accessible name** in each locale: `kaleem` in English, and in Arabic كَلِيم, the vocalised form the chosen mark carries (picked 2026-12-15, `docs/brand/directions/SELECTED.md`; see "Owner's answers", item 1), matching the visible mark.
   Where it is decorative next to the product name, it is hidden from assistive technology.
 - Every mark-on-surface pair is **declared in `contrast-pairs.json`** and passes in **both
   themes**, light and dark. The mark's colours are token aliases (`brand.json`:

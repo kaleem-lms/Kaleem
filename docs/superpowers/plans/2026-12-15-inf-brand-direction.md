@@ -1,7 +1,10 @@
 ---
 spec: docs/superpowers/specs/2026-12-15-inf-brand-direction-design.md
-status: draft
+status: done
 ---
+
+> **Done.** The owner picked `d2-reed` at `hg-brand-direction-pick` on 2026-12-15, recorded in
+> `docs/brand/directions/SELECTED.md` (steps 10 and 11).
 
 This unit touches only meta, and only docs. Work in
 `/home/abdulkhalek/Projects/kaleem-worktrees/meta-inf-brand-direction` on
