@@ -199,9 +199,13 @@ deliberately lacks.
 
 ## Teacher resources
 
-A teacher keeps files and links in one private library. A resource is visible only to the
-teacher who made it (`dec-cur-ownership`, option 1): no student, parent or staff view exists
-until `cur-resource-assignment` and `cur-content-moderation`.
+A teacher keeps files and links in one private library. A resource is private to the
+teacher who made it (`dec-cur-ownership`, option 1), with one exception: once the teacher
+attaches it to a lesson (`cur-lesson-resources`), the students who hold that lesson and their
+parents can see its title, address or file name and download the file, through curriculum's
+own routes (curriculum checks the student holds the lesson, then calls
+`resource_download_url` as the owner; content's routes stay owner only). Deleting a resource
+removes it from every lesson at once. No staff view exists until `cur-content-moderation`.
 
 ```mermaid
 erDiagram
@@ -231,6 +235,7 @@ The services (`content.services`) return frozen dataclasses, never models:
 | `create_file_resource(owner, file, ...)` | Checks the limit, then `upload_user_file(kind="resource")`, then writes the row, in one transaction. A refused upload or an unset store writes nothing. The title defaults to the cleaned file name without its extension. |
 | `create_link_resource(owner_id, title, url, ...)` | Validates and writes a link. The server never fetches the address. |
 | `update_resource(owner_id, id, ...)` | A partial update; `category=None` clears it; `url` is refused for a file. |
+| `get_resources(owner_id, ids)` | The owner's resources among `ids`, as `{id: ResourceInfo}`, in one query. An id that is absent, deleted or someone else's is simply missing, so the caller cannot tell the three apart. Used by `curriculum` to resolve a lesson's attachments. |
 | `delete_resource(owner_id, id)` | Deletes the row and its upload row in one transaction; the object goes on commit. |
 | `resource_download_url(owner_id, id)` | The upload's signed URL. A link has none (404). |
 

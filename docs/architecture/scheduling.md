@@ -57,6 +57,7 @@ into a model or `save()` one. The DTOs carry ids, times, status, subject and peo
 | Close-out window | `CLOSE_OUT_WINDOW`, `close_out_window`, `may_close` |
 | Staff queue sizes (counts and ids only, for `analytics`) | `staff_queue_counts(*, now)` returns the frozen `StaffQueueCounts`: open match requests, open teacher no-show reports, and scheduled lessons whose close-out window has ended (`starts_at <= now - CLOSE_OUT_WINDOW`), in three `COUNT`s. `held_session_ids_in_window(*, now)` returns the ids of `held` lessons still inside the window (`now - CLOSE_OUT_WINDOW < starts_at <= now`), at most a window of lessons. Both refuse a naive `now`. The match count is what the last reconcile opened: the staff waitlist reconciles before it lists, a read here may not write, so the count can run a little behind that list. |
 | Id-scoped reads | `get_session`, `sessions_by_id` (several ids, one query, an unknown id has no entry), `is_session_party`, `is_assignment_party`, `is_active_teacher_of` |
+| Link end | `link_ends(pairs)` (id-scoped: the caller authorizes): for (teacher id, student id) pairs, in ONE query, `None` while any assignment between them is `ACTIVE`, else the latest `ended_at`; a pair with no assignment, or only ended rows with no recorded end, has no key; a pair not asked for never appears. `messaging`'s chat retention clock reads it |
 
 `services.py` keeps two rules apart, and so must a caller:
 
