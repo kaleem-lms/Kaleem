@@ -55,7 +55,7 @@
   "ltr": {
    "params": {
     "arrange": "stack",
-    "ratio": 0.3,
+    "ratio": 0.24,
     "gap": 0.11,
     "justify": "start",
     "indent": 0.0
@@ -69,14 +69,14 @@
    "latin_bounds": [
     -8.0,
     1763.1,
-    2203.9,
-    2295.2
+    1761.6,
+    2188.8
    ]
   },
   "rtl": {
    "params": {
     "arrange": "side",
-    "ratio": 0.42,
+    "ratio": 0.24,
     "gap": 0.12,
     "align": "baseline",
     "dy": 0.0
@@ -88,10 +88,10 @@
     1568.0
    ],
    "latin_bounds": [
-    -3317.6,
-    487.0,
+    -1990.4,
+    801.6,
     -220.8,
-    1231.9
+    1227.2
    ]
   }
  },

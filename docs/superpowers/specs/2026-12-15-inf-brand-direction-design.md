@@ -155,14 +155,20 @@ branch, and fail again for each planted break listed in the plan. Over
 - every mark and lockup SVG passes the tokens' `svgIssues()`: `currentColor` only, no hex, no
   raster, no `<text>`, a `viewBox` and a `<title>`;
 - every PNG's IHDR size is its declared size;
-- the LTR and RTL lockups differ, and neither is the other under a mirror transform;
+- the LTR and RTL lockups differ, and neither is the other under a mirror transform. An order
+  swap fails too: the RTL lockup's arrangement, scale or alignment differs from the LTR's in
+  `meta.json`, and its element boxes sit at least 10% of the lockup's width from the LTR
+  lockup's reflection;
+- the Latin is secondary in every lockup: its ink is under 0.8 of the Arabic's (measured on
+  the separated `ar` and `la` paths) and its box is under 0.7 of the Arabic's height;
 - each direction's shaped text, with U+0640 removed, is exactly كليم or كَلِيم by code point;
 - the set covers each form at least twice, each required sense at least once, and at least
   two faces;
-- every font's SHA-256 matches the README, and its licence file is the SIL OFL;
+- every font's SHA-256 matches the README, each direction's recorded hash is one of the
+  `faces.json` records, and its licence file is the SIL OFL;
 - the word "Montserrat" appears nowhere in the round;
 - each mark-on-surface ratio in each theme is at least 3:1 (SC 1.4.11) and appears on the
-  artboard.
+  artboard, equal to the computed ratio.
 
 The script cannot check whether the Arabic reads correctly, whether the mark is legible at 16px,
 or whether it says what the brief asks. The owner checks those at `hg-brand-direction-pick`,

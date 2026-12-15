@@ -109,6 +109,11 @@ Files committed:
    - `lockup-rtl.svg` replaced by the LTR lockup under `transform="scale(-1 1)"` (mirror);
    - "Montserrat" written into one `meta.json` (cliché);
    - one font byte changed (SHA-256).
+   - an RTL lockup built with the LTR's arrangement, scale and alignment and only the gap
+     nudged (order swap);
+   - the Latin scaled up until its ink passes 0.8 of the Arabic's (Latin secondary);
+   - a `meta.json` face hash not in `faces.json`, and a canvas contrast ratio that is not the
+     computed one.
 
    Record each red line for the hand-back.
 

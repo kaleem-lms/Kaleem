@@ -53,7 +53,7 @@
   "ltr": {
    "params": {
     "arrange": "side",
-    "ratio": 0.5,
+    "ratio": 0.27,
     "gap": 0.16,
     "align": "baseline",
     "dy": 0.0
@@ -66,18 +66,17 @@
    ],
    "latin_bounds": [
     1474.8,
-    414.1,
-    4469.7,
-    1134.6
+    740.7,
+    3092.0,
+    1129.7
    ]
   },
   "rtl": {
    "params": {
-    "arrange": "side",
-    "ratio": 0.5,
-    "gap": 0.1,
-    "align": "baseline",
-    "dy": 0.0
+    "arrange": "stack",
+    "ratio": 0.22,
+    "gap": 0.12,
+    "justify": "center"
    },
    "arabic_bounds": [
     77.4,
@@ -86,10 +85,10 @@
     1767.4
    ],
    "latin_bounds": [
-    -3061.6,
-    414.1,
-    -66.7,
-    1134.6
+    1.9,
+    1940.3,
+    1319.7,
+    2257.3
    ]
   }
  },

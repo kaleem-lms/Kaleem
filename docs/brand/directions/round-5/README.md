@@ -23,12 +23,12 @@ brief's seven questions on each artboard in `canvas.html`, then picks one direct
 
 | id | Name | Face | Form | Draws on | Alterations after shaping |
 | --- | --- | --- | --- | --- | --- |
-| `d1-naskh` | Naskh, as written | Amiri | bare | letterform alone | unaltered |
-| `d2-reed` | The cut reed | Amiri | vocalised | qalam | one tatweel (U+0640) lengthens the join before the meem (shaped, outline untouched); foot of the final meem cut along a straight line at 38 degrees (the reed's nib angle) |
-| `d3-kufi-capsule` | Kufi capsule | Reem Kufi | bare | letterform alone | the word is cut out of a capsule (rounded bar) as a hole; the capsule is added geometry |
-| `d4-ruqah` | Ruqʿah hand | Aref Ruqaa | vocalised | speech | unaltered |
-| `d5-plain-text` | Plain text | Markazi Text | bare | speech | unaltered |
-| `d6-raised-marks` | Marks raised | Markazi Text | vocalised | religious | vowel marks enlarged 1.35x about their own centres and moved 140 font units away from the baseline, letters unchanged |
+| `d1-naskh` | Naskh, as written | Amiri Bold (`Amiri-Bold.ttf`) | bare | letterform alone | unaltered |
+| `d2-reed` | The cut reed | Amiri Bold (`Amiri-Bold.ttf`) | vocalised | qalam | one tatweel (U+0640) lengthens the join before the meem (shaped, outline untouched); foot of the final meem cut along a straight line at 38 degrees (the reed's nib angle) |
+| `d3-kufi-capsule` | Kufi capsule | Reem Kufi 600 (`ReemKufi[wght].ttf`) | bare | letterform alone | the word is cut out of a capsule (rounded bar) as a hole; the capsule is added geometry |
+| `d4-ruqah` | Ruqʿah hand | Aref Ruqaa Bold (`ArefRuqaa-Bold.ttf`) | vocalised | speech | unaltered |
+| `d5-plain-text` | Plain text | Markazi Text 600 (`MarkaziText[wght].ttf`) | bare | speech | unaltered |
+| `d6-raised-marks` | Marks raised | Markazi Text 600 (`MarkaziText[wght].ttf`) | vocalised | religious | vowel marks enlarged 1.35x about their own centres and moved 140 font units away from the baseline, letters unchanged |
 
 The only Arabic text shaped into any mark is the name: `كليم` (U+0643 U+0644 U+064A U+0645) or
 `كَلِيم` (U+0643 U+064E U+0644 U+0650 U+064A U+0645). A tatweel (U+0640) may lengthen a join.
@@ -89,10 +89,14 @@ mis-shaped. Google serves its own build of each face, so a small difference in v
 
 A script (kept outside the repo) checks: both forms in every face in both themes at 16 and 32px; 4 to 6 directions
 each with its files; every SVG passes `svgIssues()`; raster sizes equal their declared size; the LTR and RTL lockups
-differ and the second is not the first reflected, with Arabic first in both; the shaped text by code point; coverage
+differ and the RTL one is composed for itself: its arrangement or scale or alignment differs from the LTR's in
+`meta.json`, and its element boxes sit at least 10% of the lockup's width away from the LTR's reflected (an order swap
+fails), with Arabic first in both; in every lockup the Latin is secondary (its ink is under 0.8 of the Arabic's, measured
+on the separated paths, and its box is under 0.7 of the Arabic's height); the shaped text by code point; coverage
 (each form twice, speech, qalam, letterform alone and the religious sense at least once, at least two faces);
-font SHA-256 and licence; the banned default face is absent; every ratio is at least 3:1; the canvas shows the
-specimen first, seven questions and a ratio per artboard, and is under 3 MB.
+font SHA-256 and licence, and that each direction's recorded font hash is one of the `faces.json` records; the banned
+default face is absent; every ratio is at least 3:1; the canvas shows the specimen first, seven questions and a ratio per
+artboard (equal to the computed ratio), and is under 3 MB.
 
 It cannot judge whether the Arabic reads correctly, whether a mark is legible at 16px, or whether it says what the
 brief asks. The owner checks those at `hg-brand-direction-pick`. Arabic prose on the canvas (the display rows) is a
