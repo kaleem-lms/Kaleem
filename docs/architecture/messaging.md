@@ -313,7 +313,7 @@ reported person is never told, and the reporter sees only a status.
 months) are idempotent and batched. **They ship without beat entries**: the blue-green rule
 deploys a task name one release before anything enqueues it, so the entries follow in a stacked
 release (`ISSUES.md`). `messaging.purge_expired_chats` (below) ships the same way: the task in
-`msg-retention` part 1, its beat entry one release later.
+`msg-retention` part 1, its beat entry one release later (04:37 UTC, landed in meta #366 on 2026-12-15).
 
 ### Retention of whole chats (`msg-retention`)
 

@@ -171,9 +171,10 @@ the fix, see red). Commits use explicit paths and Conventional Commits.
 
 ### Part 2, one release later (backend, conductor-allocated slot)
 
-23. [ ] Add the `billing-prepare-payout-runs` entry to `CELERY_BEAT_SCHEDULE` in
+23. [x] Add the `billing-prepare-payout-runs` entry to `CELERY_BEAT_SCHEDULE` in
     `config/settings/base.py`, after Part 1 has deployed, so the task name exists on both
     colours first. Write a test asserting the entry names a registered task.
+    **Done 2026-12-15** in the beat follow-ups (meta #366): the entry runs daily at 05:23 UTC.
 
 ### Hand-back (each repo)
 
@@ -192,7 +193,7 @@ the fix, see red). Commits use explicit paths and Conventional Commits.
 
 - `billing/0010`: five new tables, with FKs to `TeacherEarning` and `User`. Nothing existing
   is altered. Safe with the previous release running.
-- The beat entry follows its task by one release.
+- The beat entry follows its task by one release (it landed 2026-12-15, meta #366).
 - No contract step is owed.
 
 ## e2e

@@ -6,7 +6,8 @@ status: draft
 # Plan: lb-recurring-dst-anchoring
 
 About two days. Part A (steps 1 to 4) lands first in each branch. Part B (steps 5 to 9)
-follows on the same branches. The beat entry is a **separate follow-up PR** (step 11).
+follows on the same branches. The beat entry is a **separate follow-up PR** (step 11); it
+landed 2026-12-15 (meta #366), so `send_clock_change_notices` now runs daily at 05:37 UTC.
 
 - `R` = `/home/abdulkhalek/Projects/kaleem-worktrees`. Worktrees per runbook §1, all on
   `feat/lb-recurring-dst-anchoring`:
@@ -193,7 +194,8 @@ and `booking.SESSION_DURATION_MINUTES`.
         minute="37")}`
       - the flipped beat test
 
-      It goes in only after this unit has deployed.
+      It goes in only after this unit has deployed. **Landed 2026-12-15** in the beat
+      follow-ups (meta #366).
 
 ## Risks
 
@@ -228,5 +230,5 @@ and `booking.SESSION_DURATION_MINUTES`.
 - Manual check (D9), on staging, with the browser zone set to London:
   - With the date set to 20 Oct 2026, the card shows the notice, and the Schedule page
     agrees with the label.
-  - After the follow-up beat PR deploys, `send_clock_change_notices` run by hand in the
+  - With the beat entry on master (meta #366, 2026-12-15), `send_clock_change_notices` run by hand in the
     week before the next switch produces one feed row per affected test account.

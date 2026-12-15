@@ -71,9 +71,9 @@ its beat entry (blue-green rule).
 
 ### Part 2: the beat entry (one release after Part 1 deploys)
 
-10. [ ] In `config/settings/base.py`, add `messaging-purge-expired-chats` →
+10. [x] In `config/settings/base.py`, add `messaging-purge-expired-chats` →
     `kaleem.messaging.tasks.purge_expired_chats` at the conductor's slot (04:37 is free on
-    main today). Tests first in `kaleem/messaging/tests/test_beat_schedule.py`: the entry
+    main today). **Done 2026-12-15** in the beat follow-ups (meta #366), at 04:37 UTC. Tests first in `kaleem/messaging/tests/test_beat_schedule.py`: the entry
     exists and names a registered task, its crontab, its registered name; the existing
     no-collision test covers the slot. Full gate again.
 

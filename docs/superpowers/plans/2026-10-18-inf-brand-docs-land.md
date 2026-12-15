@@ -1,7 +1,9 @@
 ---
 spec: docs/superpowers/specs/2026-10-18-inf-brand-docs-land-design.md
-status: draft
+status: done
 ---
+
+> **Done.** Landed as PR #232 (merge `ebaefee`, 2026-10-18).
 
 This unit touches only the meta repo, and only docs. Work in
 `/home/abdulkhalek/Projects/kaleem-worktrees/meta-inf-brand-docs-land` on
@@ -11,13 +13,13 @@ as git objects at the SHAs the spec names. Never read them from the owner's chec
 
 ## Steps
 
-1. [ ] **Bring #232 into the branch.** Run
+1. [x] **Bring #232 into the branch.** Run
    `git -C <WT> merge --no-ff origin/docs/brand-identity -m "Merge PR #232 branch docs/brand-identity"`.
    A trial merge on 2026-10-18 was clean: #232 adds four new files, and no ADR-0043 or
    0044 exists on `master`. The result must be a merge commit, because #232 lands with its
    history intact, not squashed.
 
-2. [ ] **Red: write the fact check.** Create
+2. [x] **Red: write the fact check.** Create
    `/home/abdulkhalek/Projects/kaleem-worktrees/_ops/checks/inf-brand-docs-land-facts.py`.
    It is not committed. Run it with `python3 -I <script> <WT>`. It prints one line per
    failing erratum and exits 1 if any fail. For each erratum it checks:
@@ -45,24 +47,24 @@ as git objects at the SHAs the spec names. Never read them from the owner's chec
    Run it after Step 1. All eleven must fail. Paste the output into the hand-back. This is
    the mutation check: the script has been seen failing on the uncorrected text.
 
-3. [ ] **ADR-0043 (E2, E3).** At line 44, change the alias example to `{primary-text}` and
+3. [x] **ADR-0043 (E2, E3).** At line 44, change the alias example to `{primary-text}` and
    add "theme aliases are flat: no `color.` prefix". Under Bad / costs, add that the tokens
    CI gains its first install step and a committed lockfile. Leave its status `accepted` and
    its number. ADRs 0043 and 0044 are reserved for the brand stream (programme
    serialization rule).
 
-4. [ ] **Brief (E11).** Under the title, add one status line saying that the brief is being
+4. [x] **Brief (E11).** Under the title, add one status line saying that the brief is being
    rewritten by owner decision (2026-10-17), that `inf-brand-brief-rewrite` replaces it, and
    that no direction may be judged against this version. Leave the body unchanged.
 
-5. [ ] **Spec (E6, E9c).** Change line 125 to "Favicon set + app icons (the web manifest
+5. [x] **Spec (E6, E9c).** Change line 125 to "Favicon set + app icons (the web manifest
    belongs to each consumer)". Change line 198 to `| icon set | every declared icon is
    emitted at its declared size; the manifest that references them is the consumer's |`.
    Correct the Out of scope bullet (lines 182–183): marketing has had a vitest suite and an
    e2e harness since `rch-mkt-test-harness`. Add `## Errata (2026-10-18)` after the
    front matter, with one line per erratum.
 
-6. [ ] **Plan, tokens tasks (E1, E3–E7).**
+6. [x] **Plan, tokens tasks (E1, E3–E7).**
    - Task 4: change the aliases to `{primary-text}` and `{background}`. The manifest is
      read from a path argument that defaults to `brand/brand.json`. The shipped manifest
      has empty `source` and `emitted` lists. The presence tests run on
@@ -85,7 +87,7 @@ as git objects at the SHAs the spec names. Never read them from the owner's chec
    - Add a line to each of Tasks 4–9 naming the unit that owns it: `inf-brand-tokens-pipeline`
      for 4, 6 and 8a; `inf-brand-mark-assets` for 5, 7, 8b and 9.
 
-7. [ ] **Plan, consumer tasks (E8–E10).**
+7. [x] **Plan, consumer tasks (E8–E10).**
    - Task 10: `Wordmark` replaces `AppTopbar.tsx:43` and `src/ui/auth-layout.tsx:10`. Both
      tests change to `getByRole("img", { name: /kaleem/i })`. Both `TEXT_ON_SURFACE_ALLOW`
      entries are deleted, and the G2 gate is shown red once by restoring a `text-accent`.
@@ -103,12 +105,12 @@ as git objects at the SHAs the spec names. Never read them from the owner's chec
      "Known gap" line about marketing.
    - Add `## Errata (2026-10-18)` after the plan's header block, with one line per erratum.
 
-8. [ ] **Green.** Re-run the fact check. It must exit 0. Then commit with explicit paths:
+8. [x] **Green.** Re-run the fact check. It must exit 0. Then commit with explicit paths:
    `git add docs/adr/0043-tokens-carries-brand-assets.md docs/brand/brief.md docs/superpowers/specs/2026-09-14-brand-identity-design.md docs/superpowers/plans/2026-09-14-brand-identity.md`
    and
    `PIP_CONFIG_FILE=/dev/null git commit -m "docs: errata for the brand identity docs (#232)"`.
 
-9. [ ] **Hand-back checks** (runbook section 3, with `master` in place of `main`):
+9. [x] **Hand-back checks** (runbook section 3, with `master` in place of `main`):
    `merge-base --is-ancestor origin/master HEAD`, a clean tree, and
    `"${R}/_tools/gitleaks-range.sh" "${WT}" origin/master..HEAD` ending in `CLEAN`. If
    `origin/master` has moved, merge it in (never rebase) and re-run the fact check.

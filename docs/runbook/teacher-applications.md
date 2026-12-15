@@ -29,8 +29,8 @@ staff answer by hand. Ask them to write from the address they applied with.
 
 Rejected: 6 months after the decision. Pending: 12 months after submission. Withdrawn: erased on
 request. Approved: for the teacher account's lifetime. The purge task
-(`curriculum.tasks.purge_expired_teacher_applications`) applies this; its beat entry follows one
-release after the task name (blue-green rule), so until then nothing runs it.
+(`curriculum.tasks.purge_expired_teacher_applications`) applies this daily at 04:47 UTC (beat
+entry `curriculum-purge-expired-teacher-applications`, since meta #366 on 2026-12-15).
 
 ## Someone cannot complete the security check
 

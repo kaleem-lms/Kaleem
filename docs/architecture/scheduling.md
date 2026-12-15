@@ -924,7 +924,7 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `scheduling-generate-sessions` | `tasks.generate_sessions` -> `booking.generate_sessions` | Beat, `crontab(hour="2", minute="43")`. Retries only on `OperationalError`, for lock contention with an interactive `claim_slot` |
 | `scheduling-purge-call-diagnostics` | `tasks.purge_call_diagnostics` -> `diagnostics.purge_expired` | Beat, `crontab(hour="4", minute="11")`, after the other nightly jobs |
 | `platform-sweep-pending-events`, `platform-purge-old-events` | `kaleem.platform.tasks` (the bus, `platform.md`) | Beat, `crontab(minute="*/10")` and `crontab(hour="4", minute="41")`. Listed here because the events they deliver are scheduling's |
-| `sweep_match_requests` | `tasks.sweep_match_requests` -> `matching.sync_match_requests`, then `alert_stale_match_requests` | **No beat entry yet.** The blue-green rule deploys a task name one release before anything enqueues it; the `scheduling-sweep-match-requests` entry (daily, 05:11 UTC) lands in a follow-up pin bump. Until then it can be run by hand. No autoretry: both halves are idempotent and it runs again the next day |
+| `sweep_match_requests` | `tasks.sweep_match_requests` -> `matching.sync_match_requests`, then `alert_stale_match_requests` | Scheduled daily at 05:11 UTC (`scheduling-sweep-match-requests`, meta #366, 2026-12-15); the task name shipped one release earlier under the blue-green rule. No autoretry: both halves are idempotent and it runs again the next day |
 | `sync_match_requests` | management command | By hand, for staff. Production never strictly needs it: the same reconcile runs on read |
 | `seed_e2e_matching` | management command | Fixture for the e2e suite; separate from identity's `seed_e2e` because identity may not import curriculum or billing |
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
@@ -1145,9 +1145,9 @@ minute, and the warning is due from `T - 72 h` until that first shifted lesson `
 - Both kinds use the default channels (in-app and email) and are not mandatory, so preferences
   apply. Everything goes through `notifications.services.notify()`; the module does not edit
   `booking.py`.
-- **Release order.** The task is idempotent and ships with **no beat entry**: a new task name
-  deploys one release before the schedule that enqueues it (blue-green). A test asserts the entry
-  is absent, and the follow-up PR that adds the daily 05:37 UTC entry flips it.
+- **Release order.** The task is idempotent and shipped with no beat entry: a new task name
+  deploys one release before the schedule that enqueues it (blue-green). The daily 05:37 UTC
+  entry (`scheduling-send-clock-change-notices`) landed in meta #366 on 2026-12-15.
 - The dashboard's "Your weekly time" card applies the same rule with a 7-day lead in the browser's
   zone, and prints the next real occurrence (`weekly-time.ts`), so it agrees with the Schedule page.
 

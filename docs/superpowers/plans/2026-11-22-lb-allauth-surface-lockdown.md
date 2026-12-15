@@ -1,10 +1,9 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-lb-allauth-surface-lockdown-design.md
-status: draft
+status: done
 ---
 
-> **Publication hold (ADR-0045 §4).** Not pushed or merged to the public meta repo until the
-> backend change has deployed.
+> **Done 2026-11-22:** backend #102, meta #306 and #307.
 
 **Starting point.** Backend worktree `kaleem-worktrees/backend-lb-allauth-surface-lockdown`,
 branch `feat/lb-allauth-surface-lockdown`, already holds the first build: 07082cc
