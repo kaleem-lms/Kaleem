@@ -2,9 +2,9 @@
 name: inf-brand-mark-assets
 phase: "n/a — brand stream of the v1 programme (ADR-0045)"
 modules: [design-system]
-status: draft
+status: shipped
 created: 2026-12-15
-closed: null
+closed: 2026-12-15
 ---
 
 ## Goal
@@ -193,3 +193,5 @@ real clients), `hg-phone-pass`.
 
 None. The direction, form, typeface and companion were settled on 2026-12-15. The deviations
 above are execution choices that the two owner gates review.
+
+> **Shipped 2026-12-15.** Owner passed `hg-brand-letterforms` and `hg-brand-legibility` on the review canvas; tokens PR #10 merged as `3df18bf` and tagged `v0.3.0`. The meta tokens pointer moves in `inf-brand-release-deploy`.

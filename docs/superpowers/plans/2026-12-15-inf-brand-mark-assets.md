@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-15-inf-brand-mark-assets-design.md
-status: draft
+status: done
 ---
 
 This unit changes `tokens` only. Meta gets this spec and plan and nothing else: no pointer
