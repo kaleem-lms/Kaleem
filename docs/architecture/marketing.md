@@ -77,3 +77,35 @@ Spec: `docs/superpowers/specs/2026-11-22-rch-mkt-seo-infra-design.md`; ADR-0076 
 - **Lighthouse.** `.lighthouserc.json` asserts per host (`assertMatrix`) and skips `is-crawlable`
   on staging, which is `noindex` by design (ADR-0076). The weekly workflow proves the `noindex`
   itself in a step before the run. Production must not skip that audit.
+
+## Blog
+
+Spec: `docs/superpowers/specs/2026-12-15-rch-mkt-blog-scaffold-design.md` (`rch-mkt-blog-scaffold`).
+The scaffold ships no published post.
+
+- **Content.** One Astro content collection, `blog` (`marketing/src/content.config.ts`): the glob
+  loader over `src/content/blog/**/*.mdx` with its own `generateId` (the raw file path, because Astro's
+  default slugifies file names and lets a frontmatter `slug` replace the id), so an entry id is
+  `<locale>/<slug>`, and a schema of
+  `title`, `description` (non-blank), `pubDate` and `draft` (default false). `@astrojs/mdx` is the
+  only integration; `markdown.syntaxHighlight` is `false` because the highlighter writes `style=""`
+  attributes that the ADR-0056 check refuses.
+- **Rules (`src/lib/blog.ts`, pure).** A draft builds nothing; posts are listed newest first;
+  the same slug in both language folders pairs a post with its translation, and only a *published*
+  translation counts. A language's blog index is indexable only once it lists a post.
+- **Pages.** `/blog/` and `/ar/blog/` (index plus an RSS autodiscovery link), `/blog/<slug>/` and
+  `/ar/blog/<slug>/` (`getStaticPaths` over published posts only, so a draft is a 404), and an RSS 2.0
+  feed per language served as `application/xml` by the endpoint (nginx's default `text/xml` for `.xml`).
+  There is no header link until the first post. An indexable index names only the indexable
+  languages as `hreflang` alternates, as the sitemap does.
+- **Indexing.** `Layout` gained three optional props for a page that is not an ordinary
+  two-language page: `noindex` (adds the robots meta even in an `index` build, never removes the
+  build's), `translations` (the hreflang set and `og:locale:alternate` name only languages the page
+  exists in; `x-default` only when English is one of them) and `switchPath`, plus a named `head`
+  slot. The sitemap (`src/pages/sitemap.xml.ts`) is the one place that is not "every page file":
+  it drops a language's `/blog/` while that language has no published post, adds each published
+  post, and gives every blog URL only the alternates that are themselves listed.
+- **Tests.** Unit tests mock `astro:content` and render pages through Astro's container (a fixture
+  `.astro` file stands in for a post body; MDX itself is compiled by the real integration in
+  `tests/mdx.test.ts`). The e2e (`e2e/blog.spec.ts`) proves a draft is never built and the empty
+  blog is `noindex` in both `PUBLIC_INDEXING` modes; a published post is not exercised in a built site.
