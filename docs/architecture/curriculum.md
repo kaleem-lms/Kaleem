@@ -241,8 +241,8 @@ was already taken.
 **Retention (the owner's answer to Q4).** Rejected: 6 months (183 days) after the decision.
 Pending: 12 months (365 days) after submission. Withdrawn: erased by staff on request. Approved:
 the teacher account's lifetime, erased with it. `curriculum.tasks.purge_expired_teacher_applications`
-applies it (batched, idempotent, never touches an approved row); it ships without a beat entry
-and the entry follows in the next backend release (blue-green rule).
+applies it (batched, idempotent, never touches an approved row); it shipped without a beat entry
+(blue-green rule); the daily 04:47 UTC entry landed in meta #366 on 2026-12-15.
 
 **Personal data (ADR-0023, ADR-0048).** Collected: name, email, language, subjects, a video
 link, free-text answers, files. Why: to decide whether to take someone on as a teacher. Who

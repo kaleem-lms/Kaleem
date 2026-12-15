@@ -352,8 +352,8 @@ personal-data export (scheduling's export deliberately names the other person by
 **The nightly job.** `tasks.prepare_payout_runs` prepares the month just ended if no run is
 open and refreshes an open draft; idempotent under double dispatch (the period is unique, one
 run is open at a time, the run row is locked while refreshed). Its beat entry
-(`billing-prepare-payout-runs`, 05:23 UTC) ships one release after the task, per the blue-green
-rule.
+(`billing-prepare-payout-runs`, 05:23 UTC) shipped one release after the task, per the blue-green
+rule, and landed in meta #366 on 2026-12-15.
 
 **Personal data.** `billing.payouts` covers the four row models: a teacher's export is their own
 payout rows (every status) and adjustments with reasons but without the staff author; a staff
