@@ -143,3 +143,23 @@ marketing gate green with coverage at 100/100/100, `check-security-headers.sh` c
 meta proof PR (`blog.spec.ts` named in the e2e log). D9 staging check (conductor, after deploy):
 `/blog/` and `/ar/blog/` render in both themes and at 320px with the robots meta, the feeds are
 XML, `/blog/example-draft/` is a 404.
+
+## As built (2026-12-15)
+
+- Step 1 spike: both reachable with no vitest alias. `vi.mock("astro:content")` works when the
+  mocked `render` returns an `.astro` component as `Content` (a plain function is refused as
+  "no matching renderer"); an MDX file renders through `AstroContainer` after
+  `container.addServerRenderer({ name: "@astrojs/mdx", renderer })` with `@astrojs/mdx/server.js`.
+  `mdx.test.ts` therefore ships. The default highlighter does write `style=` under vitest, so the
+  mutation check on `syntaxHighlight` is real.
+- Marketing had no `_tools` gate; the unit added `_tools/marketing-gate.sh` (ci.yml's
+  marketing-build steps under the shared heavy slot and the 6 GiB memory wait). It runs **Node
+  22.23.5**: Astro 7 and `@astrojs/mdx` need `>=22.23.4`, which the dashboard gate's 22.19.0 is
+  not. It sets `ASTRO_PREVIEW_BACKGROUND=0` for the e2e step, because Astro 7's `preview` detects an
+  agent shell and backgrounds itself, which Playwright reports as "Process from config.webServer
+  exited early". CI has no agent shell and is unaffected.
+- `pnpm@10.28.0 add -E @astrojs/mdx@8.1.6` also dropped the `libc:` lines pnpm 12 had written into
+  the lockfile (42 lines); a pnpm 10.28.0 frozen install passes with and without them.
+- `getStaticPaths` returning `[]` neither warns nor fails the build.
+- The sitemap also restricts a blog index's alternates to the indexable languages (not in the
+  spec): `/blog/` must not name a `noindex` `/ar/blog/` as an alternate.
