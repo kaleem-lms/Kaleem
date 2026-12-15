@@ -12,8 +12,10 @@ its own endpoint and its own access check.
 
 Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md`,
 `docs/superpowers/specs/2026-11-22-cur-upload-safety-design.md` (the upload checks),
-`docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md` (the profile photo) and
-`docs/superpowers/specs/2026-11-22-cur-resources-library-design.md` (the library) and
+`docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md` (the profile photo),
+`docs/superpowers/specs/2026-11-22-cur-resources-library-design.md` (the library),
+`docs/superpowers/specs/2026-12-14-cur-lesson-resources-design.md` (lesson attachments, served
+by curriculum) and
 `docs/superpowers/specs/2026-12-14-cur-resource-assignment-design.md` (sharing) ·
 
 ADR-0062 (storage and file serving) · ADR-0049 (the edges to curriculum) · ADR-0048 (export and erase hooks).
@@ -202,9 +204,16 @@ deliberately lacks.
 
 ## Teacher resources
 
-A teacher keeps files and links in one private library. A resource is visible only to the
-teacher who made it (`dec-cur-ownership`, option 1) until they share it with a student (see
-"Assigning resources"). There is no staff view until `cur-content-moderation`.
+A teacher keeps files and links in one private library. A resource is private to the
+teacher who made it (`dec-cur-ownership`, option 1), with two exceptions. Once the teacher
+attaches it to a lesson (`cur-lesson-resources`), the students who hold that lesson and their
+parents can see its title, address or file name and download the file, through curriculum's
+own routes (curriculum checks the student holds the lesson, then calls
+`resource_download_url` as the owner; content's routes stay owner only). And once the teacher
+shares it with a student they teach (see "Assigning resources"), that student and their
+linked parents can see and download it through content's student routes. Deleting a resource
+removes it from every lesson and every student at once. No staff view exists until
+`cur-content-moderation`.
 
 ```mermaid
 erDiagram
@@ -234,6 +243,7 @@ The services (`content.services`) return frozen dataclasses, never models:
 | `create_file_resource(owner, file, ...)` | Checks the limit, then `upload_user_file(kind="resource")`, then writes the row, in one transaction. A refused upload or an unset store writes nothing. The title defaults to the cleaned file name without its extension. |
 | `create_link_resource(owner_id, title, url, ...)` | Validates and writes a link. The server never fetches the address. |
 | `update_resource(owner_id, id, ...)` | A partial update; `category=None` clears it; `url` is refused for a file. |
+| `get_resources(owner_id, ids)` | The owner's resources among `ids`, as `{id: ResourceInfo}`, in one query. An id that is absent, deleted or someone else's is simply missing, so the caller cannot tell the three apart. Used by `curriculum` to resolve a lesson's attachments. |
 | `delete_resource(owner_id, id)` | Deletes the row and its upload row in one transaction; the object goes on commit. |
 | `resource_download_url(owner_id, id)` | The upload's signed URL. A link has none (404). |
 
@@ -390,8 +400,9 @@ deploy and `--existing` after the colour flip to prove a file survives.
 
 Any endpoint or permission check other than the profile photo's, the resource library's and
 assignment's (the other consumers, such as message attachments); notifications on assign
-(`cur-assignment-notifications`); a staff view, lesson attachments, reports and takedown
-(`cur-lesson-resources`, `cur-content-moderation`); replacing a
+(`cur-assignment-notifications`); the lesson-attachment routes, which are curriculum's
+(`docs/architecture/curriculum.md`); a staff view, reports and takedown
+(`cur-content-moderation`); replacing a
 file in place, folders, tags, search and pagination of resources; retention purges and the orphan sweep
 
 (`cur-content-retention`); the offsite copy and restore drill (`cur-media-backup`); serving

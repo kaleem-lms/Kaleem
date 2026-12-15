@@ -339,6 +339,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 ## Someday
 
 - **Three near-identical "for whom" pickers (found 2026-12-14 by cur-resource-assignment).** `LessonsForPicker` (curriculum) and `ResourcesForPicker` (resources) differ only in their label key, and the schedule has a third shape. Fold them into one `@/ui` primitive taking the label as a prop. Kept separate in that unit so students and parents meet one behaviour while each feature shipped.
+- **Arabic word for "resource" differs between backend and dashboard (found 2026-12-14, cur-lesson-resources).** The backend catalogs say الموارد ("manage resources", the 500-resource limit, "Resource not found."), the dashboard's `resources.json` and `curriculum.json` say المصادر. Pick one at the Arabic review (`hg-arabic-review`) and make both agree.
 - **Home's Next sessions cards show only the time (found 2026-12-14, ana-student-dashboard review).** On /schedule the cards sit under day headings; on Home there are none, so a sighted student sees "10:00" with no date (the date is only in the Join and cancel labels). Show the date on the card when it is not under a day heading.
 
 - **`zone_for` exists twice.** `analytics/student.py` carries a six-line copy of
