@@ -1,15 +1,16 @@
 # Analytics
 
 **Status:** foundation shipped by `ana-foundation` (2026-11-22), the staff overview added by
-`adm-overview`, the student's Home read by `ana-student-dashboard`, and the parent's family
-overview by `ana-parent-dashboard` (2026-12-14). The module holds a boundary, a write guard,
-three public reads (`get_admin_overview`, `get_student_dashboard`, `get_family_overview`) and
-three routes. It has no model, no migration, no cache and no event subscriber; the teacher
-dashboard adds the next service.
+`adm-overview`, the student's Home read by `ana-student-dashboard`, the teacher dashboard by
+`ana-teacher-dashboard` and the parent's family overview by `ana-parent-dashboard` (2026-12-14).
+The module holds a boundary, a write guard, four public reads (`get_admin_overview`,
+`get_student_dashboard`, `get_teacher_dashboard`, `get_family_overview`) and four routes. It
+has no model, no migration, no cache and no event subscriber.
 
 Specs: `docs/superpowers/specs/2026-11-22-ana-foundation-design.md`,
 `docs/superpowers/specs/2026-11-22-adm-overview-design.md`,
 `docs/superpowers/specs/2026-12-14-ana-student-dashboard-design.md`,
+`docs/superpowers/specs/2026-12-14-ana-teacher-dashboard-design.md`,
 `docs/superpowers/specs/2026-12-14-ana-parent-dashboard-design.md`. Decision: ADR-0070.
 
 ## What it is for
@@ -61,7 +62,7 @@ token added with a test, never a bypass.
 
 ## The public API: `kaleem.analytics.services`
 
-`__all__ = ["get_admin_overview", "get_student_dashboard", "get_family_overview"]`. **Every name added must be a `@read_only` function**:
+`__all__ = ["get_admin_overview", "get_student_dashboard", "get_teacher_dashboard", "get_family_overview"]`. **Every name added must be a `@read_only` function**:
 `tests/test_services_contract.py` fails on one that is not. A new dashboard unit adds a
 service, decorates it, lists it in `__all__`, and mounts a section (below).
 
@@ -145,6 +146,51 @@ window therefore moves the UTC instant and nothing else, and a midnight that doe
   twelve sessions directly (no subscription, interest or availability, so the global matching
   sync never opens a request for it); `e2e.learning.empty@kaleem.test` has none.
 
+## The teacher dashboard (`ana-teacher-dashboard`)
+
+`get_teacher_dashboard(user, *, zone, now=None) -> TeacherDashboard` is a teacher's own
+teaching in the viewer's zone: `to_close` (a count), `days` (seven `TeachingDay(date, lessons)`,
+today first) and `today` (`AgendaLesson(session, may_complete)` rows). Frozen dataclasses. A
+naive `now` is refused (`ValidationError` on `now`).
+
+- **Reads:** one `scheduling.sessions_between(user, start(today), start(today + 7), role="teacher")`
+  (7 days, inside its 31-day cap), bucketed in Python; one `scheduling.sessions_to_close` (its
+  length is `to_close`); `scheduling.may_close` per today row, so `may_complete` is the same
+  rule the close-out endpoint enforces. A constant number of queries however many lessons.
+  `role="teacher"` keeps a teacher-who-is-a-parent's child's lessons out.
+- **Local days.** The caller turns local days into instants (scheduling's contract). Day `d`
+  spans `[start(d), start(d + 1))` with `start(d) = datetime.combine(d, 00:00, ZoneInfo(zone))`
+  in UTC. A day's end is the next date's start, **never** `start + 24h`: days are 23 or 25 hours
+  across a clock change, and where midnight is skipped (Santiago, Cairo) zoneinfo resolves it to
+  the transition instant, the first instant of that date. Backend tests pin London 2026-03-29
+  and 2026-10-25, Santiago 2026-09-06 and Cairo 2026-04-24, each with lessons on both sides of a
+  boundary.
+- **Counting.** A lesson counts on every local day it overlaps (one running across midnight is on
+  both). Cancelled is not counted; completed is. `today` lists every status, oldest first,
+  including a lesson that began yesterday and is still running.
+- **Route:** `GET /api/v1/analytics/teacher/dashboard/?timezone=<IANA zone>`, any signed-in user
+  with a teacher profile (`identity.get_teacher_profile`). 403 `permission_denied` without one
+  (profile first, so a non-teacher learns nothing about the zone), 403 `not_authenticated` signed
+  out, 400 `validation_error` on field `timezone` when it is missing or not an IANA name
+  (`identity.validate_timezone`), 405 on any other method. The serializer lists the fields by
+  hand: a `today` row carries id, start, duration, status, outcome, subject, student name and
+  `may_complete`, no teacher name and no person id.
+- **First Arabic catalogue.** The 403 string makes analytics a gettext app
+  (`analytics/locale/ar/LC_MESSAGES/django.po`, checked by `tests/test_translation_catalogs.py`).
+  A draft until `hg-arabic-review`.
+- **Dashboard (`features/analytics/teacher/`):** `TeacherDashboardPanel` is the Teaching section's
+  `Panel` on Home (it replaced `TeacherToClose`; `ToCloseList` stays on `/schedule`). It shows
+  the to-close count (a link to `/schedule` when above zero), `WeekStrip` (a named `<ol>`, today
+  `aria-current="date"`, each item reading in full to a screen reader, dates formatted with
+  `timeZone: "UTC"` so no zone shifts a day) and `TodayAgenda` (booking's `CloseOutControl`, gated
+  only on `may_complete`, plus outcome chips; its polite status lives outside the rows). The query
+  key sits under booking's `["sessions"]` prefix on purpose, so every session mutation refreshes
+  it; the panel also refetches at the viewer's next local midnight. Copy is the lazy
+  `teacherDashboard` catalogue, fetched by the Home loader for a teacher only.
+- **Personal data (ADR-0023):** the teacher's own lessons (times, subject, the student's name,
+  status, outcome, students may be minors), computed per request, stored nowhere, seen only by
+  the lesson's teacher, who already reads the same rows through `GET sessions/`.
+
 ## The family overview (`ana-parent-dashboard`)
 
 `get_family_overview(user, *, now=None) -> list[ChildOverview]` returns the user's children in
@@ -219,6 +265,9 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
   Waiting students to `/staff/matching`, Teacher no-show reports to `/staff/absence-reports`.
   Billing incidents live in Django admin and the two lesson counts have no staff page, so those
   tiles are not links.
+- **The teacher dashboard is mounted:** the Teaching entry's `Panel` is `TeacherDashboardPanel`
+  (above); the Home loader fetches its `teacherDashboard` copy only when `me.profiles` includes
+  `teacher`.
 - **The Family panel is mounted:** the `parent` entry's `Panel` is `FamilyChildren`
   (`features/home/FamilyChildren.tsx`). One card per child (`features/analytics/family/ChildCard.tsx`,
   an `h3`): the child's name, "Next session" (date and time in the viewer's locale, subject and
@@ -242,6 +291,8 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
 `test_student_attendance.py` (the counting table, the window edges, the DST cases against a
 "use now's offset" implementation, the zone fallback), `test_student_dashboard.py` (role
 exclusion, paging past 100, constant query count, the write guard), `test_student_dashboard_api.py`,
+`test_teacher_dashboard.py` (the zone, bucketing, clock changes, today, the query count),
+`test_teacher_dashboard_api.py` (the body, the 403s and 400s, 405),
 `test_family_overview.py` (order, cross-family, co-parents, a teacher who is
 also a parent, which lessons count as next, the constant query count, a due credit writes
 nothing), `test_family_overview_api.py` (the exact keys, ISO UTC times, no `@` in the body, 403
