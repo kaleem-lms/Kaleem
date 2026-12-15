@@ -69,6 +69,14 @@ because both pull the same tokens.
   **Features import UI only from `@/ui`** — never raw shadcn or `@kaleem/tokens` internals.
   `cn()` (`@/lib/cn`) = clsx + tailwind-merge. Slot is from the unified `radix-ui` package
   (`Slot.Root`). Icons: `lucide-react`.
+- **`Wordmark` (`src/ui/wordmark.tsx`) is the one place the brand mark is drawn.** It renders
+  the owner's كَلِيم mark (direction d2-reed) inline, reading `viewBox` and the path data out of
+  `@kaleem/tokens/brand/src/mark.svg?raw`, so the art has one home and a re-pin changes it
+  everywhere. It paints with `currentColor` through `text-primary-text` (an `<img>` would not
+  inherit colour), and its accessible name is `brand.name`, `kaleem` or كَلِيم by locale. The
+  mark alone is used, never a lockup, at the 32 to 40px heights of the topbar and the auth
+  header. The favicon and app icons in `public/` are byte copies of the package's `brand/dist`,
+  held equal by `src/test/web-manifest.test.ts`.
 - **Theming**: `data-theme` is not used; dark mode is the `.dark` class on `<html>`,
   toggled by `ThemeProvider` (`@/lib/theme`), which honors `prefers-color-scheme`, persists
   to `localStorage["kaleem-theme"]`, and is mirrored by a no-flash inline script in
