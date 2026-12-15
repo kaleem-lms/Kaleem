@@ -1,0 +1,101 @@
+{
+ "id": "d5-plain-text",
+ "name": "Plain text",
+ "face": {
+  "id": "markazi",
+  "family": "Markazi Text",
+  "style": "Contemporary text",
+  "file": "MarkaziText[wght].ttf",
+  "version": "Version 1.001",
+  "sha256": "424b7331681160ff2a4b209bfc356ea9564d429a7daea43ee4dc28de8ff4f9fe",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/markazitext/MarkaziText%5Bwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/markazitext/OFL.txt",
+  "licence_sha256": "6e7f259edf178c70b2ee36acfcc934b76d1cd56bb58d2c8f2ab8b5dded8bd430",
+  "instance": {
+   "wght": 600
+  }
+ },
+ "latin_face": {
+  "id": "inter",
+  "family": "Inter",
+  "style": "Latin sans",
+  "file": "Inter[opsz,wght].ttf",
+  "version": "Version 4.001;git-66647c0bb",
+  "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+  "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+  "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/OFL.txt",
+  "licence_sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+  "instance": {
+   "wght": 600,
+   "opsz": 28
+  }
+ },
+ "form": "bare",
+ "text": "كليم",
+ "text_codepoints": [
+  "U+0643",
+  "U+0644",
+  "U+064A",
+  "U+0645"
+ ],
+ "senses": [
+  "speech"
+ ],
+ "draws_on": "Speech: a face drawn for running text, the word as it is read and said, set large and plain on a level baseline. Nothing is altered.",
+ "alterations": [
+  "unaltered"
+ ],
+ "composition_notes": [
+  "Keep the level baseline; it is what makes this one hold at 16px.",
+  "Keep the open counters of the ya and meem."
+ ],
+ "layout": {
+  "ltr": {
+   "params": {
+    "arrange": "stack",
+    "ratio": 0.36,
+    "gap": 0.12,
+    "justify": "start",
+    "indent": 0.0
+   },
+   "arabic_bounds": [
+    97.0,
+    594.0,
+    2871.0,
+    2427.0
+   ],
+   "latin_bounds": [
+    97.0,
+    2647.0,
+    2966.6,
+    3306.8
+   ]
+  },
+  "rtl": {
+   "params": {
+    "arrange": "side",
+    "ratio": 0.5,
+    "gap": 0.12,
+    "align": "baseline",
+    "dy": 0.0
+   },
+   "arabic_bounds": [
+    97.0,
+    594.0,
+    2871.0,
+    2427.0
+   ],
+   "latin_bounds": [
+    -4108.6,
+    816.0,
+    -123.0,
+    1732.5
+   ]
+  }
+ },
+ "arabic_first": true,
+ "single_colour": true,
+ "sacred_text": false,
+ "divine_name": false,
+ "mushaf": false
+}

@@ -1,0 +1,120 @@
+{
+ "specimen": [
+  "amiri",
+  "amiri-bold",
+  "reem",
+  "aref",
+  "aref-bold",
+  "markazi"
+ ],
+ "records": {
+  "amiri": {
+   "id": "amiri",
+   "family": "Amiri",
+   "style": "Naskh",
+   "file": "Amiri-Regular.ttf",
+   "version": "Version 1.002",
+   "sha256": "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/Amiri-Regular.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/OFL.txt",
+   "licence_sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
+   "instance": null
+  },
+  "amiri-bold": {
+   "id": "amiri-bold",
+   "family": "Amiri",
+   "style": "Naskh (Bold)",
+   "file": "Amiri-Bold.ttf",
+   "version": "Version 1.002",
+   "sha256": "cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/Amiri-Bold.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/amiri/OFL.txt",
+   "licence_sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
+   "instance": null
+  },
+  "reem": {
+   "id": "reem",
+   "family": "Reem Kufi",
+   "style": "Kufi",
+   "file": "ReemKufi[wght].ttf",
+   "version": "Version 2.000",
+   "sha256": "33ead1986cd48c138c4d906c9e5a6341877268461f97623409a2014de1cd4aa4",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/reemkufi/ReemKufi%5Bwght%5D.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/reemkufi/OFL.txt",
+   "licence_sha256": "3e1dea8822e6e4008fe0ebd2f65f88579683cfee198c0089407fa197535dbe65",
+   "instance": {
+    "wght": 600
+   }
+  },
+  "aref": {
+   "id": "aref",
+   "family": "Aref Ruqaa",
+   "style": "Ruqʿah",
+   "file": "ArefRuqaa-Regular.ttf",
+   "version": "Version 1.003",
+   "sha256": "ceb786d83ba92f35e96efcd8623c2858d288e0c543c8761ba35b1020989464f9",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/arefruqaa/ArefRuqaa-Regular.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/arefruqaa/OFL.txt",
+   "licence_sha256": "41ac14451a624c69490e24b9aaaaa1f65dc9dc17c3f6f38172fc43d5ba654a1b",
+   "instance": null
+  },
+  "aref-bold": {
+   "id": "aref-bold",
+   "family": "Aref Ruqaa",
+   "style": "Ruqʿah (Bold)",
+   "file": "ArefRuqaa-Bold.ttf",
+   "version": "Version 1.003",
+   "sha256": "247071015b7eefd63f94d6e47949c5d10294ed31bd432f809ba9a219d93f91bb",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/arefruqaa/ArefRuqaa-Bold.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/arefruqaa/OFL.txt",
+   "licence_sha256": "41ac14451a624c69490e24b9aaaaa1f65dc9dc17c3f6f38172fc43d5ba654a1b",
+   "instance": null
+  },
+  "markazi": {
+   "id": "markazi",
+   "family": "Markazi Text",
+   "style": "Contemporary text",
+   "file": "MarkaziText[wght].ttf",
+   "version": "Version 1.001",
+   "sha256": "424b7331681160ff2a4b209bfc356ea9564d429a7daea43ee4dc28de8ff4f9fe",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/markazitext/MarkaziText%5Bwght%5D.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/markazitext/OFL.txt",
+   "licence_sha256": "6e7f259edf178c70b2ee36acfcc934b76d1cd56bb58d2c8f2ab8b5dded8bd430",
+   "instance": {
+    "wght": 600
+   }
+  },
+  "fraunces": {
+   "id": "fraunces",
+   "family": "Fraunces",
+   "style": "Latin display",
+   "file": "Fraunces[SOFT,WONK,opsz,wght].ttf",
+   "version": "Version 1.000;[b76b70a41]",
+   "sha256": "177ff6c0f14e5550a3c624247cd1189611d4eb65d000b14944c63d967958abbb",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/fraunces/OFL.txt",
+   "licence_sha256": "bdf4c22802eaf804f998195871c6b8938aac2ac14b2d78a8bd66a6f1eced833b",
+   "instance": {
+    "wght": 500,
+    "opsz": 72,
+    "SOFT": 0,
+    "WONK": 0
+   }
+  },
+  "inter": {
+   "id": "inter",
+   "family": "Inter",
+   "style": "Latin sans",
+   "file": "Inter[opsz,wght].ttf",
+   "version": "Version 4.001;git-66647c0bb",
+   "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+   "source_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+   "licence_url": "https://github.com/google/fonts/blob/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/OFL.txt",
+   "licence_sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+   "instance": {
+    "wght": 600,
+    "opsz": 28
+   }
+  }
+ }
+}
