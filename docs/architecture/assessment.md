@@ -81,6 +81,7 @@ frozen dataclasses (`ReportInfo`, `ReportView`, `ReportLesson`, `ReportEntry`, `
 | `student_reports(viewer, student_id, *, before, limit)` | `reports_for_student`, each report joined to its lesson's facts (`ReportEntry`); the lessons are read in one batch, so a family or staff page costs the same at 1 row and at 20 |
 | `record_rating(rater, session_id, stars, comment="")` | A party rates the other; a repeat replaces |
 | `teacher_rating_summary(teacher_id)` | Visible student ratings: count and mean (one decimal), or `None` |
+| `latest_reports(viewer, student_ids)` | The newest report (highest id) of each student the viewer may read in full (themself, their child, any student for staff), as `ReportEntry`, keyed by student id; others are dropped without an error and the current-teacher branch is not served; a constant 3 queries (`DISTINCT ON`), none for no ids. For the Home panels in analytics |
 | `reported_session_ids(session_ids)` | Which lessons have a report |
 | `purge_expired(*, now=None)` | The retention job; returns the rows changed; idempotent |
 
