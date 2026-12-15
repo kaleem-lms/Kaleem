@@ -1,16 +1,17 @@
 # Analytics
 
 **Status:** foundation shipped by `ana-foundation` (2026-11-22), the staff overview added by
-`adm-overview`, the student's Home read by `ana-student-dashboard`, and the teacher dashboard
-by `ana-teacher-dashboard` (2026-12-14). The module holds a boundary, a write guard, three public
-reads (`get_admin_overview`, `get_student_dashboard`, `get_teacher_dashboard`) and three routes.
-It has no model, no migration, no cache and no event subscriber; the parent dashboard adds the
-next service.
+`adm-overview`, the student's Home read by `ana-student-dashboard`, the teacher dashboard by
+`ana-teacher-dashboard` and the parent's family overview by `ana-parent-dashboard` (2026-12-14).
+The module holds a boundary, a write guard, four public reads (`get_admin_overview`,
+`get_student_dashboard`, `get_teacher_dashboard`, `get_family_overview`) and four routes. It
+has no model, no migration, no cache and no event subscriber.
 
 Specs: `docs/superpowers/specs/2026-11-22-ana-foundation-design.md`,
 `docs/superpowers/specs/2026-11-22-adm-overview-design.md`,
 `docs/superpowers/specs/2026-12-14-ana-student-dashboard-design.md`,
-`docs/superpowers/specs/2026-12-14-ana-teacher-dashboard-design.md`. Decision: ADR-0070.
+`docs/superpowers/specs/2026-12-14-ana-teacher-dashboard-design.md`,
+`docs/superpowers/specs/2026-12-14-ana-parent-dashboard-design.md`. Decision: ADR-0070.
 
 ## What it is for
 
@@ -61,7 +62,7 @@ token added with a test, never a bypass.
 
 ## The public API: `kaleem.analytics.services`
 
-`__all__ = ["get_admin_overview", "get_student_dashboard", "get_teacher_dashboard"]`. **Every name added must be a `@read_only` function**:
+`__all__ = ["get_admin_overview", "get_student_dashboard", "get_teacher_dashboard", "get_family_overview"]`. **Every name added must be a `@read_only` function**:
 `tests/test_services_contract.py` fails on one that is not. A new dashboard unit adds a
 service, decorates it, lists it in `__all__`, and mounts a section (below).
 
@@ -190,6 +191,46 @@ naive `now` is refused (`ValidationError` on `now`).
   status, outcome, students may be minors), computed per request, stored nowhere, seen only by
   the lesson's teacher, who already reads the same rows through `GET sessions/`.
 
+## The family overview (`ana-parent-dashboard`)
+
+`get_family_overview(user, *, now=None) -> list[ChildOverview]` returns the user's children in
+the order the Family page lists them, each with the child's **user** id, name and next lesson
+(`NextLesson`: session id, start, end, subject slug and name, teacher name; or `None`). The
+dataclasses are frozen. A lesson counts as next while it is `scheduled` and has not ended, so a
+running one is next; a cancelled or finished one never is.
+
+- **Reads:** `identity.get_children` and `get_users` (ids and names, two queries) and
+  `scheduling.next_session_per_child` (one session query; its role rule reads the children once
+  more). Four queries however many children there are: a test pins the count at one child and at
+  three. Both edges already existed (ADR-0070); there is no new import-linter edge.
+- **Scope:** the caller's own children only, by `get_children(user.id)` and the scheduling role
+  rule `parent`. A teacher who is also a parent gets only their children's lessons, never their
+  own teaching. Two families sharing a teacher cannot see each other: tested through the service
+  and the endpoint.
+- **Route:** `GET /api/v1/analytics/family/`, `IsAuthenticated` plus `IsParent` (a parent
+  profile). No parameter, so there is no id to forge. A student-only, a teacher-only or a
+  signed-out caller gets 403 with the platform `error_code`; a parent with no children gets
+  `{"children": []}`. The serializers list every field by hand and the response carries no email,
+  no lesson status and no join or cancel affordance.
+- **Lessons left is deliberately NOT in this read.** `scheduling.get_quota` reaches
+  `billing.get_session_allowance`, which applies a due `SessionCredit` to the current cycle with
+  an insert (`_credits_for_cycle`): a read that can write, once per credit. Every analytics read
+  runs under `read_only`, so calling `get_quota` here would raise `AnalyticsWriteRefused` for
+  exactly the child just credited for a teacher no-show. Making that billing read side-effect
+  free would change billing semantics, which is outside the unit (an `ISSUES.md` note records
+  it). The dashboard instead reads each child's quota from the existing
+  `GET scheduling/quota/?student=<id>` through `useQuota(childId)`, which keys the cache with
+  `quotaKeyFor(childId)`, so Home and `/schedule` share one value and cannot disagree.
+  `test_due_session_credit_does_not_trip_write_guard` is the guard against a later `get_quota`
+  call in analytics.
+- **Personal data (ADR-0023):** each linked child's name, and that child's next lesson's time,
+  subject and teacher name, so a parent sees at a glance when each child's next lesson is
+  (BR-06). Computed per request and not stored; held only in the viewer's React Query cache for
+  the session. Seen only by a parent linked to the child (`ParentStudent`); each co-parent sees
+  their own children. The same facts are already shown to the same parent on `/schedule`, so
+  nothing new is disclosed, and the read needs no export or erasure hook because it stores
+  nothing.
+
 ## Personal data
 
 Stores nothing: no model, no cache, no table, so no export or erase hook (ADR-0048) and no new
@@ -227,6 +268,18 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
 - **The teacher dashboard is mounted:** the Teaching entry's `Panel` is `TeacherDashboardPanel`
   (above); the Home loader fetches its `teacherDashboard` copy only when `me.profiles` includes
   `teacher`.
+- **The Family panel is mounted:** the `parent` entry's `Panel` is `FamilyChildren`
+  (`features/home/FamilyChildren.tsx`). One card per child (`features/analytics/family/ChildCard.tsx`,
+  an `h3`): the child's name, "Next session" (date and time in the viewer's locale, subject and
+  teacher, or "No session booked"), "Sessions left" (the count; "No sessions left. Resets {date}" at
+  zero; "No plan covers {name}" with a link to `/billing` on a 404; "Couldn't load sessions left"
+  on any other failure, which spoils only that line), and a "See schedule" link to `/schedule`.
+  A parent with no children sees "No children linked yet" and an "Add a child" link to
+  `/family`. A failed overview read shows an alert with Retry and leaves the rest of Home alone.
+  **No Join control:** a parent is not a party to the call. The copy is the lazy `familyHome`
+  namespace (the wording is "session", never "lesson": dec-cur-terminology, enforced by
+  `src/locales/terminology.test.ts`), which the Home loader fetches for a parent only. The Arabic copy awaits
+  `hg-arabic-review`.
 - Headings: the page `h1`, each section an `h2` (`aria-labelledby`), lead cards and tiles `h3`
   (`BentoTile` takes `as`; its default stays `h2`, so `/design-preview` is unchanged).
 - `/insights` no longer exists. Its route, page, nav item and locale keys are gone, and a
@@ -240,6 +293,10 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
 exclusion, paging past 100, constant query count, the write guard), `test_student_dashboard_api.py`,
 `test_teacher_dashboard.py` (the zone, bucketing, clock changes, today, the query count),
 `test_teacher_dashboard_api.py` (the body, the 403s and 400s, 405),
+`test_family_overview.py` (order, cross-family, co-parents, a teacher who is
+also a parent, which lessons count as next, the constant query count, a due credit writes
+nothing), `test_family_overview_api.py` (the exact keys, ISO UTC times, no `@` in the body, 403
+for a student, a teacher and a signed-out caller, 405 for a write),
 `test_staff_overview_api.py` (the five keys, 403 for a teacher, a parent and a signed-out visitor,
 no `StaffRead` row), `test_readonly.py` (the guard: passes a `SELECT` and a savepoint; refuses
 `INSERT`, `UPDATE`, `DELETE`, DDL, every row lock and a second statement; removed on exit
