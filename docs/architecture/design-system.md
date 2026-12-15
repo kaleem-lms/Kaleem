@@ -257,13 +257,14 @@ was superseded by real structural parity between the light and dark token trees.
 
 ### The brand pipeline (since `inf-brand-tokens-pipeline`)
 
-`tokens` carries the machinery for brand assets, with **no brand in it yet**: the shipped
-manifest `brand/brand.json` has empty `source`, `emitted` and `extras` lists, and the gates run
-against `test/fixtures/brand/` (a fixture manifest, two colourless source SVGs and a committed
-`dist/`) until `inf-brand-mark-assets` adds the real mark. `brand.mjs` is a **developer tool,
-not package surface**: it is in neither `files` nor `exports` (a test fails if it appears in
-either), because it imports `@resvg/resvg-js` at top level. Consumers take files only
-(`brand/src/*.svg`, `brand/dist/*`), once those are exported by the mark unit.
+`tokens` carries the brand assets and the machinery that derives them. Since
+`inf-brand-mark-assets` the shipped manifest `brand/brand.json` declares five sources
+(`mark`, `mark-square`, `lockup-ltr`, `lockup-rtl`, `og-card`) and eight emitted files; the
+fixture manifest under `test/fixtures/brand/` still exercises the gates on their own.
+`brand.mjs` is a **developer tool, not package surface**: it is in neither `files` nor
+`exports` (a wildcard-aware test fails if any `exports` key could resolve it), because it
+imports `@resvg/resvg-js` at top level. Consumers take files only: `brand/src/*.svg` and
+`brand/dist/*` ship in `files` and are reachable through the `./brand/*` export (v0.3.0).
 
 - **Manifest.** `brand.json` declares every asset and binds it to a colour **token alias**
   (flat theme keys such as `{primary-text}`, no `color.` prefix), never to a literal. Source SVGs
@@ -278,8 +279,22 @@ either), because it imports `@resvg/resvg-js` at top level. Consumers take files
   pnpm 10 with a committed `pnpm-lock.yaml`, frozen). Consumers still install nothing from
   `tokens`. Resvg output was measured byte-identical between node 24 (host) and node 22 (CI's
   version) on linux-x64.
-- **Limit.** `brand.mjs --check` on the shipped manifest is vacuous until the mark lands, so
-  the fixture drift test in the suite is what proves the drift gate today.
+- **The mark** is the owner's pick, `d2-reed` (vocalised كَلِيم, Amiri Bold, the foot of the final
+  meem cut at 38 degrees; `docs/brand/directions/SELECTED.md`). `brand/tools/outline.py`
+  derives every source from the two pinned font files (SHA-256 checked; fonts are never
+  committed), with the only change from the artboard being a translation to a `0 0` viewBox.
+  It is a Python developer tool run locally (`--check` rebuilds in memory); CI has neither the
+  fonts nor Python, so CI gates the committed sources, and the derivation is reproducible
+  rather than CI-enforced.
+- **Opaque field.** An emitted entry may name a `background` colour key; `emit()` paints a
+  rect over the viewBox in that resolved colour (`field`, the page background) behind the
+  mark, in SVG and PNG. The icons and OG card need it (a transparent apple-touch-icon is
+  filled black by iOS; a transparent emerald favicon on a dark tab is under 3:1). The email
+  headers stay transparent and sit on the email card. A test reads each PNG's top-left pixel
+  (`pngTopLeft`, RGBA8 only, failing closed) for opacity and colour.
+- **Contrast.** Each emitted entry's colour on its field is a pair declared in
+  `contrast-pairs.json` (mark on background, 6.03 light and 9.99 dark), and the reversed mark
+  on `primary` is declared at 3:1 (SC 1.4.11: 6.03 light, 5.47 dark).
 
 ## What each a11y gate cannot see
 
