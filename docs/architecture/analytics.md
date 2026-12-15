@@ -2,7 +2,8 @@
 
 **Status:** foundation shipped by `ana-foundation` (2026-11-22), the staff overview added by
 `adm-overview`, the student's Home read by `ana-student-dashboard`, the teacher dashboard by
-`ana-teacher-dashboard` and the parent's family overview by `ana-parent-dashboard` (2026-12-14).
+`ana-teacher-dashboard` and the parent's family overview by `ana-parent-dashboard` (2026-12-14),
+and the three report panels by `ana-report-panels` (2026-12-15).
 The module holds a boundary, a write guard, four public reads (`get_admin_overview`,
 `get_student_dashboard`, `get_teacher_dashboard`, `get_family_overview`) and four routes. It
 has no model, no migration, no cache and no event subscriber.
@@ -11,7 +12,8 @@ Specs: `docs/superpowers/specs/2026-11-22-ana-foundation-design.md`,
 `docs/superpowers/specs/2026-11-22-adm-overview-design.md`,
 `docs/superpowers/specs/2026-12-14-ana-student-dashboard-design.md`,
 `docs/superpowers/specs/2026-12-14-ana-teacher-dashboard-design.md`,
-`docs/superpowers/specs/2026-12-14-ana-parent-dashboard-design.md`. Decision: ADR-0070.
+`docs/superpowers/specs/2026-12-14-ana-parent-dashboard-design.md`,
+`docs/superpowers/specs/2026-12-15-ana-report-panels-design.md`. Decision: ADR-0070.
 
 ## What it is for
 
@@ -231,6 +233,56 @@ running one is next; a cancelled or finished one never is.
   nothing new is disclosed, and the read needs no export or erasure hook because it stores
   nothing.
 
+## The report panels (`ana-report-panels`)
+
+Three existing reads each gain one field, all from `assessment.services`, with no model, no
+migration, no new route and no import-linter change (ADR-0051 and ADR-0070 already allow both
+edges). Closes "the student and the parent see the report".
+
+| Read | New field | Source |
+| --- | --- | --- |
+| `get_student_dashboard` | `StudentDashboard.last_report: ReportEntry \| None` | `assessment.latest_reports(user, [user.id])` |
+| `get_family_overview` | `ChildOverview.last_report: ReportEntry \| None` | one `assessment.latest_reports(user, [child ids])` for all children |
+| `get_teacher_dashboard` | `TeacherDashboard.reports_due: tuple[ReportDue, ...]` | `assessment.reports_due(user, now=now)` |
+
+- **The audience is assessment's.** `latest_reports` returns the newest report (highest id, the
+  order `/assessments` lists) of each student the viewer may read in full: themself, their own
+  child, or any student for staff. Ids outside that are dropped, never an error. The
+  current-teacher branch of `asm-d-report-audience` is deliberately not served. A report about a
+  lesson the viewer *taught* never reaches their `last_report`, because a report belongs to its
+  lesson's student.
+- **Queries.** `latest_reports` is constant: the children read (skipped when only the viewer's
+  own id is asked for), one `DISTINCT ON (student_id)` report read and one
+  `scheduling.sessions_by_id`; none at all for an empty id list. The family read is therefore 4
+  (children, names, and two for the next lessons) plus 3, and a test pins 7 at one
+  child and at three. `reports_due` is two queries, so the teacher read grows by two.
+- **Wire.** `GET student/dashboard/` gains `last_report`, the `GET assessment/reports/` row
+  (`session_id`, `lesson{...}`, `report{id, content, created_at, updated_at}`) with `content` cut
+  to `schema_version`, `covered` and `focus` (no homework, plan or passage); `GET family/` gains,
+  per child, `last_report: {session_id, starts_at, subject_name} | null` (a date and a subject,
+  no text, no teacher); `GET teacher/dashboard/` gains `reports_due`, one row per held lesson in
+  its 7-day window with no report, oldest first. Each `subject_name` is translated by a local
+  `SubjectNameField` (`pgettext("subject name", ...)`, as assessment's serializers do). Required
+  keys, additive: the previous dashboard bundle's schemas strip them.
+- **Dashboard.** `StudentDashboardPanel` renders the assessment feature's own `ReportRow` in a
+  one-item list under a "Last session report" `h3` after Attendance (the Home loader also loads
+  the `assessment` catalogue for a student); `ChildCard` gains a "Last report" line with the
+  date, the subject and a "Read the report <child>" link to
+  `/assessments/reports/<id>?student=<childId>`; `features/analytics/teacher/ReportsDue.tsx` is a
+  "Needs a report: N" `h3` and an ordered list of up to five rows, then "and N more sessions",
+  after To close. The rows carry no action: `asm-teacher-report-ui` adds the write link and
+  invalidates the dashboard key after a save, so a filed report leaves the list (until then it
+  leaves on the next read).
+- **Personal data (ADR-0023):** nothing is stored. A student's newest report (lesson date,
+  subject, teacher, duration, `covered`, `focus`), a parent's view of each child's newest report's
+  date and subject, and a teacher's own held, unreported lessons (date, subject, student name,
+  deadline). Students may be minors. Seen by exactly the people who can already read the same
+  reports at `/assessments` and `GET reports-due/`; held in React Query's memory only.
+- **Copy:** `learning`, `familyHome` and `teacherDashboard`, English and Arabic with the six Arabic
+  plural forms where a count is spoken. The Arabic is a draft until `hg-arabic-review`.
+- **e2e:** `dashboard/e2e/report-panels.spec.ts` (three serial flows on the asm-e2e-fixtures
+  accounts; `heldUnreported` is its to write).
+
 ## Personal data
 
 Stores nothing: no model, no cache, no table, so no export or erase hook (ADR-0048) and no new
@@ -249,12 +301,13 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
   destination an earlier section already showed. A destination appears once, in the first
   section that claims it. A section with nothing to show is left out.
 - **The student panel is mounted:** the `student` entry's `Panel` is `StudentDashboardPanel`
-  (`features/analytics/student/`): two `h3` blocks, Next sessions (the real `SessionCard`s) and
-  Attendance, with one alert and one "Try again" that refetches both reads, skeletons with
+  (`features/analytics/student/`): three `h3` blocks, Next sessions (the real `SessionCard`s),
+  Attendance and Last session report, with one alert and one "Try again" that refetches both reads, skeletons with
   `aria-busy`, and two empty states. Its copy is the lazy `learning` namespace; the Home loader
-  fetches `learning`, `booking` and `reschedule` (the card's copy) for a student only. The
-  last-report card (`asm-*`) and the streak card (`eng-dashboard-ui`) are reserved: each adds one
-  child after these two blocks.
+  fetches `learning`, `booking`, `reschedule` and `assessment` (the cards' and the report row's
+  copy) for a student only. The
+  last-report block shipped with `ana-report-panels` (a third `h3`); the streak card
+  (`eng-dashboard-ui`) is reserved: it adds one child after it.
 - **Mounting a dashboard:** set that profile's `Panel` (`ComponentType<{ me: Me }>`). It
   renders first, full width, inside its section.
 - **The staff overview is mounted:** the last entry is `{ id: "staff", titleKey:
