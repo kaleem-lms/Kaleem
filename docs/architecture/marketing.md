@@ -9,10 +9,20 @@ own. Spec: `docs/superpowers/specs/2026-11-22-rch-mkt-foundation-design.md`.
   around a shared component that takes a `locale` prop. The page's locale-free `path` goes to
   `Layout`, which builds the language switch from it.
 - `Layout.astro` takes a required `locale` and writes `<html lang dir>` from it, plus a header:
-  the `kaleem` wordmark, the language switch (it names the other language in itself, and carries
+  the brand mark (inlined, named in the page's language), the language switch (it names the other language in itself, and carries
   that language's `lang`/`hreflang`) and a Sign in link to `PUBLIC_APP_URL` + `/login`.
 - Strings live in `src/i18n/en.ts` and `ar.ts`; `ar.ts` is typed `satisfies` the English shape, so
-  a missing key fails `astro check`. The brand is the Latin wordmark in both locales.
+  a missing key fails `astro check`. `brand.name` is `kaleem` in English and the vocalised `كَلِيم` in Arabic: it is the accessible name of the mark and the lockup.
+- **Brand (`inf-brand-marketing`, `@kaleem/tokens` v0.3.0).** `src/components/BrandMark.astro` inlines
+  one SVG from the package (`?raw`, through its `./brand/*` export): the mark in the header link, the
+  locale's lockup (`lockup-ltr` on `/`, the stacked `lockup-rtl` on `/ar/`) inside the home `<h1>`. It
+  is inlined, never `<img src>`, because an external SVG does not inherit `currentColor` and would
+  paint black; the colour is the holder's `text-primary-text`, and forced colours follow it. The span
+  is `role="img"` with `aria-label`, and the `<h1>` keeps its heading role. A page with two lockups
+  would repeat the lockup's `id="ar"` / `id="la"`. `public/` holds copies of `favicon.svg`,
+  `favicon-32.png`, `apple-touch-icon.png`, `og.png` and the two email headers (`email-header.png`
+  160x81, `@2x` 320x163) from the package's `brand/dist/`; `tests/brand-assets.test.ts` fails when a
+  re-pin is not followed by a re-copy. Astro's stock `favicon.ico` is gone (no `.ico` ships).
 - Arabic text uses IBM Plex Sans Arabic (`@fontsource`, 400 and 600), applied only under
   `[dir="rtl"]`. The faces are unicode-range subset, so the English home downloads none.
 
@@ -54,8 +64,9 @@ Spec: `docs/superpowers/specs/2026-11-22-rch-mkt-seo-infra-design.md`; ADR-0076 
   receives (`src/lib/seo.ts`, pure builders): `<link rel="canonical">` (the page's own absolute
   URL), `hreflang` alternates for `en`, `ar` and `x-default` (the English URL), Open Graph
   (`og:title`/`description`/`url`/`type`/`site_name`/`locale`/`locale:alternate`) and
-  `twitter:card=summary`. Titles and descriptions are the page's existing strings; there is no
-  `og:image` until brand assets ship (ADR-0043). A new page gets all of it by passing the two props.
+  `twitter:card=summary_large_image`, the icon links and an absolute `og:image` (`<site>/og.png`,
+  1200x630, with its type and an `og:image:alt` that is the brand name in the page's language; one
+  card for both locales). Titles and descriptions are the page's existing strings. A new page gets all of it by passing the two props.
 - **`PUBLIC_INDEXING` (dec-indexing).** Only the production marketing site is indexed. A
   `noindex` build adds `<meta name="robots" content="noindex">` to every page; `index` adds
   nothing. It is a meta tag, not an `X-Robots-Tag` header, because the image is built per
