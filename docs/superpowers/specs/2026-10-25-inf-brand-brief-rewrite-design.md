@@ -2,9 +2,9 @@
 name: inf-brand-brief-rewrite
 phase: "n/a — brand stream, wave 2 of the v1 programme (ADR-0045)"
 modules: [design-system]
-status: draft
+status: shipped
 created: 2026-10-25
-closed: null
+closed: 2026-12-15
 ---
 
 ## Goal
