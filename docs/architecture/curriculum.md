@@ -299,7 +299,7 @@ a course nobody owns and a course somebody else owns are the same `NotFoundError
 | `add_unit` / `rename_unit` / `delete_unit` / `reorder_units` | By course id, then unit id |
 | `add_lesson` / `update_lesson` / `delete_lesson` / `reorder_lessons` | By unit id, then lesson id |
 | `list_course_assignments(teacher_id, course_id)` | The roster: `{students: [{id, name}], assignments: [{lesson, student, completed_at}]}`. `students` is who the teacher teaches now (the teaching port, names from `identity.services.get_users`); `assignments` covers this course's lessons and only those students |
-| `assign_lessons(teacher_id, course_id, *, lesson_ids, student_ids)` | Gives every lesson to every student; pairs that exist are skipped. Returns the roster |
+| `assign_lessons(teacher_id, course_id, *, lesson_ids, student_ids)` | Gives every lesson to every student; pairs that exist are skipped. Returns the roster. Tells each student who gained a row (bell and email) and each of their parents (email only) once per call, saying nothing about what was shared (`curriculum/notices.py`; see `notifications.md`, Producers). Withdrawing tells nobody |
 | `withdraw_lessons(...)` | Same signature; deletes the pairs, ignores absent ones. Returns the roster |
 | `complete_lesson(student_id, lesson_id)` | Marks a lesson the student holds done and returns the date; a lesson already done keeps its first date. `NotFoundError` if the student does not hold it. A single-row update, no course lock |
 | `undo_lesson_completion(student_id, lesson_id)` | Marks it not done; `NotFoundError` as above, and a no-op on a lesson not done |
