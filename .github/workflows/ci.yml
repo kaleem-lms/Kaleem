@@ -161,7 +161,10 @@ jobs:
 
   backend-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 20, not 10: the suite grew to ~7,500 tests and takes 8-10 min (9m40s on
+    # 2026-12-14), so a green run was cancelled at the ceiling on 2026-12-15.
+    # This is a job ceiling, not a quality gate; the coverage floor is unchanged.
+    timeout-minutes: 20
     needs: triage
     # `verified != 'true'` and not `== 'false'`: the guard step is skipped on
     # pull_request events, so this output is the EMPTY STRING there, not "false".
