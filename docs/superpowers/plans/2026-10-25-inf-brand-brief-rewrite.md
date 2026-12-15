@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-10-25-inf-brand-brief-rewrite-design.md
-status: draft
+status: done
 ---
 
 This unit touches only the meta repo, and only docs. Work in

@@ -1,6 +1,6 @@
 # kaleem brand brief
 
-> **Drafted by the conductor (2026-10-25), owner to review.** The owner delegated this
+> **Drafted by the conductor (2026-10-25); approved by the owner 2026-12-15** (answers under "Owner's answers" below). The owner delegated this
 > rewrite ("do it yourself") after rejecting four exploration rounds (15 directions) that
 > were judged against the previous version. It is written from the product as it ships, not
 > from inference. Spec: `docs/superpowers/specs/2026-10-25-inf-brand-brief-rewrite-design.md`.
@@ -102,7 +102,7 @@ needs an Arabic companion for the display role, and `dec-brand-typeface` must se
 ## Accessibility
 
 - The baseline is **WCAG 2.2 AA** plus **EN 301 549** (ADR-0020, ADR-0040).
-- The mark has an **accessible name** in each locale: `kaleem` in English, and in Arabic the reading the owner settles (For the owner's review, item 1), matching the visible mark.
+- The mark has an **accessible name** in each locale: `kaleem` in English, and in Arabic the form the chosen mark carries (bare or vocalised, settled at the direction pick; see "Owner's answers", item 1), matching the visible mark.
   Where it is decorative next to the product name, it is hidden from assistive technology.
 - Every mark-on-surface pair is **declared in `contrast-pairs.json`** and passes in **both
   themes**, light and dark. The mark's colours are token aliases (`brand.json`:
@@ -127,17 +127,17 @@ next round can fix it.
   type.)
 - Does it pass as a declared pair in both themes, and in monochrome? (Accessibility.)
 
-## For the owner's review
+## Owner's answers (2026-12-15)
 
-Two points this draft lists and does not decide:
+The owner approved this brief as written and answered the two open points:
 
-1. **Which reading of the name the mark carries.** The bare كليم (the hard constraint's
-   spelling) or the vocalised كَلِيم, as the Arabic UI writes it.
-2. **The name's meaning as a direction resource.** The Arabic root of كليم relates to speech,
-   so one who speaks or converses. Whether the name carries a further religious sense, and
-   whether a direction may draw on it, is for the owner to confirm; this draft does not assert
-   it. Earlier rounds also drew on the qalam (the reed pen) as the tradition's symbol of
-   knowledge. It is a resource, not a requirement.
+1. **Which reading of the name the mark carries: explore both.** Directions may use the bare
+   كليم or the vocalised كَلِيم; the form is settled when the owner picks a direction.
+2. **The name's meaning as a direction resource: the religious sense may be drawn on**, as may
+   the plain sense (speech, one who converses) and the qalam. The owner's own wording of that
+   sense is owed and is added here when given; until then directions may draw on it but this
+   brief does not state it. "What it must not say" still holds: no sacred text, present or
+   implied.
 
 If the review drops or changes a hard constraint, the brand spec and plan are amended in the
 same PR.
