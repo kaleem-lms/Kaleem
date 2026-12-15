@@ -453,9 +453,6 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **`SessionAdmin` still lets staff edit `status`.** Moving a closed lesson back to `scheduled`
   in the admin now violates `session_outcome_only_when_completed` and returns a 500 rather
   than a form error. Found 2026-10-18 by ana-session-outcomes.
-- **`dashboard/public/icons.svg` is dead.** It is Vite's template sprite of social icons and
-  nothing references it (seen in `rch-pwa-manifest-head`). It ships in every build. Delete it
-  in a unit that already touches `public/`.
 
 - ~~**Five Arabic plural families have no `_zero` form**~~ **FIXED 2026-10-25**
   (rch-i18n-rtl-leak-fixes). The five Arabic `_zero` strings are in the catalogue and the parity
@@ -1327,3 +1324,5 @@ proves; all are robustness of an unattended job.
   backfills one, so this is the default state for every account created through the API or
   the admin, not an edge case. Confirmed on staging 2026-09-06. Wants a fallback — the
   local-part of the email, or a nameless greeting — decided once and used in both places.
+- **`sessions.$sessionId.room.test.tsx` "redirects to login when the viewer is not authenticated" fails locally on dashboard `origin/main` 6dace95.** Found 2026-12-15 by inf-brand-dashboard: `findByRole("button", { name: /sign in/i })` times out at 1 s on an empty body, three runs in a row, unchanged by the brand change. Not known whether CI shows it too.
+- **Two small leftovers from the brand mark in the dashboard (found 2026-12-15 by inf-brand-dashboard).** `dashboard/src/index.css` still says "The wordmark in the topbar is exempt" from the type ranks, which described the old text wordmark and is now an SVG mark with no type rank (prose only; inf-brand-close). And `src/routes/design-preview.test.tsx` "covers every @/ui export" checks a hand-kept list of names, not what the page renders, so removing a primitive from the page while leaving its name in the list stays green (the page's axe test still scans whatever does render).
