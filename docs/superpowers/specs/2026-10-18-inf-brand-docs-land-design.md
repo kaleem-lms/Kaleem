@@ -2,10 +2,13 @@
 name: inf-brand-docs-land
 phase: "n/a — brand stream, wave 1 of the v1 programme (ADR-0045)"
 modules: [design-system]
-status: draft
+status: shipped
 created: 2026-10-18
-closed: null
+closed: 2026-10-18
 ---
+
+> **Shipped** as PR #232 (merge `ebaefee`, 2026-10-18) on branch `docs/brand-identity`, with
+> the errata commit `fd6cc66`.
 
 ## Goal
 

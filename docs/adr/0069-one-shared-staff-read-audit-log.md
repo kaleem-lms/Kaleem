@@ -82,6 +82,12 @@ Bad / costs:
 - The daily purge only starts once its beat entry lands in the follow-up release.
 - No screen reads the log in v1.
 
+## Note 2026-12-15: the purge is scheduled
+
+The follow-up release has landed (meta #366): `platform-purge-staff-reads` is in
+`CELERY_BEAT_SCHEDULE` at 04:23 UTC daily, so the purge in decision 4 now runs. The decision
+itself is unchanged.
+
 ## Amendment 2026-12-06: reads of people with no account
 
 `adm-teacher-application` has staff read an applicant's CV, answers and email before any user

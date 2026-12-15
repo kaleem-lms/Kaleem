@@ -1,8 +1,8 @@
 ---
-current_phase: "v1 parallel programme (ADR-0045), waves 1-5 in flight. About 96 of 178 planned units have landed on master and staging; what is left is mostly production work (lb-prod-*), analytics dashboards and waves 5-11."
+current_phase: "v1 parallel programme (ADR-0045). About 105 of 178 planned units have landed on master and staging. Every remaining unit now waits on an owner input (see Next actions)."
 active_spec: "No single active spec: each unit carries its own spec and plan (D1/D2). Plan: docs/superpowers/plans/2026-10-17-v1-parallel-programme.md."
-active_branch: "None open. The 2026-12-06 to 2026-12-14 landing batch is fully merged (last: meta#356, msg-attachments)."
-last_green_ci: "meta#356 -> master 2026-12-14 15:14 UTC: every required check green, deploy-staging success. Stripe test-clock nightly green 2026-12-10."
+active_branch: "None open. The 2026-12-14 to 2026-12-15 landing batch is fully merged (last: meta#370, pay-earnings-dashboard)."
+last_green_ci: "meta#370 -> master 2026-12-15 09:51 UTC: CI run success. Stripe test-clock nightly green 2026-12-10."
 ---
 
 # kaleem Project State
@@ -14,27 +14,29 @@ last_green_ci: "meta#356 -> master 2026-12-14 15:14 UTC: every required check gr
 ## Where we are
 
 The v1 programme lands units through one serialized merge queue (ADR-0045). The batch that
-ended 2026-12-14 landed 41 queue steps, among them: no-show handling, streaks and
-leaderboards, lesson completion and payout runs, families and subscriptions admin, teacher
-onboarding and applications, manual matching, the staff overview, group chats with
-moderation and attachments, and the notification preferences and notices. All of it is on
-staging. CI now shards e2e in two (meta#334), and the landing script no longer runs local
-gates: CI is the only gate.
+ended 2026-12-14 landed 41 queue steps (journal `2026-W51`). On 2026-12-14 and 2026-12-15 a
+second batch landed: lesson resources (#358), the teacher dashboard (#359), resource assignment
+(#362), the parent dashboard (#365), the beat follow-ups (#366, six beat entries), the
+marketing blog scaffold (#367), cur-assignment-notifications (#368), ana-report-panels (#369)
+and pay-earnings-dashboard (#370). CI timeouts were raised: e2e shards to 25 minutes (#363),
+backend-test to 20 minutes (#364). All of it is on staging, and CI is the only gate.
+
+**Owner decision (2026-12-15):** the touch-target sweep keeps skipping `pointer-events: none`
+elements (the adm-teacher-application change for Radix's hidden checkboxes stays).
 
 ## ▶ Next actions, in order
 
-**Owner:**
+**Owner.** Every remaining v1 unit now waits on one of these inputs:
 
-1. Decide whether the touch-target sweep may skip `pointer-events: none` elements (changed by
-   adm-teacher-application for Radix's hidden checkboxes; it would also skip a real control
-   accidentally made inert).
-2. The final setup-and-deployment step: credentials, then the `lb-prod-*` units.
+1. Production setup: VPS, DNS, production TURN, credentials, Stripe live (then `lb-prod-*`).
+2. Counsel review and the legal entity.
+3. Marketing copy.
+4. The brand direction pick.
+5. Staging test accounts.
+6. The badge catalogue.
+7. An iOS device.
 
-**Conductor:**
-
-3. The deferred beat follow-ups (clock change, match-request sweep, payout runs,
-   teacher-application retention purge, StaffRead purge).
-4. Dispatch the next ready units by wave, at most six unit workflows at once.
+**Conductor:** dispatch each unit as soon as its input arrives, at most six unit workflows at once.
 
 ## Standing warnings
 

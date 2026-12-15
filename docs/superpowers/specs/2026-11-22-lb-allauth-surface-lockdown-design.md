@@ -2,15 +2,13 @@
 name: lb-allauth-surface-lockdown
 phase: v1 programme (wave 1, security stream)
 modules: [identity]
-status: draft
+status: shipped
 created: 2026-10-18
-closed: null
+closed: 2026-11-22
 ---
 
-> **Publication hold (ADR-0045 §4, `rch-d-security-disclosure`).** This spec and its plan
-> describe a security control. They stay on `feat/lb-allauth-surface-lockdown` and are not
-> pushed or merged to the public meta repo until the backend change has deployed. Specifics
-> are in the owner-held private record (base-03c).
+> **Shipped 2026-11-22** as `lb-allauth-surface-lockdown` (the programme's `sec-h1`): backend
+> #102, meta #306 (pin) and #307 (docs).
 >
 > **Revised 2026-11-22** against backend `origin/main` e543505 (django-allauth 65.22.1). Since
 > the first draft, `lb-access-log-redaction` has landed (links carry their credential in the

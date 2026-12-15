@@ -123,8 +123,9 @@ staff_reads.record(request.user.pk, "identity.staff_family_viewed", [parent_id, 
   request and nothing is returned. `record` refuses a malformed action and an empty subject
   list; a read that returns nobody has nothing to record, so the view skips the call.
 - **Retention:** 365 days (`staff_reads.RETENTION`). `purge_expired_staff_reads`
-  (`tasks.py`) deletes in batches of 1,000 and is idempotent. It ships with **no beat
-  entry**: the entry (daily, 04:23) lands one release later, per the blue-green rule.
+  (`tasks.py`) deletes in batches of 1,000 and is idempotent. It runs daily at 04:23 UTC
+  (beat entry `platform-purge-staff-reads`), added one release after the task name per the
+  blue-green rule (meta #366, 2026-12-15).
 - **Personal-data registry:** `platform.staff_reads` (`staff_reads_personal_data.py`).
   Export lists a person's reads as `{action, occurred_at}` and never names the staff member.
   Erase deletes every row that names the person as subject or as actor.

@@ -352,7 +352,7 @@ Units:
 - **`rch-dashboard-code-splitting`** — Route code splitting and bundle budget · pwa · hardening · S · dashboard
 - **`rch-mkt-test-harness`** — Marketing test harness · mkt · infra · S · marketing, meta
 - **`lb-access-log-redaction`** — No credentials in access logs · sec · hardening · M · backend, dashboard, marketing, infra, meta · holds `hg-vps-access` · ADR: access-log policy
-- **`sec-h1`** — Security hardening (described after it ships) · sec · hardening · M · backend · merges after `lb-access-log-redaction` · ADR: published after it ships
+- **`sec-h1`** — Security hardening (shipped 2026-11-22 as `lb-allauth-surface-lockdown`) · sec · hardening · M · backend · merges after `lb-access-log-redaction` · ADR: published after it ships
 - **`sec-h2`** — Security hardening (described after it ships) · sec · hardening · S · infra, backend, meta · holds `hg-dns` · ADR: published after it ships
 - **`sec-h3`** — Security hardening (described after it ships) · sec · hardening · M · dashboard, marketing, backend, infra, meta · merges after `lb-error-tracking` · ADR: published after it ships
 - **`lb-gdpr-governance-docs`** — GDPR and legal drafts · legal · docs · M · meta, marketing · holds `hg-counsel-review`, `hg-legal-entity`, `hg-owner-commit`
