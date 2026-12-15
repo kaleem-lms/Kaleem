@@ -193,6 +193,32 @@ from `cancel_session`, not from `_apply_cancellation`, which `end_slot` calls on
 session. `weekly_at` is the slot's next occurrence, one instant that each recipient sees as a
 weekday and time in their own zone.
 
+**curriculum** and **content** (`cur-assignment-notifications`).
+
+Spec `2026-12-15-cur-assignment-notifications-design.md`. `kaleem/curriculum/notices.py` and
+`kaleem/content/notices.py` hold the registrations and one helper each; `assign_lessons` and
+`assign_resource` call them inside their transaction, under the course or resource lock. A
+notice goes to each student who gained at least one row in that call, and to each of their
+linked parents, once per call however many lessons or students it holds. The assigning
+teacher is never told. No notice carries a title, a count or a name, and the generic email
+body is used (no per-kind template). A parent's email does not say which child; the page it
+opens has the child picker. Withdrawing sends nothing.
+
+| Kind | Recipient | Channels | Link | Dedupe key |
+| --- | --- | --- | --- | --- |
+| `curriculum.lessons_assigned` | the student | in-app, email | `/curriculum` | `lesson-assignment:{lowest new id}` |
+| `curriculum.child_lessons_assigned` | each linked parent | email | `/curriculum` | `lesson-assignment:{lowest new id}` |
+| `content.resource_assigned` | the student | in-app, email | `/resources` | `resource-assignment:{lowest new id}` |
+| `content.child_resource_assigned` | each linked parent | email | `/resources` | `resource-assignment:{lowest new id}` |
+
+All four are switchable and take no params. The new rows are read under the lock (the ids of
+the target pairs before the insert, then the target rows not in that set), because
+`bulk_create(ignore_conflicts=True)` returns no ids. The key is the lowest new id because that
+row belongs to exactly one call, so a repeat of a call finds nothing new and writes nothing,
+and no later call can collide with it. Do not "simplify" this to the lowest id among all the
+target rows: an older row's id is then a key an earlier call already used, and a student with
+a new lesson goes silent.
+
 ## Personal data (ADR-0023)
 
 - **What:** who received which kind of notice and when, a link holding at most numeric ids,

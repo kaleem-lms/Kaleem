@@ -317,7 +317,7 @@ same 404.
 | Call | What it does |
 | --- | --- |
 | `list_resource_assignments(teacher_id, id)` | `ResourceRoster`: the teacher's current students (name order) and which of them hold the resource. |
-| `assign_resource(teacher_id, id, student_ids=...)` | Locks the owned resource row, checks every student against the port (404 "Student not found." for any that is not taught, nothing written), then `bulk_create(ignore_conflicts=True)`. 1 to 50 students (`students` 400 otherwise). Returns the roster. |
+| `assign_resource(teacher_id, id, student_ids=...)` | Locks the owned resource row, checks every student against the port (404 "Student not found." for any that is not taught, nothing written), then `bulk_create(ignore_conflicts=True)`. 1 to 50 students (`students` 400 otherwise). Returns the roster. Tells each student who gained a row (bell and email) and each of their parents (email only) once per call, saying nothing about the resource (`content/notices.py`; see `notifications.md`, Producers). Withdrawing tells nobody. |
 | `withdraw_resource(teacher_id, id, student_ids=...)` | The same checks, then one filtered delete; an absent pair is ignored. |
 | `list_student_resources(student_id)` | `AssignedResourceInfo` list, newest assignment first, with the teacher's name. Two queries however many rows. |
 | `student_resource_download_url(student_id, id)` | The signed URL of a held file. A resource the student does not hold, and a link, are the same 404. |
