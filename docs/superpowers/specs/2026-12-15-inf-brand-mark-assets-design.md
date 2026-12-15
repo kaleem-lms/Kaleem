@@ -12,7 +12,7 @@ closed: null
 Brand plan Tasks 5, 7, the asset half of 8 (8b) and 9
 (`docs/superpowers/plans/2026-09-14-brand-identity.md`), in the `tokens` repo only. The owner
 picked `d2-reed`, "The cut reed", on 2026-12-15 (`docs/brand/directions/SELECTED.md`, brand spec
-Errata E16; meta PR #373). This unit turns that artboard into the shipped source marks, the
+Errata E16; meta PR #373, merged). This unit turns that artboard into the shipped source marks, the
 committed derivatives in `brand/dist/`, and the contrast declarations, so `@kaleem/tokens`
 v0.3.0 can be tagged. The tag waits for two owner reviews, `hg-brand-letterforms` and
 `hg-brand-legibility`. Consumers (`inf-brand-dashboard`, `inf-brand-marketing`,

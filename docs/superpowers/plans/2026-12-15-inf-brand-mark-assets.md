@@ -15,8 +15,8 @@ T=${R}/_ops/brand/inf-brand-mark-assets              # tooling outside every rep
 D=${R}/_ops/brand/inf-brand-direction                # round-5 generator and fonts (read-only)
 ```
 
-Read first: `docs/brand/directions/SELECTED.md` and `round-5/d2-reed/meta.json`. These are on
-`origin/feat/inf-brand-direction` until meta PR #373 merges. Also read brand plan Tasks 5, 7,
+Read first: `docs/brand/directions/SELECTED.md` and `round-5/d2-reed/meta.json` (on master
+since meta PR #373). Also read brand plan Tasks 5, 7,
 8b and 9, and the pipeline plan's three handed-down items (spec, Test plan 1 and 6, and the
 mutation list).
 
@@ -151,8 +151,6 @@ None.
 - **The owner rejects the letterforms or the legibility at 16px.** The tokens PR stays unmerged
   and untagged, and the brand units after it wait. A requested change goes into SELECTED.md
   and through `outline.py` again. It is never hand-edited.
-- **SELECTED.md is not yet on master (PR #373).** The meta docs PR for this unit lands after
-  #373.
 - **The transparent email header in dark-mode mail clients.** It is unverified until
   `hg-mail-client-render`, which is owed, not blocking.
 
