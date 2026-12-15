@@ -317,8 +317,37 @@ balance carries into the next run as an automatic `carry_forward` adjustment (on
 **Who sees what.** Staff (`IsStaff`) see every run and act through `/api/v1/billing/staff/payout-runs/`
 (list, prepare, detail, refresh, adjustments, rates, approve, mark-paid). Any staff user may do
 each step, one person may do all of them, and every step is recorded with its actor. A teacher
-reads only their **approved and paid** months, status and amount, at `me/payouts/` (never a
-draft, a line or a reason). The dashboard has `/staff/payouts[/<id>]` and `/earnings`.
+reads their **approved and paid** months, status and amount, at `me/payouts/` (never a
+draft), and their own lines, adjustment reasons and rate through the two routes below. The
+dashboard has `/staff/payouts[/<id>]` and `/earnings[/<YYYY-MM>]`.
+
+**A teacher's own earnings** (`pay-earnings-dashboard`; spec
+`docs/superpowers/specs/2026-12-15-pay-earnings-dashboard-design.md`). Two read-only routes,
+both needing a teacher profile (otherwise 403 `permission_denied`), next to `me/payouts/`
+(unchanged):
+
+| Endpoint | Returns |
+| --- | --- |
+| `me/earnings/` | `{ currency, current_rate, total_minor, line_count, unpriced_count, truncated, lines[] }`: every line of this teacher no **approved or paid** run holds (a line in a draft run is still listed; a draft's totals and adjustments never are), newest 200, with the totals over all of them. `current_rate` is `{ amount_minor, currency, effective_from }` for the rate in effect now, or `null` (the page says "not set yet", never a zero) |
+| `me/payouts/<YYYY-MM>/` | `{ period, status, approved_at, paid_at, currency, lines_minor, adjustments_minor, net_minor, payable_minor, lines[], adjustments[] }` for this teacher's row in an approved or paid run. A draft month, a month with no row for this teacher, an unknown month and a malformed period are the **same** 404 `not_found`, naming no identifier |
+
+A line is `{ id, basis, lesson_starts_at, amount_minor, currency, student_name }`. `amount_minor`
+is **signed** (a reversal is negative, so no client does the sign) and null while the line has
+no rate. An adjustment is `{ kind, amount_minor, reason, carried_from_period, created_at }`:
+the reason staff wrote, never who. Services `teacher_unpaid_earnings(teacher, now=)` and
+`teacher_payout_month(teacher, period)` (in `payouts.py`, re-exported by `services.py`) and
+`earnings.current_teacher_rate(teacher_id, at=)`; each is a fixed number of queries whatever
+the line count.
+
+**The student's name** on a line crosses the module boundary through the platform port
+`kaleem.platform.session_students` (the pattern of `platform.teaching`, ADR-0049), not an
+import: billing may not import scheduling and the ledger names no student. Scheduling
+registers `services.student_names_for_sessions(teacher_id, session_ids)` from
+`SchedulingConfig.ready()`: one query, only sessions whose assignment names that teacher (an
+ended assignment still counts), and a blank name (an erased account) is omitted, so a line
+carries `null`. No provider registered raises `ImproperlyConfigured`. The name is shown to the
+teacher who taught the session, is never stored in billing, and is **not** in billing's
+personal-data export (scheduling's export deliberately names the other person by id only).
 
 **The nightly job.** `tasks.prepare_payout_runs` prepares the month just ended if no run is
 open and refreshes an open draft; idempotent under double dispatch (the period is unique, one
@@ -374,6 +403,8 @@ Session auth + CSRF like the rest of the API, **except the webhook**. Mounted at
 | `me/subscription/cancel/` | POST | session | the updated subscription (same shape as above); 404 if no *live* subscription |
 | `me/subscription/resume/` | POST | session | the updated subscription; 404 if no live subscription; 400 if it is not set to cancel or is not `active`/`past_due` |
 | `staff/families/<parent_user_id>/` | GET | **staff** (`IsStaff`) | `{ current, history, children: [{ user_id, covered_by: "family" \| "own" \| null }], open_incidents: [{ kind, severity, occurrences, first_seen_at, last_seen_at }] }`; 404 `not_found` when identity has no live parent for the id |
+| `me/earnings/` | GET | session, teacher profile | the teacher's unpaid ledger lines and current rate; see **A teacher's own earnings** |
+| `me/payouts/<YYYY-MM>/` | GET | session, teacher profile | one approved or paid month in full; 404 `not_found` otherwise |
 | `webhook/` | POST | **Stripe signature only** | `{ received: true }` |
 
 `GET me/subscription/` history is `request.user.subscriptions.select_related("plan")`
@@ -566,7 +597,9 @@ the models package is listed. The second contract needs `allow_indirect_imports`
 its own contract) because `billing` legitimately imports `kaleem.identity.services`,
 which of course imports its own models; `kaleem.billing.tests.*` is exempted, since test
 fixtures build identity rows directly. `scheduling` (and later modules) call `billing.services.
-is_entitled_to` directly for gating — `billing` never imports `scheduling`. Scheduling also
+is_entitled_to` directly for gating — `billing` never imports `scheduling` (its one need to
+read a lesson, the student's name on an earnings line, goes through the
+`platform.session_students` port; no contract changed). Scheduling also
 calls `billing.services.record_lesson_earning` (ADR-0066); the arrow is the same.
 
 `identity.services.get_parent_user_ids(student_user_id: int) -> list[int]` was added for

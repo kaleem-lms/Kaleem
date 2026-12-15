@@ -258,19 +258,22 @@ payout fixture month.
    the total; opens the fixture month; sees both sessions with the student's name, the
    adjustment with its reason and the paid amount; reloads and sees the same; the back link
    returns to `/earnings`.
-2. **Refused, and a rate that is not set.** A parent's real session gets 403 `permission_denied` from both endpoints
-   (`page.request`), and `/earnings` shows the teachers-only state with no Earnings nav link.
-   The teacher opening the payout seed's **draft** month gets "This month isn't available",
-   paired with flow 1's positive. A teacher with no rate (the seeded `teacher` has none; checked
-   to hold at seed time) sees "Your rate: not set yet", never a zero.
+2. **Refused, a month that is not theirs, and a rate that is not set.** A parent's real session
+   gets 403 `permission_denied` from both endpoints (`page.request`), and `/earnings` shows the
+   teachers-only state with no Earnings nav link. The teacher opening the payout seed's month
+   (another teacher's draft or paid row, never theirs) gets "This month isn't available",
+   paired with flow 1's positive: their own month opens. A **draft of the teacher's own** is
+   backend-tested only, because the payout flows pay the only seeded draft while this spec may
+   be running. The plain seeded `teacher` (no rate anywhere in the seeds) sees "Your rate: not
+   set yet", never a zero.
 3. **RTL.** The month page in Arabic at 320px, `dir=rtl`, no sideways scroll, real-browser axe
    in both themes asserting `color-contrast` ran.
 
 `/earnings` as the new teacher joins `e2e/routes/billing.ts` (the populated state, beside the
 existing `payoutPriced` entry); `/earnings/$period` goes in `NOT_SWEPT`, covered by flow 3.
 Mutation checks: drop the approved/paid exclusion from the unpaid query (flow 1 red: four
-lines); let drafts through the month query (flow 2 red); leave the student's name out of the
-payload (flow 1 red).
+lines); leave the student's name out of the payload (flow 1 red). Letting drafts through the
+month query is mutation-checked in the backend suite (the draft test goes red).
 
 **Owed, not blocking (owner standing decisions):** `hg-arabic-review` for the new copy; the
 phone pass; the staging click-through after deploy.
