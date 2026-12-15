@@ -379,7 +379,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 - **Application questions cannot be reordered** (position is set once, at creation, and the editor has no handles). Found 2026-12-06 by adm-teacher-application.
 - **No "Teach with us" link on the marketing site** points at `/apply`; the form is reachable only by its address until marketing adds one (a full page load, which also brings the `/apply`-only policy). Found 2026-12-06 by adm-teacher-application.
-- **`purge_expired_teacher_applications` has no beat entry yet**: the task name ships in the adm-teacher-application release and the entry follows in the next backend release (blue-green rule), so nothing applies the 6 and 12 month retention until then. Found 2026-12-06.
+- **`billing.tasks.purge_erased_customers` docstring says it is not in `CELERY_BEAT_SCHEDULE` yet**; it has been scheduled at 03:47 for a while. Stale comment only. Found 2026-12-15.
 - **A client-side navigation to `/apply` keeps the previous page's Content-Security-Policy**, so the security check's script is blocked until a full load (the form offers a reload). Nothing in the dashboard links to `/apply` today; whoever adds an in-app link must make it a full page load. Found 2026-12-06 by adm-teacher-application.
 - **`.env.production.example` in infra does not list `DJANGO_TURNSTILE_SITE_KEY` and `DJANGO_TURNSTILE_SECRET_KEY`** (optional; without both the application form runs behind its other protections). Add them with the next infra change; the VPS step is row 12 of the setup checklist. Found 2026-12-06.
 - **The Stripe provider's error mapper may log Stripe's own message** when a request is rejected for a reason other than `resource_missing`; that text can name the provider customer. ADR-0023 wants ids and counts only in logs. Owner: whoever next touches `billing/providers/stripe.py`. Found 2026-11-22 by lb-gdpr-retention-jobs review.
@@ -851,12 +851,6 @@ phase; each was reviewed and consciously deferred rather than missed.
 
 **Spotted by ntf-matching-notifications (2026-11-22):**
 
-- **The stale-request staff alert does not run on its own yet.** `scheduling.tasks.sweep_match_requests`
-  shipped without a beat entry, because the blue-green rule deploys a task name one release before
-  anything enqueues it. The follow-up pin bump adds `scheduling-sweep-match-requests` to
-  `CELERY_BEAT_SCHEDULE` (daily, `crontab(hour="5", minute="11")`), after which the 72-hour alert to
-  staff is automatic. Until then it runs by hand:
-  `python manage.py shell -c "from kaleem.scheduling.tasks import sweep_match_requests; sweep_match_requests()"`.
 - **A teacher who becomes eligible after a request opens is not emailed.** The notice goes out once,
   when the reconciler opens the request. A teacher who later adds the subject or availability sees the
   request in their inbox (offers are computed on read) but gets no email. Fixing it needs a per-teacher
@@ -1262,14 +1256,6 @@ proves; all are robustness of an unattended job.
 - **The "weekly time booked" email says "Your weekly session", to the teacher and parents too.**
   It is the owner-approved copy, written for the student. A teacher or parent reads it as about
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
-
-- **msg-moderation's two cleanup tasks have no beat entry yet.** `messaging.blank_unsent_messages`
-  (unsent bodies, 30 days) and `messaging.purge_moderation_records` (reports and suspensions,
-  12 months) ship in the unit's release; their `CELERY_BEAT_SCHEDULE` entries follow in the next
-  release (branch `feat/msg-moderation-beat`), because a new task name must be deployed one
-  release before anything enqueues it (ADR-0069's blue-green rule). Until the entries land,
-  unsent bodies stay in the table past 30 days (hidden from members either way) and nothing is
-  purged.
 
 ## Known-good gotchas (not bugs — read before panicking)
 
