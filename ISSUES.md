@@ -1231,9 +1231,16 @@ proves; all are robustness of an unattended job.
 - **The `subject name` catalog lookup is repeated in `assessment`
   (`asm-report-api`).** `assessment/api/serializers.py` translates a subject's name with
   `pgettext("subject name", ...)` because assessment may not import `curriculum`; the
-  context string is now written in two places. If curriculum renames it, the Arabic
-  `subject_name` test in `assessment/tests/test_api.py` goes red. When a third module needs
-  it, move the lookup behind one `scheduling.services` helper.
+  context string is now written in two places, and three since `ana-report-panels`:
+  `analytics/api/serializers.py` has its own `SubjectNameField` for the report panels. If
+  curriculum renames it, the Arabic `subject_name` tests in `assessment/tests/test_api.py`
+  and `analytics/tests/test_*_api.py` go red. The third module is here: move the lookup
+  behind one `scheduling.services` helper.
+- **Today's agenda sends its `subject_name` untranslated (`ana-report-panels`).**
+  `analytics/api/serializers.py` `AgendaLessonSerializer` reads `session.subject_name` as
+  stored, so a teacher on the Arabic dashboard sees "Quran" in the Teaching panel's agenda
+  while the new needs-a-report rows beside it say the Arabic name. Wants the same
+  `SubjectNameField` on that field and one Arabic assertion in `test_teacher_dashboard_api.py`.
 
 - **The privacy notice does not yet say the schedule is kept on the device.** The service worker
   unit (ADR-0065) keeps the signed-in person's upcoming lessons, names included, in the browser
