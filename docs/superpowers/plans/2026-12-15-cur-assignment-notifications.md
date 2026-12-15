@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-15-cur-assignment-notifications-design.md
-status: draft
+status: approved
 ---
 
 # Plan: cur-assignment-notifications

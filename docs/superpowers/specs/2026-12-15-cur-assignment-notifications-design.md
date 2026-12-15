@@ -2,7 +2,7 @@
 name: cur-assignment-notifications
 phase: v1 (wave 5, curriculum stream)
 modules: [curriculum, content, notifications (producer only), dashboard (e2e only)]
-status: draft
+status: approved
 created: 2026-12-15
 closed: null
 ---
@@ -38,9 +38,10 @@ What exists (backend `origin/main` 48687e5, dashboard `origin/main`):
 
 **Decision basis.**
 
-- `dec-cur-notify-recipients`: **option 1 as recommended, for the owner to confirm with this
-  spec** ("Student in-app and email, parents email, one per bulk"). It is not recorded as
-  answered anywhere. See Open questions.
+- `dec-cur-notify-recipients`: **option 1, answered by the owner on 2026-12-15** ("Student
+  in-app and email, parents email, one per bulk"): the student gets a bell item and an
+  email, each linked parent gets an email only and no bell item, and withdrawing sends
+  nothing.
 - `D-ntf-pii-in-emails`: no names (owner, 2026-11-22, with `ntf-booking-notifications`).
   Here that also means no lesson, course, resource or subject title: params are `int` and
   `datetime` only, and these kinds take none.
@@ -206,6 +207,6 @@ email (same path, backend tests), Arabic in an inbox, a real mail client, Safari
 
 ## Open questions
 
-1. **Owner:** confirm `dec-cur-notify-recipients` option 1 as specified, in particular
-   that parents get **email only, no bell item**. This differs from booking notices,
-   where parents get both. Approving this spec records the decision.
+None. The owner approved this spec on 2026-12-15 and confirmed `dec-cur-notify-recipients`
+option 1 (parents get email only, no bell item). `hg-arabic-review` and
+`hg-mail-client-render` are owed in the final pass.
