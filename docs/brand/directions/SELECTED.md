@@ -87,12 +87,10 @@ The brief's seven questions ("How we will know it worked"), answered for `d2-ree
 All seven are recorded as the owner gave them: "yes" to each, sent from the canvas's Yes / No /
 Not sure controls.
 
-**Question 5 is owed a confirmation.** It is the one question phrased so that "yes" is a
-failure: read literally, "yes" says a cliché or sacred text is present or implied. The canvas
-offered the same Yes / No / Not sure on all seven, and the owner answered "yes" to all seven,
-picked this direction and asked for no changes, which suggests "yes" was meant as "this passes".
-This record does not decide which. The owner confirms question 5 before the redraw starts
-(`inf-brand-mark-assets`, at `hg-brand-letterforms` at the latest).
+**Question 5 confirmed (2026-12-15).** It is the one question phrased so that "yes" is a
+failure, and the canvas offered the same Yes / No / Not sure on all seven. Asked directly, the
+owner confirmed the "yes" meant **it passes: no cliché and no sacred text is present or
+implied in d2**. The answer is kept above as given; its meaning is this confirmation.
 
 No changes were requested.
 
