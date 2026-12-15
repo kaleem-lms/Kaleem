@@ -1,13 +1,15 @@
 ---
 spec: docs/superpowers/specs/2026-12-15-pay-earnings-dashboard-design.md
-status: draft
+status: approved
 ---
 
 ## Preconditions
 
-- The owner has approved the spec and answered its four Open questions. Where an answer
-  differs from the recommendation, the steps change to match before any code is written
-  (e.g. Q1 "no" drops step 2 and the unpaid card; Q2 "no" drops `reason` from the month).
+- The owner approved the spec on 2026-12-15 and answered its four Open questions: Q1 and Q2
+  as recommended; **Q3 yes (the student's name on each line) and Q4 yes (the current rate
+  on `/earnings`)**, which differ from the recommendations. The spec and the steps below were
+  amended for them before any code was written. The name crosses the billing/scheduling
+  boundary through a new platform port (step 0), not an import.
 - `pay-earnings-ledger`, `pay-payout-runs` and `pay-lesson-completion` are merged (they are,
   at backend 48687e5 and dashboard a75a8d8). `ana-foundation` is merged (merge_after).
 - The conductor has allocated the e2e account `e2e.earnings@kaleem.test`, the seed name
@@ -23,6 +25,15 @@ fix, see red). Commits use explicit paths, Conventional Commits, `PIP_CONFIG_FIL
 
 ### Part 1, backend
 
+0. [ ] **The port.** `kaleem/platform/session_students.py` (modelled on `platform/teaching.py`):
+   `register_provider(fn)`, `student_names(teacher_id, session_ids) -> dict[int, str]`, no
+   provider raises `ImproperlyConfigured`, the same function twice is a no-op, another raises.
+   Tests first in `platform/tests/test_session_students.py`. Then scheduling's provider
+   `services.student_names_for_sessions(teacher_id, session_ids)` (one query, only sessions
+   whose assignment names that teacher, blank names omitted) registered in
+   `SchedulingConfig.ready()`; tests first in
+   `scheduling/tests/test_session_students_provider.py`. Mutation-check: drop the teacher
+   filter (the other-teacher test goes red).
 1. [ ] **Unpaid lines service.** Write `billing/tests/test_teacher_earnings.py` unpaid tests
    first (spec Test plan, "Unpaid", "Signs and totals", "The cap", query count). Then add
    `teacher_unpaid_earnings(teacher)` to `billing/payouts.py`:
@@ -31,7 +42,12 @@ fix, see red). Commits use explicit paths, Conventional Commits, `PIP_CONFIG_FIL
    - totals in one aggregate (`Sum` of priced originals minus priced reversals, `Count`,
      unpriced `Count`), lines `order_by("-lesson_starts_at", "-id")[:200]`, `truncated` from
      the count;
-   - a shared `_line(row)` helper returning the spec's line dict with the signed amount.
+   - a shared `_line(row, names)` helper returning the spec's line dict with the signed
+     amount and `student_name` (`names.get(session_id)`), the names fetched once for the
+     lines through the port;
+   - `current_rate`: `earnings.current_teacher_rate(teacher_id, at=now)` (new, beside
+     `set_teacher_rate`; the latest `TeacherRate` with `effective_from <= at`, else `None`),
+     its own tests first (latest wins, future ignored, none).
    Re-export from `services.py`. Mutation-check: remove the `exclude` (the approved/paid
    tests go red).
 2. [ ] **Month service.** Write the month tests first (approved, paid, negative net, carry
@@ -43,38 +59,49 @@ fix, see red). Commits use explicit paths, Conventional Commits, `PIP_CONFIG_FIL
    - lines through `PayoutLine` (`select_related("earning")`, by `lesson_starts_at, id`),
      adjustments with `carried_from__run` (no `created_by`), stored totals.
    Mutation-check: allow `draft` (the draft test goes red).
+   Names: a test per spec "Names and rate" case; mutation-check by passing every session id
+   regardless of teacher (the other-teacher test goes red) and by dropping the `student_name`
+   key (the name test goes red).
 3. [ ] **Views and routes.** Write `billing/tests/test_teacher_earnings_api.py` first: 401,
-   403 for parent/student/profile-less staff, exact response keys, 404 `error_code`. Then
+   403 for parent/student/profile-less staff, exact response keys (including `student_name` and `current_rate`), 404 `error_code`. Then
    `MyEarningsView` and `MyPayoutMonthView` in `billing/api/views.py` (the `MyPayoutsView`
    profile check), serializers `EarningLineSerializer`, `MyEarningsSerializer`,
    `MyPayoutMonthSerializer` (+ `MyAdjustmentSerializer`), and `me/earnings/` and
    `me/payouts/<str:period>/` in `billing/api/urls.py`. Add the Arabic `msgstr` for
    "Payout month" to `billing/locale/ar/LC_MESSAGES/django.po` and compile as the module
    does today. `test_api_versioning_is_enforced.py` must stay green.
-4. [ ] **Seed.** Write `billing/tests/test_seed_e2e_earnings.py` first (state, convergence on
+4. [ ] **Seeds.** Tests first: `billing/tests/test_seed_e2e_earnings.py` (state, convergence on
    a second run, `DEBUG=False` refusal, stored totals = lines + adjustment, the email pinned
-   to identity's constant). Then:
-   - `EARNINGS_EMAIL = "e2e.earnings@kaleem.test"` in
+   to identity's constant), `scheduling/tests/test_seed_e2e_earnings_lessons.py` (the
+   teacher's two old sessions carry the reserved ids and the student, two closed lessons write
+   two lines at the fixture rate, convergence, `DEBUG=False` refusal) and
+   `tests/test_earnings_fixture_ids.py` (top level: the reserved ids agree across the two
+   seed modules). Then:
+   - `EARNINGS_EMAIL = "e2e.earnings@kaleem.test"` and `EARNINGS_STUDENT_EMAIL` in
      `identity/management/commands/seed_e2e.py` (a teacher profile, no subject, not in the
-     pool, so matching never sees it), with its existing seed test extended;
+     pool; a student named "E2E Earnings Student"), with its existing seed test extended;
    - `billing/management/commands/seed_e2e_earnings.py`: reset (adjustment, run events,
-     run, lines reversals-first, rate), a fixture rate, a paid run 36 months back written
-     with the models (two held lines, one manual adjustment with a fixture reason by the
-     seeded staff user, totals set), two unclaimed lines 1 and 2 days ago (held, late
-     cancellation) via `services.record_lesson_earning`;
-   - append `seed_e2e_earnings` to `config/e2e_seeds.txt`.
+     run, lines reversals-first, rate), a fixture rate, two held lines 36 months back under
+     the reserved session ids, and a paid run for that month written with the models (one
+     manual adjustment with a fixture reason by the seeded staff user, totals set);
+   - `scheduling/management/commands/seed_e2e_earnings_lessons.py`, after it: the assessment
+     seed's pattern (match, claim, four generated lessons) with the two old sessions created
+     under the reserved ids and the other two closed out held and student absent;
+   - append `seed_e2e_earnings` then `seed_e2e_earnings_lessons` to `config/e2e_seeds.txt`.
 5. [ ] **Full backend gate.** `_tools/backend-gate.sh <wt>`: migrate, `makemigrations --check`
    (must show no change), pytest with coverage, ruff, format, lint-imports.
 
 ### Part 2, dashboard
 
 6. [ ] **Schemas, API, queries.** Tests first in `schemas.test.ts`, `api.test.ts`,
-   `queries.test.tsx`: `earningLineSchema`, `myEarningsSchema`, `myPayoutMonthSchema` reject a
+   `queries.test.tsx`: `earningLineSchema` (with a nullable `student_name`),
+   `myEarningsSchema` (with a nullable `current_rate`), `myPayoutMonthSchema` reject a
    renamed field; `myEarnings()` and `myPayoutMonth("2026-11")` hit `billing/me/earnings/` and
    `billing/me/payouts/2026-11/`; `useMyPayoutMonth` does not retry a 404. Then implement in
    `src/features/billing/payouts/`.
 7. [ ] **Components.** Tests first: `EarningLineList.test.tsx` (labels per basis, negative
-   reversal, *Rate not set yet*, date in the viewer's zone, RTL, axe) and
+   reversal, *Rate not set yet*, the student's name present and absent, date in the viewer's
+   zone, RTL, axe), `EarningRate.test.tsx` (a rate, *not set yet* and never a zero) and
    `UnpaidEarningsCard.test.tsx` (loading, empty, error, total, unpriced count, truncated
    note). Then the components.
 8. [ ] **Pages and route.** Tests first in `src/routes/_authed/payouts.test.tsx` (or a new
@@ -97,7 +124,8 @@ fix, see red). Commits use explicit paths, Conventional Commits, `PIP_CONFIG_FIL
 
 ### Part 3, meta (this worktree)
 
-12. [ ] CLAUDE.md D3 table: a `billing` — teacher earnings row (what the three flows prove,
+12. [ ] ADR-0049 is the precedent for the port; if the conductor wants an ADR for it, the
+    spec's Module boundaries paragraph is its text. CLAUDE.md D3 table: a `billing` — teacher earnings row (what the three flows prove,
     and what they do not: Safari/iOS, real money, the Arabic wording); `docs/architecture/
     billing.md`: the two endpoints and the services. Journal line and `STATE.md` at ship.
 
@@ -120,6 +148,12 @@ fix, see red). Commits use explicit paths, Conventional Commits, `PIP_CONFIG_FIL
   unclaimed line that started before its month ends. The fixture keeps every unclaimed line
   current and puts no reversal of an old line in the fixture, so that draft never claims it;
   a seed test asserts no fixture line is eligible for a run on the payout fixture month.
+- **The student's name is personal data of a child** shown on a money screen: it is served
+  only for sessions the asking teacher taught, resolved at read time, never stored, and
+  tested for the other-teacher case. The legal pass on it is deferred (owner standing
+  decision) and owed in the spec.
+- **The port is a new platform surface.** It follows `platform.teaching` exactly (ADR-0049) and
+  changes no import-linter contract; a contract that had to widen would be an escalation.
 - **A paid run written by a seed** bypasses the service. The seed test asserts its stored
   totals equal what `_recompute` would give, so the page never shows numbers the service
   could not produce.
