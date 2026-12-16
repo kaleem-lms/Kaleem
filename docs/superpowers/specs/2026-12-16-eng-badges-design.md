@@ -2,7 +2,7 @@
 name: eng-badges
 phase: v1 (wave 6, engagement stream)
 modules: [engagement]
-status: draft
+status: approved
 created: 2026-12-16
 closed: null
 ---
@@ -20,11 +20,14 @@ reads this unit's endpoint.
 This unit includes the roadmap's Phase D exit criterion: "a student earns a badge after
 completing their 10th session" (`lessons_10` below).
 
-**Approval.** The owner approves this spec (`dec-spec-approval`). It adds new user-facing
-product behaviour and stores data about students, many of whom are children. The owner
-asked the conductor to draft the catalogue (`hg-badge-catalog`, 2026-12-16). The table
-under **The catalogue** is that draft. The owner approves it before the unit lands. An edit
-the owner asks for changes `badge_catalog.json` and the table here, and nothing else.
+**Approval.** The owner approved this spec and the catalogue below on 2026-12-16
+(`dec-spec-approval`; `hg-badge-catalog` passed). The spec adds new user-facing product
+behaviour and stores data about students, many of whom are children. Two wording fixes
+came with the approval: the streak descriptions now state the actual rule (they had said
+both "a lesson every week" and "a week with no lesson doesn't break it"), and the
+`level_10` description says "the highest level", not "the top level", because "top" is on
+the catalogue's own deny list. Rows 13 and 14 ship with `eng-more-sources`. An edit the
+owner asks for later changes `badge_catalog.json` and the table here, and nothing else.
 
 Code read for this spec: backend `origin/main` 71a393e, meta `origin/master` 1ab9853.
 
@@ -37,8 +40,10 @@ Each badge has one rule, `criterion >= target`, read from data engagement alread
   cancellations and lessons nobody closed out do not count.
 - `longest_streak_weeks`: `get_streak(...).longest_weeks` (`eng-streaks`). This is the
   student's best weekly run, not the current one, so a broken streak never takes back a
-  badge. A week with no lesson freezes the streak instead of breaking it, so holidays cost
-  nothing.
+  badge. The rule (`streaks.compute`): a week with a delivered lesson counts; a finished
+  week whose lessons were all missed (an absence or a late cancellation) ends the run; a
+  week with no lesson fact at all, such as a holiday or a teacher cancellation, is skipped
+  and costs nothing. The streak descriptions state exactly that.
 - `level`: the student's level number (`get_user_state(...).level`, `eng-points-levels`).
 
 | # | id | Rule | English name | Arabic name (draft) | English description | Arabic description (draft) |
@@ -49,12 +54,12 @@ Each badge has one rule, `criterion >= target`, read from data engagement alread
 | 4 | `lessons_25` | lessons_delivered ≥ 25 | Twenty-Five Lessons | خمسة وعشرون درسًا | Attend twenty-five lessons. | حضور خمسة وعشرين درسًا |
 | 5 | `lessons_50` | lessons_delivered ≥ 50 | Fifty Lessons | خمسون درسًا | Attend fifty lessons. | حضور خمسين درسًا |
 | 6 | `lessons_100` | lessons_delivered ≥ 100 | One Hundred Lessons | مئة درس | Attend one hundred lessons. | حضور مئة درس |
-| 7 | `streak_2` | longest_streak_weeks ≥ 2 | Two Weeks in a Row | أسبوعان متتاليان | A lesson every week for two weeks. A week with no lesson doesn't break it. | درس في كل أسبوع لمدة أسبوعين متتاليين. الأسبوع الذي لا درس فيه لا يقطع السلسلة. |
-| 8 | `streak_4` | longest_streak_weeks ≥ 4 | Four Weeks in a Row | أربعة أسابيع متتالية | A lesson every week for four weeks. A week with no lesson doesn't break it. | درس في كل أسبوع لمدة أربعة أسابيع متتالية. الأسبوع الذي لا درس فيه لا يقطع السلسلة. |
-| 9 | `streak_8` | longest_streak_weeks ≥ 8 | Eight Weeks in a Row | ثمانية أسابيع متتالية | A lesson every week for eight weeks. A week with no lesson doesn't break it. | درس في كل أسبوع لمدة ثمانية أسابيع متتالية. الأسبوع الذي لا درس فيه لا يقطع السلسلة. |
-| 10 | `streak_12` | longest_streak_weeks ≥ 12 | Twelve Weeks in a Row | اثنا عشر أسبوعًا متتاليًا | A lesson every week for twelve weeks. A week with no lesson doesn't break it. | درس في كل أسبوع لمدة اثني عشر أسبوعًا متتاليًا. الأسبوع الذي لا درس فيه لا يقطع السلسلة. |
+| 7 | `streak_2` | longest_streak_weeks ≥ 2 | Two Weeks in a Row | أسبوعان متتاليان | Attend a lesson in two weeks in a row. Weeks with no lessons are skipped; a week where every lesson was missed ends the run. | حضور درس في أسبوعين متتاليين. تُتجاوز الأسابيع التي لا دروس فيها، أما الأسبوع الذي فاتت فيه كل الدروس فتنتهي به السلسلة. |
+| 8 | `streak_4` | longest_streak_weeks ≥ 4 | Four Weeks in a Row | أربعة أسابيع متتالية | Attend a lesson in four weeks in a row. Weeks with no lessons are skipped; a week where every lesson was missed ends the run. | حضور درس في أربعة أسابيع متتالية. تُتجاوز الأسابيع التي لا دروس فيها، أما الأسبوع الذي فاتت فيه كل الدروس فتنتهي به السلسلة. |
+| 9 | `streak_8` | longest_streak_weeks ≥ 8 | Eight Weeks in a Row | ثمانية أسابيع متتالية | Attend a lesson in eight weeks in a row. Weeks with no lessons are skipped; a week where every lesson was missed ends the run. | حضور درس في ثمانية أسابيع متتالية. تُتجاوز الأسابيع التي لا دروس فيها، أما الأسبوع الذي فاتت فيه كل الدروس فتنتهي به السلسلة. |
+| 10 | `streak_12` | longest_streak_weeks ≥ 12 | Twelve Weeks in a Row | اثنا عشر أسبوعًا متتاليًا | Attend a lesson in twelve weeks in a row. Weeks with no lessons are skipped; a week where every lesson was missed ends the run. | حضور درس في اثني عشر أسبوعًا متتاليًا. تُتجاوز الأسابيع التي لا دروس فيها، أما الأسبوع الذي فاتت فيه كل الدروس فتنتهي به السلسلة. |
 | 11 | `level_3` | level ≥ 3 | Level Three | المستوى الثالث | Reach level three. | الوصول إلى المستوى الثالث |
-| 12 | `level_10` | level ≥ 10 | Level Ten | المستوى العاشر | Reach level ten, the top level. | الوصول إلى المستوى العاشر، أعلى مستوى |
+| 12 | `level_10` | level ≥ 10 | Level Ten | المستوى العاشر | Reach level ten, the highest level. | الوصول إلى المستوى العاشر، أعلى مستوى |
 | 13 | `course_lesson_1` | course_lessons_completed ≥ 1 | First Course Lesson | أول درس من المنهج | Mark your first course lesson as done. | إنجاز أول درس من المنهج |
 | 14 | `course_lessons_10` | course_lessons_completed ≥ 10 | Ten Course Lessons | عشرة دروس من المنهج | Mark ten course lessons as done. | إنجاز عشرة دروس من المنهج |
 

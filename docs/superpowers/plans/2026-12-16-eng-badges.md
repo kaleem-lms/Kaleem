@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-16-eng-badges-design.md
-status: draft
+status: approved
 ---
 
 This unit is backend only. It lives in `backend-eng-badges` on branch `feat/eng-badges`,
