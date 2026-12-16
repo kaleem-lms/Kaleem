@@ -2,7 +2,8 @@
 name: asm-ratings
 phase: v1 (wave 5, assessment stream; roadmap B3)
 modules: [assessment, scheduling (existing read services), identity (existing read services), dashboard]
-status: draft
+status: approved
+approved: 2026-12-16
 created: 2026-12-16
 closed: null
 ---
@@ -27,7 +28,7 @@ threshold counts **students**, not raters, so a parent and child cannot count as
 | `dec-student-rating-visibility` | Answered (staff only, 12 months). The teacher who gave a rating reads back only their own. Nobody else reads it in this unit. |
 | `asm-d-retention` | Answered. Every comment is blanked after 365 days. Teacher-to-student ratings are deleted after 365 days. `purge_expired` already does this; this unit schedules it. |
 | `dec-lesson-outcomes` | Answered. A session can be rated only when its outcome is `held`. The rating window is the close-out window (`scheduling.services.close_out_window`, 7 days from the start), the same window reports use. |
-| `asm-d-parent-rating` | **OPEN.** This draft assumes the recommended answer: per session, by the student or a linked parent, with one rating per session from the family. That answer drops asm-parent-cycle-rating. Open questions has the other answer's delta. |
+| `asm-d-parent-rating` | Answered by the owner on 2026-12-16: per session, one rating per family per session, by the student or a linked parent. This drops asm-parent-cycle-rating. |
 | `dec-cur-terminology` | A booked occurrence is a *session* in all copy. |
 
 ## User flow
@@ -218,13 +219,9 @@ Count and mean are unchanged.
 
 ## Open questions
 
-1. **`asm-d-parent-rating` (owner):** per session by the student or a parent, as drafted, or
-   per billing cycle (the roadmap)?
-   - If per cycle: the parent branch leaves `record_rating`, and the parent sees the child's
-     stars read-only, with no Rate button. e2e flow 2 becomes "the parent cannot rate".
-     asm-parent-cycle-rating is then built.
-2. **The owner approves the spec** (children's data, new product behaviour). These choices
-   are part of that approval:
-   - the rating window equals the 7-day close-out window;
-   - one family rating per session, last save wins;
-   - an optional comment that only staff and its writer read.
+None. The owner approved this spec on 2026-12-16, answering `asm-d-parent-rating` as per
+session (one rating per family per session) and approving the design as written, including:
+
+- the rating window equals the 7-day close-out window;
+- one family rating per session, last save wins;
+- an optional comment that only staff and its writer read.

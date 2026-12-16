@@ -1,13 +1,12 @@
 ---
 spec: docs/superpowers/specs/2026-12-16-asm-ratings-design.md
-status: draft
+status: approved
 ---
 
 Worktrees: `backend-asm-ratings` and `dashboard-asm-ratings` on `feat/asm-ratings` (runbook
 section 1). Gates run only through `_tools/backend-gate.sh` and `_tools/dashboard-gate.sh`.
-Do not start step 1 until `asm-d-parent-rating` is answered and the owner has approved the
-spec. If the answer is per cycle, apply the spec's open question 1 delta to steps 2, 4, 7
-and 9.
+The owner approved the spec on 2026-12-16 and answered `asm-d-parent-rating` as per
+session, so the steps below stand as written.
 
 ## Steps
 
