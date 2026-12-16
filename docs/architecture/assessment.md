@@ -188,7 +188,9 @@ exempted from the two mirrors because they build users and lessons directly. No 
   the seven focus slugs, a passage that is all blank or whole and inside the surah) against
   `quran.ts`, a copy of `quran.py`'s 114 ayah counts. It checks what the form holds as
   strings; `toPayload` sends whole numbers and leaves out a blank optional field and an empty
-  passage, because the server is strict and refuses `null` and a number as a string. The
+  passage to keep the stored document minimal (the server would also accept `null` or
+  `""` there), and sends numbers as numbers, because the server is strict and refuses a
+  number as a string. The
   server stays the authority: its 400 lands under the field it names.
 - **When the form shows** is the server's decision only. `ReportDetailPage` renders the form
   when the view's `may_write` or `may_edit` is true and the read-only `ReportDetail`

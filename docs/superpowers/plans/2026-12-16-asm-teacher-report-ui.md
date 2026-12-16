@@ -183,13 +183,18 @@ Mutation checks (each reverted, the named test red, then restored):
 | passage sent as strings | `toPayload > sends the passage as whole numbers, not strings` |
 | `PUT` replaced by a no-op | `assessmentApi, the teacher's side > saves a report with a PUT` |
 | `REFINE_KEYS` without the two new keys | `zod.test > a refine naming a passage key reads it` (en and ar) |
+| page and form not keyed by session | `ReportDetailPage > resets the form when the router reuses the page for another session` and `does not carry a writable session's form over to a read-only one` |
+| page key only removed (form key kept) | `does not carry a writable session's form over to a read-only one` |
+| passage error does not move focus | `ReportForm, saving > refuses a passage outside the surah...` and `refusals from the server > puts a 400 on a passage part under the passage` |
 
 Not mutation-checked: `useReportsDue` has `retry: false` (it has its own "Try again"), so
 its 403 test cannot go red from a retry change. The e2e flows (`report-form.spec.ts`, the
 updated `close-out.spec.ts`, the `/assessments` sweep entry) are written and type-checked
 but were not run locally (no e2e slot for this unit): CI is the authority, and the owed
-mutation check of flow 3 (build with `useSaveReport`'s `PUT` a no-op that resolves; the
-post-reload assertion must go red) is owed to CI too.
+mutation check of flow 3 was done by inspection, not by a run: its post-reload assertions
+(heading, Covered, Homework, Focus and passage values) read the server's `GET`, so a no-op
+`PUT` makes them fail. CI only runs the unmutated build, so the conductor should check
+that `report-form.spec.ts` appears in its log.
 
 One deviation from the plan: `useReportsDue` does not retry at all, as every other query in
 the feature, rather than retrying everything except a 403.
