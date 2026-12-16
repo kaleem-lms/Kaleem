@@ -180,3 +180,27 @@ Spec: `docs/superpowers/specs/2026-12-16-rch-mkt-about-curriculum-design.md`
   including that each `Course` name and description equals the visible `h2` and summary), and
   `e2e/about-subjects.spec.ts`. The four routes are in `e2e/routes.ts`, so lang/dir, axe with
   contrast, reflow at 320/360/430, the link crawl, the head set and the sitemap equality run on them.
+
+## Pricing
+
+Spec: `docs/superpowers/specs/2026-12-16-rch-mkt-pricing-design.md` (`rch-mkt-pricing`); ADR-0077.
+
+- **Source.** `marketing/src/data/pricing.ts` is the only place a price, currency, monthly lesson
+  quota, lesson length or cancellation notice lives. It is a hand-kept mirror of Stripe's Price, the
+  `SubscriptionPlan` row and two `scheduling` constants; nothing compares them automatically. The
+  page makes no API call (`plans/` stays behind login).
+- **Status gate.** `status: "placeholder"` (the shipped state: every amount is a placeholder
+  copying the backend dev fixture) shows a `role="note"` notice, adds the robots meta in every build,
+  leaves both pricing URLs out of the sitemap and emits no `Offer` JSON-LD. `final` removes all four.
+  Going final is three edits plus the `lb-dec-tax` wording (marketing `CLAUDE.md`, "Pricing").
+- **Pages.** `/pricing/` and `/ar/pricing/`: thin page files over `src/components/PricingPage.astro`,
+  which takes the data as a prop so the final state is unit-testable. Two plan cards (Individual and
+  Family: one price per family account, lessons per child), a "Get started" link to the app's
+  `/register`, and the list of built rules. "Pricing" is the third entry in the header `NAV` array, after About and Subjects.
+- **Formatting.** `src/lib/pricing.ts` (pure, no `import.meta.env`, so `e2e/` imports it):
+  `formatPrice` divides by the currency's own ISO exponent and throws on a currency `Intl` does not
+  know; `fill` formats every `{count}`, `{minutes}` and `{hours}` with `Intl.NumberFormat` and throws
+  on a missing value; `pluralForm` picks one of the six CLDR categories, which both catalogues carry.
+  One currency per plan in every language, because checkout charges one Price.
+- **Tests.** Unit tests render the real component for both locales and both states. The e2e computes
+  the expected text in Node (the build's own ICU), never in-page. The final state is unit-tested only.
