@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-16-rch-mkt-pricing-design.md
-status: draft
+status: approved
 ---
 
 **Repos.** marketing (branch `feat/rch-mkt-pricing`, worktree

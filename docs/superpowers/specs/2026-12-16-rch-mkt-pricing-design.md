@@ -2,7 +2,7 @@
 name: rch-mkt-pricing
 phase: v1 (Phase E, stream mkt)
 modules: [marketing]
-status: draft
+status: approved
 created: 2026-12-16
 closed: null
 ---
@@ -218,6 +218,12 @@ no "best" or "trusted by".
 however many children (`quantity: 1`), and the card says only "per month". If the owner means
 Family to be priced per child, that is a backend change for `lb-prod-stripe-config`, not this
 page.
+
+**Approved 2026-12-16.** The owner approved the spec and answered the check above: Family is one price
+per family account however many children (as built, `quantity: 1`), with lessons per child; the CTA
+is "Get started" to `/register`; the claims are shipped behaviour only; every amount stays a
+placeholder (status `placeholder`: noindex, a visible notice, no `Offer` JSON-LD) until the owner
+sets real prices.
 
 ## Module boundaries
 
