@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-17-inf-brand-dashboard-design.md
-status: draft
+status: done
 ---
 
 This plan does not repeat the shipped build (`2026-12-15-inf-brand-dashboard.md`). It covers
@@ -19,7 +19,7 @@ Before each step, check `git branch --show-current`.
 
 ## Steps
 
-1. [ ] **Local e2e stack (one slot, runbook section 2).** Copy
+1. [x] **Local e2e stack (one slot, runbook section 2).** Copy
    `_ops/e2e-adm-overview.sh` to `_ops/e2e-inf-brand-dashboard.sh` and change four things:
    - container prefix `ibd-e2e-*`;
    - ports API 8051 and APP 4251, which no other running script uses (check with `docker ps`);
@@ -31,7 +31,7 @@ Before each step, check `git branch --show-current`.
    seeds with `seed_e2e_all`, which includes the `student` the topbar flows sign in as. Use at most
    one slot at a time, because of the memory cap in the conductor crash-recovery note.
 
-2. [ ] **Positive control.** On the unmutated tree, run:
+2. [x] **Positive control.** On the unmutated tree, run:
 
    ```
    CI=1 E2E_APP_URL=http://app.kaleem.localhost:4251 pnpm exec playwright test e2e/wordmark.spec.ts e2e/manifest.spec.ts
@@ -40,7 +40,7 @@ Before each step, check `git branch --show-current`.
    It must pass 9 of 9: 5 wordmark flows and 4 manifest flows. If any fail here, stop and diagnose
    the stack first; a mutation result on a red baseline means nothing.
 
-3. [ ] **Mutation checks M-a to M-d (spec table).** For each one:
+3. [x] **Mutation checks M-a to M-d (spec table).** For each one:
    - edit the file;
    - run `pnpm build`. `dist/` is bind-mounted, so nginx needs no restart;
    - run the same two files;
@@ -51,7 +51,7 @@ Before each step, check `git branch --show-current`.
    copies `public/` into `dist/`, so delete the file from `public/` and rebuild. The nginx
    `=404`/fallback behaviour then decides the status, and the test reads status, type and bytes.
 
-4. [ ] **Only if a mutation stayed green: strengthen the test.** TDD in the dashboard worktree:
+4. [x] **Only if a mutation stayed green: strengthen the test.** (Not needed: all four went red.) TDD in the dashboard worktree:
    - Write the stronger assertion first, and show it red on the mutated build.
    - Revert the mutation and show it green.
    - Run the focused e2e again, then the full dashboard gate (`_tools/dashboard-gate.sh <wt>`).
@@ -61,7 +61,7 @@ Before each step, check `git branch --show-current`.
    inherited text colour happens to equal `primary-text` in a theme. The fix then is to set a
    different `color` on the mark's parent inside the test before reading `fill`.
 
-5. [ ] **Docs close-out (meta worktree, this branch).**
+5. [x] **Docs close-out (meta worktree, this branch).**
    - `CLAUDE.md` D3 row `dashboard` brand mark (inf-brand-dashboard): replace the sentence
      "**Written and type-checked but NOT run, and not mutation-checked, locally** ... owed to it."
      with the CI first run (meta PR #375, run 49638936268) and the four mutation results.
@@ -71,7 +71,7 @@ Before each step, check `git branch --show-current`.
    - One line in the week's journal.
    - Commit with explicit paths: `docs(brand): close inf-brand-dashboard with its e2e mutation checks`.
 
-6. [ ] **Tear down and hand back.**
+6. [x] **Tear down and hand back.**
    - Run `_ops/e2e-inf-brand-dashboard.sh down` and remove the detached backend worktree.
    - If step 4 committed, run the section 3 checks (`gitleaks-range.sh`, floor grep, clean tree).
    - Write a hand-back block. `needs: none`. If there was no dashboard commit, the conductor lands

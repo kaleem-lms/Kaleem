@@ -2,9 +2,9 @@
 name: inf-brand-dashboard (close-out)
 phase: v1 (wave 5, brand stream)
 modules: [design-system, shell]
-status: draft
+status: shipped
 created: 2026-12-17
-closed: null
+closed: 2026-12-17
 ---
 
 ## Goal
