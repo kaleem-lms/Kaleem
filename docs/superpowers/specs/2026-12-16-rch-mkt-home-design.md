@@ -164,7 +164,7 @@ e2e (`e2e/home.spec.ts`, Chromium, built site, both locales; D3 row: "CTAs, FAQ 
 in both locales"):
 1. **CTAs:** the primary link's `href` is `${PUBLIC_APP_URL}/register` (not followed: the app
    is not served here), its box is at least 44px tall; activating **See how it works** moves to
-   `#how` with the How it works heading in the viewport. A guard test fails if
+   `#how`, and the browser's `:target` is that section (null before the click: the heading is already on screen at the default viewport, so its position proves nothing). A guard test fails if
    `PUBLIC_APP_URL` is unset (as `brand.spec.ts` does for the site URL).
 2. **FAQ keyboard:** from the page top, Tab reaches each `<summary>` within a bounded number of
    presses; Enter opens it (answer visible, `open` set), Space closes it.

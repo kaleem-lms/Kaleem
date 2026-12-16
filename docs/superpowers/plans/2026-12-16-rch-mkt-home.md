@@ -45,8 +45,8 @@ full: `marketing-gate.sh <WT> <MW>`). No migrations, no dependency change, no fl
 4. [ ] **e2e: `e2e/home.spec.ts`** (new file; `routes.ts` untouched). For `/` and `/ar/`:
    - guard test: `process.env.PUBLIC_APP_URL` is set;
    - CTAs: the first link named `ctaPrimary` has `href` `${new URL(PUBLIC_APP_URL).origin}/register`
-     and a bounding box ≥ 44px tall; clicking `ctaSecondary` ends on `#how` and the How it works
-     heading is in the viewport (`toBeInViewport`);
+     and a bounding box ≥ 44px tall; clicking `ctaSecondary` ends on `#how` and `:target` resolves to
+     `how` (null before the click), then the How it works heading is in the viewport;
    - FAQ keyboard: focus `body`, press Tab up to 40 times collecting `document.activeElement`
      until every `summary` has been focused (fail naming the unreached one); on the first summary
      press Enter → its `details` has `open` and the answer is visible; press Space → closed;
