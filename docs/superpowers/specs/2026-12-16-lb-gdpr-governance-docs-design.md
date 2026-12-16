@@ -2,7 +2,7 @@
 name: lb-gdpr-governance-docs
 phase: v1 (wave 1, legal stream)
 modules: [docs/decisions]
-status: draft
+status: approved
 created: 2026-12-16
 closed: null
 ---

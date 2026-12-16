@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-16-lb-gdpr-governance-docs-design.md
-status: draft
+status: approved
 ---
 
 Worktree: `meta-lb-gdpr-governance-docs` on `feat/lb-gdpr-governance-docs`. Meta only: no
