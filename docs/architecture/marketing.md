@@ -26,6 +26,29 @@ own. Spec: `docs/superpowers/specs/2026-11-22-rch-mkt-foundation-design.md`.
 - Arabic text uses IBM Plex Sans Arabic (`@fontsource`, 400 and 600), applied only under
   `[dir="rtl"]`. The faces are unicode-range subset, so the English home downloads none.
 
+## Home page
+
+`src/components/HomePage.astro` (`rch-mkt-home`; spec `docs/superpowers/specs/2026-12-16-rch-mkt-home-design.md`),
+rendered by `pages/index.astro` and `pages/ar/index.astro`. Six sections in `<main>`: the hero (the
+`<h1>` stays the locale's lockup, named by the brand; the headline is the lead paragraph under it),
+How it works (`#how`, an ordered list of four steps), For parents, Questions (`#faq`, six native
+`<details>`/`<summary>` items, closed by default, no script), a Teach with kaleem band and a closing
+call to action. The primary call to action is "Get started", a link to `appUrl("/register")` (the
+dashboard's registration; there is no trial). The teacher band links to `appUrl("/apply")`. Both
+come from `PUBLIC_APP_URL` and are named once in the component. The section and FAQ order are
+`as const` key lists typed against the catalogue; the text is the `home` block of `en.ts`/`ar.ts`
+only, so an owner's copy edit touches those two files and nothing else.
+
+**The claims rule.** Every claim on the page is a row of the spec's claims table, each pointing at
+shipped behaviour (for example: a parent never enters the lesson, `scheduling/rooms.py`
+`is_participant`; the 24-hour cancellation window, `scheduling/booking.py` `CANCELLATION_NOTICE`).
+No testimonial, statistic, count, credential, partnership, outcome claim, price or sacred text.
+A unit test fails on any digit in the `home` copy, which is how a number cannot slip in during a
+copy edit; a claim that is added must first add its row. When the behaviour behind a row changes
+(the cancellation window, the lesson allowance), the copy goes stale silently, so the unit that
+changes the behaviour updates the copy. Headings use the display face for English only (Fraunces
+has no Arabic glyphs).
+
 ## The locale cookie
 
 `kaleem_locale=ar`, the only cookie the site writes. A tap on the language switch writes it
@@ -120,3 +143,64 @@ The scaffold ships no published post.
   `.astro` file stands in for a post body; MDX itself is compiled by the real integration in
   `tests/mdx.test.ts`). The e2e (`e2e/blog.spec.ts`) proves a draft is never built and the empty
   blog is `noindex` in both `PUBLIC_INDEXING` modes; a published post is not exercised in a built site.
+
+## Content pages: About and Subjects
+
+Spec: `docs/superpowers/specs/2026-12-16-rch-mkt-about-curriculum-design.md`
+(`rch-mkt-about-curriculum`).
+
+- **Pages.** `/about/` and `/subjects/`, each with an `/ar/` twin: one thin page file per locale
+  around `AboutPage.astro` / `SubjectsPage.astro`, which take `locale` and pass the locale-free
+  `path` to `Layout`. The page is called Subjects, not Curriculum: kaleem has no fixed syllabus, each
+  teacher builds their own courses. The Subjects page has one `<section id="<slug>">` per subject
+  (`quran`, `tafsir`, `arabic`, from `src/lib/subjects.ts`, the backend seed's order).
+- **Copy lives in the catalogues** (`about.*`, `subjects.*`, `shell.nav.*` in `en.ts` / `ar.ts`),
+  with lists as objects of fixed keys so the key-parity test covers them. The Subjects list is
+  written, not fetched (the site makes no API calls), so **a subject added later in the admin needs
+  a `SUBJECT_SLUGS` entry and `subjects.items.<slug>` in both catalogues**. The Arabic is a draft
+  until `hg-arabic-review`.
+- **What the copy may claim** is the "What the copy may claim" table in the spec: shipped
+  behaviour only (`rch-d-claims-proof`). `tests/claims.test.ts` refuses any digit and the words
+  group, trial, certificate, ijazah and guarantee (and their Arabic drafts) anywhere in the two
+  blocks. A unit that ships one of those widens the spec table and that list together. The
+  teacher's after-lesson report is deliberately not mentioned until teachers can write one
+  (`asm-teacher-report-ui`).
+- **Header navigation.** `Layout.astro` has one `NAV` array (`{ path, key }`) rendered as a
+  `<nav aria-label>` named from `shell.nav.label`; the link to the current page carries
+  `aria-current="page"` (and an underline, so the state is not colour alone). A page unit adds one
+  line to `NAV` and one string per catalogue. There is a single nav; do not add a second.
+- **JSON-LD** (`src/lib/seo.ts`): `aboutStructuredData` (an `Organization` with an `@id`, and an
+  `AboutPage` pointing at it) and `subjectsStructuredData` (the same `Organization` and one `Course`
+  per subject, `url` = the page's canonical URL plus `#<slug>`, `provider` = the organization). Name
+  and description are the strings the page shows, so a copy edit changes both; no offer, price,
+  instance, level or teaching language. `homeStructuredData` is unchanged. Rendered as a data block
+  through `Layout`'s `structuredData` prop, so the CSP needs no allowance.
+- **Register link.** Both pages end with a link to `appUrl("/register")`.
+- **Tests.** `claims`, `seo`, `layout`, `about`, `subjects` unit tests (through Astro's container,
+  including that each `Course` name and description equals the visible `h2` and summary), and
+  `e2e/about-subjects.spec.ts`. The four routes are in `e2e/routes.ts`, so lang/dir, axe with
+  contrast, reflow at 320/360/430, the link crawl, the head set and the sitemap equality run on them.
+
+## Pricing
+
+Spec: `docs/superpowers/specs/2026-12-16-rch-mkt-pricing-design.md` (`rch-mkt-pricing`); ADR-0077.
+
+- **Source.** `marketing/src/data/pricing.ts` is the only place a price, currency, monthly lesson
+  quota, lesson length or cancellation notice lives. It is a hand-kept mirror of Stripe's Price, the
+  `SubscriptionPlan` row and two `scheduling` constants; nothing compares them automatically. The
+  page makes no API call (`plans/` stays behind login).
+- **Status gate.** `status: "placeholder"` (the shipped state: every amount is a placeholder
+  copying the backend dev fixture) shows a `role="note"` notice, adds the robots meta in every build,
+  leaves both pricing URLs out of the sitemap and emits no `Offer` JSON-LD. `final` removes all four.
+  Going final is three edits plus the `lb-dec-tax` wording (marketing `CLAUDE.md`, "Pricing").
+- **Pages.** `/pricing/` and `/ar/pricing/`: thin page files over `src/components/PricingPage.astro`,
+  which takes the data as a prop so the final state is unit-testable. Two plan cards (Individual and
+  Family: one price per family account, lessons per child), a "Get started" link to the app's
+  `/register`, and the list of built rules. "Pricing" is the third entry in the header `NAV` array, after About and Subjects.
+- **Formatting.** `src/lib/pricing.ts` (pure, no `import.meta.env`, so `e2e/` imports it):
+  `formatPrice` divides by the currency's own ISO exponent and throws on a currency `Intl` does not
+  know; `fill` formats every `{count}`, `{minutes}` and `{hours}` with `Intl.NumberFormat` and throws
+  on a missing value; `pluralForm` picks one of the six CLDR categories, which both catalogues carry.
+  One currency per plan in every language, because checkout charges one Price.
+- **Tests.** Unit tests render the real component for both locales and both states. The e2e computes
+  the expected text in Node (the build's own ICU), never in-page. The final state is unit-tested only.
