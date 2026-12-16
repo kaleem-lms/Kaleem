@@ -1,11 +1,12 @@
 # engagement — architecture
 
 Points for the lessons a student actually had, a level computed from them, a weekly
-streak, and an opt-in leaderboard on top. Badges and the dashboard card are later units
-(`eng-badges`, `eng-dashboard-ui`) and build on this.
+streak, an opt-in leaderboard and auto-awarded badges on top. The dashboard card and the
+achievements page are a later unit (`eng-dashboard-ui`) and build on this.
 
 Specs: `docs/superpowers/specs/2026-11-22-eng-points-levels-design.md`,
-`docs/superpowers/specs/2026-11-22-eng-streaks-design.md` · ADR-0063 (the event bus) ·
+`docs/superpowers/specs/2026-11-22-eng-streaks-design.md`,
+`docs/superpowers/specs/2026-12-16-eng-badges-design.md` · ADR-0063 (the event bus) ·
 ADR-0048 (export and erase hooks).
 
 ## Data model
@@ -209,3 +210,82 @@ Retention is the account's lifetime. The privacy-notice and DPIA text is owed
 **Nothing else changed.** No events published or subscribed, no Celery task, no beat slot, no
 import contract. The migration (`0004_leaderboardmembership`) only adds a table, so the old
 release never reads it and it is safe in the blue-green window.
+
+## Badges (`eng-badges`)
+
+Spec: `docs/superpowers/specs/2026-12-16-eng-badges-design.md`. Badges are earned once and
+kept. Each has a threshold on the student's own record; nothing compares one student with
+another and badges never appear on the leaderboard. Code in `kaleem/engagement/badges.py`.
+
+```mermaid
+erDiagram
+    User ||--o{ BadgeAward : "earns"
+```
+
+- **The catalogue is a data file, not a table.** `kaleem/engagement/badge_catalog.json` is
+  an array of `{id, criterion, target, name: {en, ar}, description: {en, ar}}`; the array
+  order is the display order. It is loaded and validated once at import
+  (`badges.load_catalog`): a duplicate or malformed id (`[a-z][a-z0-9_]*`, at most 64), an
+  unknown criterion, a target that is not a positive integer, an empty name or description
+  and an Arabic string with no Arabic script each raise `ImproperlyConfigured` naming the
+  id. A `level` target is checked against the seeded levels in a test
+  (`test_level_targets_exist`), because the level table is data and cannot be read at
+  import. Changing the catalogue is editing one file and opening a PR. The roadmap's "badges
+  defined via Django admin" is superseded by `dec-admin-surface`.
+- **Three criteria**, each `value >= target`, all read from engagement's own records:
+  `lessons_delivered` (a count of `PointsEntry` rows with reason `lesson_delivered`),
+  `longest_streak_weeks` (`get_streak(...).longest_weeks`, the best run, so a broken streak
+  never takes a badge back) and `level` (the level number; 0 on an empty level table, so no
+  level badge is awarded). Twelve badges ship: `first_lesson` and `lessons_5/10/25/50/100`,
+  `streak_2/4/8/12`, `level_3`, `level_10`. The two course-lesson badges come with
+  `eng-more-sources`.
+- **The streak rule the descriptions state** (`streaks.compute`): a week with a delivered
+  lesson counts; a finished week where every lesson was missed ends the run; a week with no
+  lesson fact (a holiday, a teacher cancellation) is skipped.
+- **BadgeAward** — `student` (FK, `CASCADE`), `badge_id` (char 64, a catalogue key checked in
+  Python), `awarded_at`, `created_at`. **Unique on `(student, badge_id)`**, which also serves
+  reads by student. `awarded_at` is when kaleem awarded the badge: the close-out's processing
+  time, or the backfill's run time for older lessons.
+- **Ids are never renamed.** A renamed id is a removed badge plus a new one. A badge removed
+  from the file keeps its awards in the table (they are the student's data and the export
+  lists them) but reads leave them out. Raising a target keeps existing awards. Nothing in
+  the code deletes an award except erasure.
+- **Evaluation** is `badges.evaluate(student_id, *, now)`, internal like `award_points`. It
+  reads the three criteria, then makes one `bulk_create(..., ignore_conflicts=True)` for the
+  badges reached and not held, so two workers racing for one student cannot duplicate an
+  award or raise. It is called at the end of `on_session_completed` (after the ledger line)
+  and of `on_session_completed_streak` (after a `held` fact, and only when the student
+  exists), in the handler's own transaction. The bus orders nothing, but each handler
+  commits on its own, so whichever runs second sees both writes. A miss and a cancellation
+  evaluate nothing. A raise from evaluation is not caught: it rolls back that handler's
+  write and its `HandledEvent` pair and the bus retries. No new subscription, task or beat
+  slot, and no notification.
+- **Backfill:** `manage.py award_badges` evaluates every student with a points line or a
+  streak fact, each in its own transaction, and prints `evaluated N students, awarded M
+  badges`. Run it once after the first deploy, and again when the catalogue gains a badge. A
+  second run awards nothing. It reads only the ledger and the streak facts, which erasure
+  deletes, so it cannot rebuild an erased person's awards.
+
+| Public call (`services.py`) | What it does |
+| --- | --- |
+| `get_badges(user_id, *, now=None)` | `list[BadgeState]` (a frozen dataclass): `id`, `name`, `description` (the active language), `earned_at` (None if not earned), `current` (capped at `target`; an earned badge reads full) and `target`. Every catalogue badge, in file order. |
+
+`GET /api/v1/engagement/badges/` (session auth, read only) returns `{"badges": [{id, name,
+description, earned_at, progress: {current, target}}]}`. `name` and `description` are Arabic
+when the request's language is Arabic. A caller with no student profile gets 403
+`permission_denied` (the new msgid "view badges without a student profile" has an Arabic
+draft). There is no way to name another user; the parent's view is `eng-dashboard-ui`'s.
+
+**Personal data.** Hook pair `engagement.badges` over `engagement.BadgeAward`. Export: each
+row as `{badge, awarded_at}`, including an id the catalogue no longer lists, no row ids.
+Erase: deletes the person's rows, idempotent. Retention is the account's lifetime. The
+student sees their badges; a linked parent will (`eng-dashboard-ui`); teachers, other
+students and staff screens never do.
+
+**Deploy.** The migration (`0005_badgeaward`) only adds a table, so the old release never
+reads it and it is safe in the blue-green window. During the window the old colour's
+workers handle events without evaluating; the post-deploy `award_badges` run, or the next
+delivered lesson, catches up.
+
+**Owed.** `hg-arabic-review` for every Arabic name and description in the catalogue and the
+new 403 msgid (drafts, deferred to the final pass).
