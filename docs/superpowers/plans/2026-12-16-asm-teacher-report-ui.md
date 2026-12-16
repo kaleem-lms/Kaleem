@@ -163,3 +163,33 @@ There are no migrations and no dependency changes.
   CI's e2e job runs `report-form.spec.ts` (its name appears in the run log), the updated
   `close-out.spec.ts`, and the sweeps with the new route entry. After deploy, the conductor
   runs the staging click-through.
+
+## Build notes (2026-12-16)
+
+All ten steps done on `dashboard` branch `feat/asm-teacher-report-ui`; dashboard only, no
+backend or dependency change, `routeTree.gen.ts` unchanged.
+
+Mutation checks (each reverted, the named test red, then restored):
+
+| Reverted | Red |
+| --- | --- |
+| `covered: text.min(1)` to `text` | `reportFormSchema > requires Covered, after trimming` and 4 more (schema and form) |
+| drop the ayah-count refine | `refuses an ayah past the end of the surah: 1:8 against 1:7` |
+| drop the `["sessions"]` invalidation | `useSaveReport > refreshes Reports due, Home's list and the student's reports` |
+| drop the 409 refetch | `useSaveReport > asks the server again for the view after a 409` |
+| navigate unconditionally | `CloseOutControl > opening the report form > does not go anywhere after Student absent` |
+| page renders the form on `may_write` alone | `ReportDetailPage > gives a teacher who may edit the form, filled in` |
+| form not kept after a 409 | `ReportDetailPage > keeps the form up, read-only, when a save is refused because the window closed` |
+| passage sent as strings | `toPayload > sends the passage as whole numbers, not strings` |
+| `PUT` replaced by a no-op | `assessmentApi, the teacher's side > saves a report with a PUT` |
+| `REFINE_KEYS` without the two new keys | `zod.test > a refine naming a passage key reads it` (en and ar) |
+
+Not mutation-checked: `useReportsDue` has `retry: false` (it has its own "Try again"), so
+its 403 test cannot go red from a retry change. The e2e flows (`report-form.spec.ts`, the
+updated `close-out.spec.ts`, the `/assessments` sweep entry) are written and type-checked
+but were not run locally (no e2e slot for this unit): CI is the authority, and the owed
+mutation check of flow 3 (build with `useSaveReport`'s `PUT` a no-op that resolves; the
+post-reload assertion must go red) is owed to CI too.
+
+One deviation from the plan: `useReportsDue` does not retry at all, as every other query in
+the feature, rather than retrying everything except a 403.
