@@ -18,7 +18,7 @@ users with `engagement/tests/conftest.py`, publish through
 
 ## Steps
 
-1. [ ] **Catalogue file and loader.** Pure code, no database.
+1. [x] **Catalogue file and loader.** Pure code, no database.
    - Tests first, in `engagement/tests/test_badge_catalog.py`:
      - `test_shipped_catalogue_ids_in_order`: the shipped file's ids equal the spec's rows
        1 to 12, in order.
@@ -41,7 +41,7 @@ users with `engagement/tests/conftest.py`, publish through
      - Confirm the Dockerfile copies the JSON into the image. The Dockerfile copies the
        whole tree, so a grep is enough.
 
-2. [ ] **Model and migration.**
+2. [x] **Model and migration.**
    - Test first, in `engagement/tests/test_models.py`:
      `test_badge_award_unique_per_student` (IntegrityError when the service is bypassed).
    - Code:
@@ -50,7 +50,7 @@ users with `engagement/tests/conftest.py`, publish through
    - Expected: the personal-data coverage guard
      (`tests/test_personal_data_hooks_cover_every_model.py`) fails until step 6.
 
-3. [ ] **Rules: `evaluate`.**
+3. [x] **Rules: `evaluate`.**
    - Tests first, in `engagement/tests/test_badges.py`:
      - `test_lessons_10_boundary` (9 lessons: no award; 10 lessons: award).
      - `test_streak_boundary` and `test_level_boundary`.
@@ -67,7 +67,7 @@ users with `engagement/tests/conftest.py`, publish through
      were newly reached and not already held, read back after the insert.
    - A `_criteria(student_id, now) -> dict[str, int]` helper is shared with step 5.
 
-4. [ ] **Handler wiring.**
+4. [x] **Handler wiring.**
    - Tests first, in `engagement/tests/test_handlers.py`:
      - `test_held_awards_first_lesson_points_handler_alone` and
        `test_held_awards_first_lesson_streak_handler_alone`, each through
@@ -84,7 +84,7 @@ users with `engagement/tests/conftest.py`, publish through
    - **Mutation:** remove the call in each handler in turn. The matching single-handler
      test goes red. Remove both and the wiring test goes red.
 
-5. [ ] **Service and endpoint.**
+5. [x] **Service and endpoint.**
    - Tests first, in `engagement/tests/test_badges_api.py`:
      - `test_student_gets_full_catalogue_in_order`.
      - `test_earned_at_and_capped_progress`.
@@ -101,7 +101,7 @@ users with `engagement/tests/conftest.py`, publish through
      - The 403 msgid with its Arabic draft in `engagement/locale/ar/LC_MESSAGES/django.po`.
    - **Mutation:** hard-code `"en"` and the Arabic test goes red.
 
-6. [ ] **Personal data.**
+6. [x] **Personal data.**
    - Tests first, in `engagement/tests/test_personal_data_badges.py`:
      - `test_export_shape` (with a removed id present, and no row ids).
      - `test_erase_idempotent`.
@@ -109,7 +109,7 @@ users with `engagement/tests/conftest.py`, publish through
      `engagement.badges` over `["engagement.BadgeAward"]`. The coverage guard goes green
      again.
 
-7. [ ] **Backfill command.**
+7. [x] **Backfill command.**
    - Tests first, in `engagement/tests/test_award_badges_command.py`:
      - `test_awards_from_existing_rows`.
      - `test_second_run_awards_nothing` (asserts the printed counts).
@@ -118,14 +118,14 @@ users with `engagement/tests/conftest.py`, publish through
      found in `PointsEntry` and `StreakLesson`, each student in its own transaction, and
      prints `evaluated N students, awarded M badges`.
 
-8. [ ] **Docs** (meta worktree):
+8. [x] **Docs** (meta worktree):
    - `docs/architecture/engagement.md` gets a Badges section: the catalogue file and its
      rules (ids are never renamed; a removed id is hidden but kept), the data model, the
      endpoint, the personal data, and the backfill.
    - The `CLAUDE.md` D3 table gets the row `engagement — badges | ❌ by design`, naming
      the wiring test and pointing to `eng-dashboard-ui` for the flow.
 
-9. [ ] **Full gate and hand-back.**
+9. [x] **Full gate and hand-back.**
    - Run `_tools/backend-gate.sh "${WT}"`: migrate, makemigrations check, pytest with
      coverage at the floor, ruff, format and lint-imports. Never edit the floor.
    - Merge `origin/main` (never rebase) right before hand-back.
@@ -161,3 +161,17 @@ users with `engagement/tests/conftest.py`, publish through
 - e2e: none in this unit (spec, Test plan). The flow belongs to `eng-dashboard-ui`.
 - Time budget: no e2e time is added. The gate time grows by the new tests only, about 60
   tests.
+
+## Deviations from the plan as built
+
+- `load_catalog(path, *, level_numbers=None)` takes the seeded level numbers as an
+  argument. The shipped file is checked against the real table by
+  `test_level_targets_exist`; the crafted `level` 11 refusal passes the numbers in.
+- The wording fix at approval: the streak descriptions state the actual rule, and the
+  `level_10` description says "the highest level" because "top" is on the deny list.
+- `leaderboard`'s serializer guard (`test_a_field_named_for_a_person_is_refused_by_the_serializers`)
+  bans the field names `id` and `name`; it now skips the two badge serializers, which carry a
+  catalogue badge's id and name, never a person's.
+- The streak handler's evaluation is tested with an earlier held week (so a 2-week run
+  forms) because the streak handler alone writes no ledger line.
+- The CLAUDE.md D3 row is returned to the conductor rather than edited here.

@@ -162,7 +162,9 @@ User 1──* BadgeAward
   "ar"}}`. The array order is the display order. The loader refuses a duplicate or
   malformed id (`[a-z][a-z0-9_]*`, at most 64 characters), an unknown criterion, a target
   that is not a positive integer, an empty name or description, an Arabic string with no
-  Arabic script, and a `level` target that is not a seeded level.
+  Arabic script, and (when given the seeded level numbers) a `level` target that is not
+  a seeded level. The level table is data and cannot be read at import, so the shipped
+  file is checked against the real table in a test, not by the import-time loader.
 
 **Personal data (ADR-0023).**
 
