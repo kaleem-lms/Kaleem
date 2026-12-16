@@ -177,16 +177,47 @@ One hook pair, `assessment.records`, registered from `AssessmentConfig.ready()`
 ignored, and a mirror for each of `identity.models` and `scheduling.models`. Tests are
 exempted from the two mirrors because they build users and lessons directly. No new events.
 
+## Frontend (dashboard)
+
+`dashboard/src/features/assessment/`. No backend change came with the teacher's screen
+(asm-teacher-report-ui): it consumes `GET`/`PUT assessment/sessions/<id>/report/` and
+`GET assessment/reports-due/` as shipped.
+
+- **The form** (`components/ReportForm.tsx`) edits schema v1. `reportFormSchema` in
+  `schemas.ts` mirrors `content.py` (Covered required after trimming, 2,000 characters,
+  the seven focus slugs, a passage that is all blank or whole and inside the surah) against
+  `quran.ts`, a copy of `quran.py`'s 114 ayah counts. It checks what the form holds as
+  strings; `toPayload` sends whole numbers and leaves out a blank optional field and an empty
+  passage, because the server is strict and refuses `null` and a number as a string. The
+  server stays the authority: its 400 lands under the field it names.
+- **When the form shows** is the server's decision only. `ReportDetailPage` renders the form
+  when the view's `may_write` or `may_edit` is true and the read-only `ReportDetail`
+  otherwise; the client never works the 7-day window out. A save refused with 409 (the
+  window closed under an open form) refetches the view, and the form stays up read-only with
+  the server's sentence; a 403 or 404 takes it away for the unavailable state.
+- **Reports due** (`components/ReportsDueSection.tsx`) is the teacher's list on
+  `/assessments`, above the reports list for someone who is also a student or a parent. Its
+  query key sits under booking's `["sessions"]`, so a close-out and a save both refresh it
+  with no change to booking, and Home's "Needs a report" rows carry the same write link.
+- **Close-out hands off to the form.** Booking's `CloseOutControl` navigates to
+  `/assessments/reports/<id>` after a confirmed **Delivered** (never after **Student
+  absent**, which cannot have a report), by path only: booking imports nothing from
+  assessment.
+- **Data kept on the device:** none. An unsent draft lives in the component's memory and is
+  dropped on leaving; it is never written to storage (ADR-0023).
+- **The rating of the student** is not on this form. It is a `Rating` row with no route yet,
+  and asm-ratings adds its star control here with the endpoint.
+
 ## Not here yet
 
-The rating endpoint; the teacher's screen (asm-teacher-report-ui); notices and reminders (asm-report-notices); hiding a rating and staff correction of a report
-(asm-admin-oversight); parent ratings
-(`asm-d-parent-rating`, asm-ratings); a progress snapshot. There is no e2e flow for this
-unit's write behaviour: the contract flow ("a filed report persists and leaves Reports due") lands
-with asm-teacher-report-ui. The reading side has a screen since asm-report-views: the
-dashboard's `/assessments` (a student's own list, a parent's per-child list with the
-choice in `?student=`) and `/assessments/reports/<sessionId>`, read only, covered by
-`e2e/report-views.spec.ts`.
+The rating endpoint and the teacher's rating of the student on the form (asm-ratings); notices
+and reminders (asm-report-notices); hiding a rating and staff correction of a report
+(asm-admin-oversight); parent ratings (`asm-d-parent-rating`, asm-ratings); a progress
+snapshot; a teacher's list of reports already filed (a filed report is reachable to edit only
+by its URL until its window closes). The write contract flow ("a filed report persists and
+leaves Reports due") is `dashboard/e2e/report-form.spec.ts`; the reading side is
+`/assessments` (a student's own list, a parent's per-child list with the choice in
+`?student=`) and `/assessments/reports/<sessionId>`, covered by `e2e/report-views.spec.ts`.
 
 ## E2E fixture
 
