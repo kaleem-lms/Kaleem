@@ -26,6 +26,29 @@ own. Spec: `docs/superpowers/specs/2026-11-22-rch-mkt-foundation-design.md`.
 - Arabic text uses IBM Plex Sans Arabic (`@fontsource`, 400 and 600), applied only under
   `[dir="rtl"]`. The faces are unicode-range subset, so the English home downloads none.
 
+## Home page
+
+`src/components/HomePage.astro` (`rch-mkt-home`; spec `docs/superpowers/specs/2026-12-16-rch-mkt-home-design.md`),
+rendered by `pages/index.astro` and `pages/ar/index.astro`. Six sections in `<main>`: the hero (the
+`<h1>` stays the locale's lockup, named by the brand; the headline is the lead paragraph under it),
+How it works (`#how`, an ordered list of four steps), For parents, Questions (`#faq`, six native
+`<details>`/`<summary>` items, closed by default, no script), a Teach with kaleem band and a closing
+call to action. The primary call to action is "Get started", a link to `appUrl("/register")` (the
+dashboard's registration; there is no trial). The teacher band links to `appUrl("/apply")`. Both
+come from `PUBLIC_APP_URL` and are named once in the component. The section and FAQ order are
+`as const` key lists typed against the catalogue; the text is the `home` block of `en.ts`/`ar.ts`
+only, so an owner's copy edit touches those two files and nothing else.
+
+**The claims rule.** Every claim on the page is a row of the spec's claims table, each pointing at
+shipped behaviour (for example: a parent never enters the lesson, `scheduling/rooms.py`
+`is_participant`; the 24-hour cancellation window, `scheduling/booking.py` `CANCELLATION_NOTICE`).
+No testimonial, statistic, count, credential, partnership, outcome claim, price or sacred text.
+A unit test fails on any digit in the `home` copy, which is how a number cannot slip in during a
+copy edit; a claim that is added must first add its row. When the behaviour behind a row changes
+(the cancellation window, the lesson allowance), the copy goes stale silently, so the unit that
+changes the behaviour updates the copy. Headings use the display face for English only (Fraunces
+has no Arabic glyphs).
+
 ## The locale cookie
 
 `kaleem_locale=ar`, the only cookie the site writes. A tap on the language switch writes it
