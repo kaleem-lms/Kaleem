@@ -120,3 +120,40 @@ The scaffold ships no published post.
   `.astro` file stands in for a post body; MDX itself is compiled by the real integration in
   `tests/mdx.test.ts`). The e2e (`e2e/blog.spec.ts`) proves a draft is never built and the empty
   blog is `noindex` in both `PUBLIC_INDEXING` modes; a published post is not exercised in a built site.
+
+## Content pages: About and Subjects
+
+Spec: `docs/superpowers/specs/2026-12-16-rch-mkt-about-curriculum-design.md`
+(`rch-mkt-about-curriculum`).
+
+- **Pages.** `/about/` and `/subjects/`, each with an `/ar/` twin: one thin page file per locale
+  around `AboutPage.astro` / `SubjectsPage.astro`, which take `locale` and pass the locale-free
+  `path` to `Layout`. The page is called Subjects, not Curriculum: kaleem has no fixed syllabus, each
+  teacher builds their own courses. The Subjects page has one `<section id="<slug>">` per subject
+  (`quran`, `tafsir`, `arabic`, from `src/lib/subjects.ts`, the backend seed's order).
+- **Copy lives in the catalogues** (`about.*`, `subjects.*`, `shell.nav.*` in `en.ts` / `ar.ts`),
+  with lists as objects of fixed keys so the key-parity test covers them. The Subjects list is
+  written, not fetched (the site makes no API calls), so **a subject added later in the admin needs
+  a `SUBJECT_SLUGS` entry and `subjects.items.<slug>` in both catalogues**. The Arabic is a draft
+  until `hg-arabic-review`.
+- **What the copy may claim** is the "What the copy may claim" table in the spec: shipped
+  behaviour only (`rch-d-claims-proof`). `tests/claims.test.ts` refuses any digit and the words
+  group, trial, certificate, ijazah and guarantee (and their Arabic drafts) anywhere in the two
+  blocks. A unit that ships one of those widens the spec table and that list together. The
+  teacher's after-lesson report is deliberately not mentioned until teachers can write one
+  (`asm-teacher-report-ui`).
+- **Header navigation.** `Layout.astro` has one `NAV` array (`{ path, key }`) rendered as a
+  `<nav aria-label>` named from `shell.nav.label`; the link to the current page carries
+  `aria-current="page"` (and an underline, so the state is not colour alone). A page unit adds one
+  line to `NAV` and one string per catalogue. There is a single nav; do not add a second.
+- **JSON-LD** (`src/lib/seo.ts`): `aboutStructuredData` (an `Organization` with an `@id`, and an
+  `AboutPage` pointing at it) and `subjectsStructuredData` (the same `Organization` and one `Course`
+  per subject, `url` = the page's canonical URL plus `#<slug>`, `provider` = the organization). Name
+  and description are the strings the page shows, so a copy edit changes both; no offer, price,
+  instance, level or teaching language. `homeStructuredData` is unchanged. Rendered as a data block
+  through `Layout`'s `structuredData` prop, so the CSP needs no allowance.
+- **Register link.** Both pages end with a link to `appUrl("/register")`.
+- **Tests.** `claims`, `seo`, `layout`, `about`, `subjects` unit tests (through Astro's container,
+  including that each `Course` name and description equals the visible `h2` and summary), and
+  `e2e/about-subjects.spec.ts`. The four routes are in `e2e/routes.ts`, so lang/dir, axe with
+  contrast, reflow at 320/360/430, the link crawl, the head set and the sitemap equality run on them.
