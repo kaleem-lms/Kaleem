@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-16-asm-teacher-report-ui-design.md
-status: draft
+status: approved
 ---
 
 This unit touches the dashboard only. The worktree is

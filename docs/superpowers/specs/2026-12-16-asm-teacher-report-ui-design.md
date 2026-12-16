@@ -2,9 +2,10 @@
 name: asm-teacher-report-ui
 phase: v1 (wave 4, assessment stream; roadmap B4)
 modules: [assessment (dashboard), scheduling (dashboard close-out control)]
-status: draft
+status: approved
 created: 2026-12-16
 closed: null
+approved: 2026-12-16 (owner; the rating of the student moves to asm-ratings)
 ---
 
 ## Goal
