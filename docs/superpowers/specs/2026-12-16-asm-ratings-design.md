@@ -163,6 +163,12 @@ Count and mean are unchanged.
 - **API** (`src/features/assessment/api.ts`, `queries.ts`, `schemas.ts`): `lessonsToRate`,
   `rateSession` and `ratingSummary`. A save invalidates that student's `lessonsToRate`
   query.
+- **The teacher's rating of the student** (moved here from asm-teacher-report-ui, which
+  approved that hand-over on 2026-12-16): `ReportForm` gains five optional stars,
+  `RatingInput` labelled "Your rating of {name}", with "Optional. Only kaleem staff see it."
+  Saving sends the report first and then `PUT sessions/<id>/rating/` with the stars and no
+  comment, and only when a star was chosen. If only the rating fails the form says the
+  report was saved. It adds no route: the PUT already accepts the teacher.
 - **Copy:** the `assessment` namespace, en and ar. The Arabic is a draft until
   `hg-arabic-review`.
 - Done means built, deployed to staging, and clicked through with the `pool.asm-ratings.*`
@@ -177,8 +183,8 @@ Count and mean are unchanged.
 
 ## Out of scope
 
-- The teacher's rate-the-student control (asm-teacher-report-ui, which uses this unit's PUT
-  route).
+- A teacher reading back their own rating of a student (no route returns it), and any
+  staff view of it.
 - Staff views, hiding a rating and rating distributions (asm-admin-oversight).
 - A "rate your session" notice or reminder.
 - Showing ratings on profiles, and ranking or matching by rating.

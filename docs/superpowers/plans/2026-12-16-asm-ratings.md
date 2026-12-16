@@ -12,7 +12,7 @@ session, so the steps below stand as written.
 
 ### Backend (`backend-asm-ratings`)
 
-1. [ ] **Migration 0002.**
+1. [x] **Migration 0002.**
    - Tests first, in `kaleem/assessment/tests/test_migration_0002.py` (the precedent is
      `scheduling/tests/test_migration_0009.py`, `MigrationExecutor`):
      - a student-to-teacher row gets `student = rater`;
@@ -21,7 +21,7 @@ session, so the steps below stand as written.
    - Then add `Rating.student` (nullable, CASCADE, `related_name="+"`), the `RunPython`
      backfill (a no-op reverse) and `UniqueConstraint(session, direction)`.
    - Check that `makemigrations --check` is clean.
-2. [ ] **Write rule.**
+2. [x] **Write rule.**
    - Tests first, in `tests/test_ratings_write.py`:
      - each refusal in order: 404, then 403 for a stranger, an unrelated parent and another
        teacher, then each 409 (cancelled, not started, window passed, `scheduled`,
@@ -38,7 +38,7 @@ session, so the steps below stand as written.
      `student`, take `now=`, and add the `RatingInfo` dataclass.
    - Update `test_personal_data.py` and `test_services_write.py` for the held-and-window
      precondition: their lessons must be closed out as `held`.
-3. [ ] **Threshold by student.**
+3. [x] **Threshold by student.**
    - Tests first, in `tests/test_rating_summary.py`:
      - a child plus their parent rating different sessions gives `None` with one other
        student, because that is 2 students, not 3;
@@ -46,7 +46,7 @@ session, so the steps below stand as written.
      - hidden ratings and teacher-to-student ratings are excluded.
    - Then `Count("student", distinct=True)`.
    - **Mutation-check:** revert to `rater`. The child-plus-parent test must go red.
-4. [ ] **`lessons_to_rate(viewer, student_id, *, now)`.**
+4. [x] **`lessons_to_rate(viewer, student_id, *, now)`.**
    - Tests first, in `tests/test_lessons_to_rate.py`:
      - the student's own held lessons inside the window come newest first; `scheduled`,
        `student_absent`, cancelled lessons and lessons past the window are left out;
@@ -58,7 +58,7 @@ session, so the steps below stand as written.
      - the query count is the same at 1 and 5 rows (`django_assert_num_queries`).
    - Then the service, which uses `sessions_between` with role `student` or `parent`,
      filtered to `student_id`, and one ratings query.
-5. [ ] **Routes.**
+5. [x] **Routes.**
    - Tests first, in `tests/test_api_ratings.py`, with `APIClient(enforce_csrf_checks=True)`
      for the PUT:
      - the shape of all three routes;
@@ -69,26 +69,26 @@ session, so the steps below stand as written.
      - the Arabic `subject_name` (the `pgettext` precedent).
    - Then the views and serializers, and register the routes in `api/urls.py`. The
      versioning test must stay green.
-6. [ ] **Erase hook.**
+6. [x] **Erase hook.**
    - Test first: the student's erasure deletes the parent's rating of their session.
    - Then add `Rating.objects.filter(student=user).delete()` to `personal_data.py`.
-7. [ ] **Beat entry.**
+7. [x] **Beat entry.**
    - Turn `test_the_task_is_not_scheduled_yet` into a test that the entry is scheduled.
    - Add `assessment-purge-expired-ratings` to `FOLLOWUPS` in
      `tests/test_beat_schedule_followups.py` at `("4", "17")`.
    - Then add the entry to `CELERY_BEAT_SCHEDULE`, using the comment pattern of the other
      entries.
-8. [ ] **Copy.** Add the new error sentences to `assessment/locale/ar/.../django.po` and
+8. [x] **Copy.** Add the new error sentences to `assessment/locale/ar/.../django.po` and
    compile it, as the module's precedent does. Mark the Arabic as a draft for
    `hg-arabic-review`. Then run the full backend gate.
 
 ### Dashboard (`dashboard-asm-ratings`)
 
-9. [ ] **Data layer.**
+9. [x] **Data layer.**
    - Tests first, in `api.test.ts` and `queries.test.tsx`: the three calls' paths and
      bodies, and that a save invalidates `lessonsToRate(student)`.
    - Then `schemas.ts`, `api.ts` and `queries.ts`.
-10. [ ] **`RateSessionDialog`.**
+10. [x] **`RateSessionDialog`.**
     - Tests first:
       - stars are required;
       - the comment counter refuses 1,001 characters;
@@ -97,7 +97,7 @@ session, so the steps below stand as written.
       - focus returns to the trigger.
     - Then the component, built from `Dialog`, `RatingInput`, `Textarea` and
       `SubmitButton`.
-11. [ ] **`RateSessions`.**
+11. [x] **`RateSessions`.**
     - Tests first:
       - the loading state;
       - empty renders nothing;
@@ -105,15 +105,20 @@ session, so the steps below stand as written.
       - row states for "not rated", "you rated", "your parent rated" and "{{name}} rated";
       - names are isolated.
     - Then mount it in `ReportsSection` above `ReportList`.
-12. [ ] **`RatingSummaryCard`.**
+12. [x] **`RatingSummaryCard`.**
     - Tests first: loading, withheld (no digit anywhere in the card), shown (`formatNumber`
       in ar) and error.
     - Then mount it in `AssessmentsPage` for a teacher profile, above the placeholder or the
       reports. The `assessments.test.tsx` cases cover teacher only, teacher plus parent, and
       student.
-13. [ ] **Catalogues.** Add the en and ar `assessment.json` keys. The parity and terminology
+13. [x] **Catalogues.** Add the en and ar `assessment.json` keys. The parity and terminology
     gates must pass. Then run the full dashboard gate.
-14. [ ] **e2e** `e2e/ratings.spec.ts`. This is the spec's 5 flows: serial, retries
+13a. [x] **The teacher's rating of the student on `ReportForm`** (moved here from
+    asm-teacher-report-ui). Tests first in `ReportForm.test.tsx`: no stars means no rating
+    request; stars send the report first and then the rating with no comment; a failed
+    rating says the report was saved and keeps the stars; a refused report sends no rating;
+    the stars are disabled once the report is locked. Then add `RatingInput` to the form.
+14. [x] **e2e** `e2e/ratings.spec.ts`. This is the spec's 5 flows: serial, retries
     tolerated, about 25 s.
     - Each flow writes only to `heldReported`. Its id is read from its report link, the only
       report in the fixture.
@@ -126,7 +131,7 @@ session, so the steps below stand as written.
 
 ### Meta (`meta-asm-ratings`, at close-out)
 
-15. [ ] Update `docs/architecture/assessment.md` (routes, rules, retention now scheduled,
+15. [x] Update `docs/architecture/assessment.md` (routes, rules, retention now scheduled,
     "Not here yet"). Add the D3 row in `CLAUDE.md` saying what is and isn't covered. Add an
     `ISSUES.md` line for the `Rating.student` NOT NULL contract step.
 
