@@ -2,7 +2,7 @@
 name: rch-mkt-home
 phase: v1 (Phase E, stream mkt)
 modules: [marketing]
-status: draft
+status: approved
 created: 2026-12-16
 closed: null
 ---
@@ -25,7 +25,7 @@ Decisions cited:
   counts, credentials, partnerships, outcome claims or sacred text.
 - `rch-d-cta-trial`: `D-trl-exists` dropped trials, so the spec applies the only remaining
   option that matches the built product: **"Get started"**, linking to the dashboard's
-  `/register`. The owner confirms this in the spec approval. The link target is in one place.
+  `/register`. The owner confirmed this on 2026-12-16 when approving the spec. The link target is in one place.
 - `dec-indexing` unchanged. No ADR (`needs_adr: none`).
 
 Human gates: `hg-marketing-content` (the owner edits and approves the copy before landing; the

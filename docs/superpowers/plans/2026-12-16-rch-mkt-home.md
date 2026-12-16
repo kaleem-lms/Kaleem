@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-16-rch-mkt-home-design.md
-status: draft
+status: approved
 ---
 
 Worktrees: marketing `/home/abdulkhalek/Projects/kaleem-worktrees/marketing-rch-mkt-home`
