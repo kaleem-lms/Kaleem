@@ -42,7 +42,7 @@ Before each step, check `git branch --show-current`.
 
 3. [x] **Mutation checks M-a to M-d (spec table).** For each one:
    - edit the file;
-   - run `pnpm build`. `dist/` is bind-mounted, so nginx needs no restart;
+   - run `pnpm build`, then restart the nginx container (`docker restart ibd-e2e-dash`): the build wipes the `env.js` the entrypoint wrote into the bind-mounted `dist/`, so without the restart every page renders blank;
    - run the same two files;
    - record the failing test and its assertion line;
    - revert with `git checkout -- <file>`, rebuild, and run step 2 again green.
