@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-17-eng-dashboard-ui-design.md
-status: draft
+status: approved
 ---
 
 Three repos, one branch name `feat/eng-dashboard-ui` in each:

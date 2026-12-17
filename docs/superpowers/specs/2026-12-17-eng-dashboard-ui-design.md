@@ -2,7 +2,7 @@
 name: eng-dashboard-ui
 phase: v1 (wave 7, engagement stream)
 modules: [engagement]
-status: draft
+status: approved
 created: 2026-12-17
 closed: null
 ---
