@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-17-asm-admin-oversight-design.md
-status: draft
+status: in progress
 ---
 
 Worktrees: `backend-asm-admin-oversight` and `dashboard-asm-admin-oversight` on
@@ -30,6 +30,14 @@ regression test below is mutation-checked: revert the fix, see red, restore.
      `GET sessions/<id>/report/`, `reports/` and the Home `latest_reports` path
      (`tests/test_api_reports.py`, `tests/test_api_report_views.py` additions).
    - Then the DTO field (last, default `None`), `_report_info`, and `ReportSerializer`.
+3a. [ ] **Staff read reports only through the audited staff routes.**
+   - Tests first (`tests/test_staff_read_rule.py`, and the existing tests that listed staff as a
+     reader of the family routes are changed to expect the refusal): a staff-only account gets
+     403 from `GET sessions/<id>/report/`, an empty 200 from `GET reports/?student=` and nothing
+     from `latest_reports`/`can_read_report`/`reports_for_student`, as `stranger` does; a staff
+     user who is the lesson's teacher or the student still reads. Watch them fail.
+   - Then drop `is_staff` from `_sees_every_report_of` and from `latest_reports`. Mutation-check
+     each by restoring the clause.
 4. [ ] **Staff reads in services.**
    - Tests first, in `kaleem/assessment/tests/test_staff_services.py`:
      - `staff_unreported(now=)`: the 30-day bounds, reported sessions left out, `window_open`

@@ -2,7 +2,8 @@
 name: asm-admin-oversight
 phase: v1 (wave 6, assessment stream; roadmap B3/B4)
 modules: [assessment, scheduling (one new read service), identity (existing read services), platform (existing staff-read log), dashboard (admin, assessment)]
-status: draft
+status: approved
+approved: 2026-12-17 (owner, as written, plus the staff-read rule below)
 created: 2026-12-17
 closed: null
 ---
@@ -19,6 +20,10 @@ staff. This unit adds, for `is_staff` users only:
 2. rating distributions per teacher, and each teacher's individual ratings with comments;
 3. hiding and showing a rating, with a reason;
 4. correcting a report at any time, with a reason;
+
+5. staff read reports only through the audited staff routes: a staff account that is not
+   a lesson's teacher, student or parent no longer reads a report through the student and
+   family report routes (see "Staff read reports only through the audited staff routes");
 
 and an audit trail: every staff read writes a `platform.StaffRead` row (ADR-0069), and every
 staff change writes an `assessment.StaffChange` row that keeps who, when, why and, for a
@@ -158,6 +163,22 @@ Distributions are one aggregate query (`Count(..., filter=Q(stars=n, hidden=Fals
 facts come in one `scheduling.services.sessions_by_id` call and names in one
 `identity.services.get_users` call, so each list costs a constant number of queries.
 
+### Staff read reports only through the audited staff routes
+
+The student and family report reads stop treating `is_staff` as an audience. After this unit a
+report is read through `GET sessions/<id>/report/`, `GET reports/?student=` and the Home
+`latest_reports` panels only by the lesson's teacher, the student and the student's parents (and
+the 90-day current-teacher rule, unchanged). A staff account with none of those relations is
+refused the same way an unrelated user is: 403 on the one-lesson route, an empty 200 on the list,
+and absent from `latest_reports`. A staff member who is also the lesson's teacher, the student or
+a parent keeps reading as that party. Staff read reports through `GET sessions/<id>/report/`
+under `staff/` only, which writes the `StaffRead` row (above).
+
+The change is in `assessment.services`: `_sees_every_report_of` loses its `is_staff` clause and
+`latest_reports` no longer widens its audience for staff. It is a narrowing, so the previous
+dashboard bundle (which only ever shows these screens to the family and the teacher) is
+unaffected. The architecture doc's audience sentence changes with it.
+
 **Scheduling** gains one read, `held_session_ids_between(start, end)`: ids of held sessions
 that started in `[start, end)`, at most 31 days, beside the existing
 `held_session_ids_in_window`. Assessment subtracts `reported_session_ids` and reads the facts of
@@ -223,6 +244,10 @@ notification.
   - the `CHECK` constraints at the database; the migration; the export and erase hooks through
     `personal_data_contract`;
   - `corrected_at` in the family report routes;
+  - the staff-read rule: a staff-only account is refused on the one-lesson report route (403),
+    gets an empty page from the list and nothing from `latest_reports`, exactly as an
+    unrelated user does; a staff user who is also the lesson's teacher or the student still
+    reads; each test mutation-checked by restoring the staff clause;
   - `held_session_ids_between` in scheduling (bounds, outcome, the 31-day limit).
 - **Dashboard (vitest):** each component state; the dialog's required reason, its 400 and focus
   return; staff mode of `ReportForm` (no stars, never locked, reason required, the 400 placement)
@@ -250,8 +275,5 @@ notification.
 
 ## Open questions
 
-For the owner, as part of approving this spec (new behaviour that families see):
-
-1. Readers of a corrected report see "Corrected by kaleem staff on {date}", with no reason and no
-   earlier text. Recommended, so a teacher's words are never silently changed under their name.
-   The alternative is no marker at all.
+None. The owner approved the spec on 2026-12-17 as written: the "Corrected by kaleem staff on
+{date}" line stays for families, and staff read reports only through the audited staff routes.
