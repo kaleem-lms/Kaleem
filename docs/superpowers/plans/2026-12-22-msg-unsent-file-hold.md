@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-msg-unsent-file-hold-design.md
-status: approved
+status: done
 ---
 
 Worktrees `backend-`, `dashboard-` and `meta-msg-unsent-file-hold` on
@@ -13,7 +13,7 @@ step, then the code.
 
 ## Steps
 
-1. [ ] **content: hold a file.** Tests in `content/tests/test_services.py`:
+1. [x] **content: hold a file.** Tests in `content/tests/test_services.py`:
    - `test_holding_an_upload_records_when_and_keeps_the_object`
    - `test_holding_twice_keeps_the_first_time`
    - `test_holding_an_unknown_upload_is_not_found`
@@ -26,7 +26,7 @@ step, then the code.
    `services.hold_upload`. `_stored_bytes` becomes one aggregate with two filtered sums:
    `live + max(0, held - HELD_ALLOWANCE_BYTES)`. `UploadInfo` and the export do not change.
 
-2. [ ] **messaging: unsend holds the file.** In `messaging/tests/test_attachments_in_moderation.py`
+2. [x] **messaging: unsend holds the file.** In `messaging/tests/test_attachments_in_moderation.py`
    rewrite the unsend tests to the new rule:
    - `test_unsend_holds_the_file_and_shows_it_to_no_one_in_the_chat`: attachment row, upload
      and object remain, `held_at` set, `info.attachment is None`; history and polling carry no
@@ -42,7 +42,7 @@ step, then the code.
    Code: `_delete_attachment_of` becomes `_hold_attachment_of` (`hold_upload`, suppressing
    `NotFoundError`; the attachment row stays).
 
-3. [ ] **messaging: staff open it on an open report.** Same test file:
+3. [x] **messaging: staff open it on an open report.** Same test file:
    - `test_staff_open_an_unsent_file_while_a_report_is_open`, parametrized: report filed before
      the unsend, and after it (a whole-chat report). Thread row has `unsent: true` and the
      file's details; the route is 302 with one `StaffRead`
@@ -52,7 +52,7 @@ step, then the code.
    Code: `_signed_url_of(chat_id, message_id, *, for_staff=False)`; only `staff_attachment_url`
    passes `True`, which drops the `unsent_at` filter and keeps the `erased_at` one.
 
-4. [ ] **messaging: the purge.** Tests in `messaging/tests/test_retention.py`, with
+4. [x] **messaging: the purge.** Tests in `messaging/tests/test_retention.py`, with
    `django_capture_on_commit_callbacks(execute=True)` and `stored_objects`:
    - `test_an_unsent_file_goes_with_its_words_after_thirty_days` (with and without a caption):
      upload row, attachment row and object gone, body blank, message row kept
@@ -73,7 +73,7 @@ step, then the code.
    `_purge_chat`: `select_for_update` on the chat, re-check open reports, `delete_upload`
    suppressing `NotFoundError`, delete the attachment row, blank the body.
 
-5. [ ] **messaging: personal data and whole-chat purge.** Existing code should pass; these pin
+5. [x] **messaging: personal data and whole-chat purge.** Existing code should pass; these pin
    it. `test_personal_data.py`: `test_export_lists_an_unsent_file_like_its_words`,
    `test_erase_removes_a_held_file_and_its_object`,
    `test_erase_is_on_hold_while_a_report_about_the_sender_is_open_and_keeps_the_file`.
@@ -82,10 +82,10 @@ step, then the code.
    `message_info`, `unsend_message`, `staff_attachment_url`, `blank_unsent_messages`),
    `messaging/tasks.py`, `messaging/models.py`, `test_attachments_in_moderation.py`.
 
-6. [ ] **Backend gate:** `_tools/backend-gate.sh` in full. Commit
+6. [x] **Backend gate:** `_tools/backend-gate.sh` in full. Commit
    `feat(messaging): hold an unsent file for staff review for 30 days`.
 
-7. [ ] **Dashboard.** `src/features/admin/messaging/components/ReportReview.test.tsx`:
+7. [x] **Dashboard.** `src/features/admin/messaging/components/ReportReview.test.tsx`:
    `it("links the file of an unsent message beside its unsent marker")`. In
    `e2e/msg-moderation.spec.ts` add the spec's flow after the text unsend and before the
    Arabic flow: a PDF from `e2e/files/worksheet.pdf` (a PDF is stored byte for byte, a photo is
@@ -96,7 +96,7 @@ step, then the code.
    in an e2e slot if one is free (CI is the authority). Commit
    `test(messaging): cover the held file of an unsent message`.
 
-8. [ ] **Meta docs.** `docs/architecture/messaging.md` (moderation retention, "Unsend, erasure,
+8. [x] **Meta docs.** `docs/architecture/messaging.md` (moderation retention, "Unsend, erasure,
    retention", who sees it, how long, tests) and `content.md` (`held_at`, `hold_upload`, quota).
    In `docs/decisions/2026-12-16-*`:
    - privacy notice: staff see unsent "words and files" not yet removed; under **Messages**, an

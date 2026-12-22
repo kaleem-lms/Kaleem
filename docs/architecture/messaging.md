@@ -244,9 +244,9 @@ row names all of them. The rules are in the moderation spec's "Group chats" sect
 
 ### Tables (migration `0003_moderation`, additive only)
 
-- **Message** gains `unsent_at` (null). An unsent message keeps its body in the row, hidden
-  from members (`body` reads as `""` with `unsent: true`), for staff to read if the chat is
-  reported. The body is cleared 30 days later.
+- **Message** gains `unsent_at` (null). An unsent message keeps its body in the row, and its
+  file, both hidden from members (`body` reads as `""`, `attachment` as null, with
+  `unsent: true`), for staff to open if the chat is reported. Both are removed 30 days later.
 - **MessageReport**: `chat`, `message` (null: the whole chat), `reporter`, `reported`, `reason`
   (`not_for_a_child`, `harassment`, `off_platform`, `spam`, `other`), `note` (at most 1,000),
   `snapshot` (the reported message's text when it was reported), `status`
@@ -267,7 +267,7 @@ row names all of them. The rules are in the moderation spec's "Group chats" sect
 | `my_suspension(user)` | whether the caller is suspended, and until when |
 | `staff_report_queue`, `staff_report_rows`, `staff_get_report`, `staff_reported_messages` | the staff reads; a chat opens only while it has an open report, otherwise `NotFoundError` |
 | `staff_resolve`, `staff_suspend`, `staff_lift` | the staff writes, recorded on the rows themselves |
-| `blank_unsent_messages`, `purge_moderation_records`, `retention_hold_chat_ids` | retention of moderated content, run by `messaging.tasks` |
+| `blank_unsent_messages`, `purge_moderation_records`, `retention_hold_chat_ids` | retention of moderated content, run by `messaging.tasks`; `blank_unsent_messages` clears an unsent message's text and deletes its file, and returns how many messages it cleared |
 | `purge_expired_chats(*, now=None)` | deletes every chat whose retention clock has run out, with its messages, memberships and files; returns how many; run by `messaging.tasks` (see "Retention of whole chats") |
 
 ### API (all under `/api/v1/messaging/`)
@@ -293,10 +293,11 @@ reported person is never told, and the reporter sees only a status.
 ### Personal data (ADR-0023)
 
 - **What:** who reported whom, about which message, the reason and note, a copy of the reported
-  message's text, staff outcomes and notes, suspensions, and when a message was unsent.
+  message's text, staff outcomes and notes, suspensions, and when a message was unsent. A
+  report never holds a copy of a file.
 - **Why:** safeguarding children and adults in teacher and family chat.
-- **How long:** an unsent body is blanked 30 days after unsend (kept while its chat has an
-  open report). A report with its snapshot and notes is deleted 12 months after it was
+- **How long:** an unsent message's text and file are removed 30 days after the unsend (kept
+  while its chat has an open report). A report with its snapshot and notes is deleted 12 months after it was
   resolved. A suspension is deleted 12 months after it ended or was lifted, whichever was
   first. A chat with an open report, or one resolved in the last 12 months, is held from
   `purge_expired_chats`. Staff reads stay ADR-0069's 12 months.
@@ -308,14 +309,18 @@ reported person is never told, and the reporter sees only a status.
   runs first (order 100, as billing's does) and is refused with `erasure_on_hold` while a
   report about the person is open, without saying why; otherwise it blanks the note and
   snapshot of the reports they filed. The existing `messaging.chats` erase also blanks unsent
-  bodies, since they are the person's own messages.
+  bodies and removes unsent files at once, without waiting for the 30 days, since they are the
+  person's own messages.
 
 ### Tasks
 
 `messaging.blank_unsent_messages` (30 days) and `messaging.purge_moderation_records` (12
-months) are idempotent and batched. **They ship without beat entries**: the blue-green rule
-deploys a task name one release before anything enqueues it, so the entries follow in a stacked
-release (`ISSUES.md`). `messaging.purge_expired_chats` (below) ships the same way: the task in
+months) are idempotent. Unsent messages without a file are cleared in batches; one with a file
+is cleared in its own transaction, which locks the chat row and reads its open reports again, so
+a report filed during the run keeps the file. With no store configured that message is left
+whole, logged by id and retried the next night. **They shipped without beat entries**: the
+blue-green rule deploys a task name one release before anything enqueues it, so the entries
+followed in a stacked release (`ISSUES.md`). `messaging.purge_expired_chats` (below) ships the same way: the task in
 `msg-retention` part 1, its beat entry one release later (04:37 UTC, landed in meta #366 on 2026-12-15).
 
 ### Retention of whole chats (`msg-retention`)
@@ -378,7 +383,9 @@ read-only for every other spec.
 Spec: `2026-11-22-msg-attachments-design.md` · ADR-0074 · decisions `dec-msg-attachments`,
 `dec-safeguarding-under-18` (option 1), `dec-msg-retention`. The owner approved the spec and
 Q1 to Q5 as recommended on 2026-11-22; Q2 and Q4 were widened when `msg-moderation` landed
-(staff open a reported chat's files; an unsend deletes the file). The privacy-notice addendum
+(staff open a reported chat's files; an unsend applies to the file too). `msg-unsent-file-hold`
+(2026-12-22, owner decision) set how: an unsent file is held as the unsent words are. The
+privacy-notice addendum
 naming attachments is owed (legal deferred) and recorded in `ISSUES.md`.
 
 One photo or PDF per message, with an optional caption, in a **direct** chat. A group has no
@@ -406,7 +413,7 @@ there (the policy is the read policy, never `chat.counterpart`).
   student, a current group member or the parent of a minor member, a suspended member too.
   Anyone else, an unknown message, a message in another chat, one with no file, an erased one and
   an unsent one all get the same 404 as an unknown chat. Staff open a file only through the
-  report review.
+  report review, which opens an unsent message's file too.
 
 ### API
 
@@ -414,7 +421,7 @@ there (the policy is the read policy, never `chat.counterpart`).
 | --- | --- |
 | `POST chats/<id>/attachments/` multipart `{file, body?}` | 201 with the message; 400 `validation_error` (no file, caption over 4,000), 400 `upload_type_not_allowed`, `upload_too_large`, `upload_unreadable`, `upload_quota_exceeded`; 403; 404; 429; 503 `storage_not_configured` |
 | `GET chats/<id>/messages/<mid>/attachment/` | 302 to a fresh 300-second signed URL, `Cache-Control: no-store`; 404 as above; 503 when storage is not configured |
-| `GET staff/reports/<id>/messages/<mid>/attachment/` | `IsStaff`; the same redirect while the chat has an open report; one `messaging.staff_reported_attachment_viewed` audit row naming every member; 404 otherwise |
+| `GET staff/reports/<id>/messages/<mid>/attachment/` | `IsStaff`; the same redirect while the chat has an open report, unsent files included until they are removed; one `messaging.staff_reported_attachment_viewed` audit row naming every member; 404 otherwise |
 
 Check order on POST: the throttles (`chat-send` and content's `UploadThrottle`, scope `upload`,
 60 an hour), the read check (404), the post check (403), the caption, then
@@ -426,13 +433,17 @@ would expire inside the history cache); the chat summary gains `attachment_types
 
 ### Unsend, erasure, retention
 
-- **Unsend** (`msg-moderation`) deletes the attachment row and, through
-  `content.delete_upload`, the stored upload in the same transaction (the object goes after
-  commit). The staff review of a reported chat therefore cannot open the file of a message that
-  was unsent; its text stays for staff as before, the file does not.
+- **Unsend** (`msg-moderation`, `msg-unsent-file-hold`) keeps the attachment row and marks the
+  upload held (`content.hold_upload`), in the same transaction; it needs no file store. From
+  then on no one in the chat sees the file or gets an address for it; an address issued before
+  the unsend runs out with its five minutes. Staff open it only while the chat has an open
+  report, filed before or after the unsend, and each open is audited. 30 days after the unsend,
+  or once no report on the chat is open if that is later, `blank_unsent_messages` deletes the
+  upload, its object and the attachment row together with the text.
 - **Erasure** (`messaging.chats` hook, before `content.uploads` at order 900): the person's
-  attachment rows are deleted, then content deletes their uploads and objects. Export adds
-  each message's attachment name, type and size. Another person's file in the same thread stays.
+  attachment rows are deleted, then content deletes their uploads and objects, held ones
+  included. Export adds each message's attachment name, type and size, an unsent one as it does
+  its text. Another person's file in the same thread stays.
 - **Retention** (`msg-retention`): `purge_expired_chats` deletes each attachment's upload with
   its chat, in the chat's transaction (the object after commit).
 
@@ -441,8 +452,10 @@ would expire inside the history cache); the chat summary gains `attachment_types
 - **What:** the file (a photo can show a child), its name, type, size, who sent it and when.
   Images are stored re-encoded, without their metadata.
 - **Why:** lesson communication (a worksheet, a marked mushaf page, a homework scan).
-- **How long:** with its message: until the author's erasure, an unsend, or the
-  chat's retention purge. It counts against the sender's 1 GiB until then.
+- **How long:** with its message's words: until the author's erasure or the chat's retention
+  purge, and after an unsend for 30 days (longer while a report on the chat is open). It counts
+  against the sender's 1 GiB while the message stands; once unsent it uses the held allowance
+  (`content.md`).
 - **Who sees it:** whoever reads the chat; staff only through an open report, audited.
 
 ### Dashboard (`features/messaging`, lazy `messaging` chunk)
@@ -463,7 +476,11 @@ step (the setup checklist, row 11).
 Backend: `test_policy.py` (`test_attachment_families`), `test_services.py`,
 `test_api.py`, `test_access_matrix.py` (attach and open columns, groups included),
 `test_attachments_in_moderation.py` (unsend, suspension, groups, notice, staff open),
-`test_personal_data.py`; content's `test_policy.py` and `test_services.py` for the new kind.
+`test_retention.py` (the removal of unsent files), `test_personal_data.py`,
+`test_chat_retention.py`; content's `test_policy.py` and `test_services.py` for the new kind
+and the held state. The unsent file is driven end to end in
+`dashboard/e2e/msg-moderation.spec.ts` (not covered there: the 30-day removal, the audit row
+and S3).
 End to end, `dashboard/e2e/msg-attachments.spec.ts`: see the D3 table in `CLAUDE.md` for
 what is and is not covered. Every regression test was mutation-checked.
 
