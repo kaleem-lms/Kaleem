@@ -55,9 +55,23 @@ Questions or requests about your data go to `[[PRIVACY_CONTACT]]`. [P:the contac
 | Notices in the app and by email, and which you switch off | to tell you a lesson was booked, cancelled or reported, and about your payment | contract for notices the service needs; our legitimate interest for the others, each with a one-click unsubscribe [C:backend/kaleem/notifications/models.py] [A:ADR-0075] |
 | A record of when our staff read a person's data | so staff access is accountable | our legitimate interest [A:ADR-0069] |
 | Server logs: the time, the page asked for, the answer; and, in the host's logs, the address and browser of the request | to run the service safely and look into abuse | our legitimate interest [A:ADR-0053] [A:ADR-0068] |
+| Messages you send in chat, who you chat with, and how far you have read | so a teacher, a student and a parent can talk about lessons | contract; for a child, the parent's contract and our legitimate interest in teaching the child [C:backend/kaleem/messaging/models.py] [P:index question 3] |
+| A photo or PDF you send in a message, with its name and size | to share work and study material | contract [C:backend/kaleem/messaging/models.py] [C:backend/kaleem/content/services.py] |
+| A report about a message or a chat, your note, a copy of the reported message's words, what our staff wrote about it, and any stop on your sending messages | to keep people, children above all, safe | our legitimate interest in keeping children safe [C:backend/kaleem/messaging/models.py] [P:index question 3] |
+| The leaderboard, if you join it: a made-up name, when you asked and left, and which parent approved | to let you compare your lessons this month with others, only if you choose | your consent, and for a child, a parent's [C:backend/kaleem/engagement/models.py] [D:dec-eng-leaderboard] [P:index question 17] |
 
-Messages between members, files sent in messages, and the leaderboard have their own
-sections. [owed: msg-privacy-docs]
+We do not scan or filter messages automatically. Our staff read a chat only when someone has
+reported something in it (section 4). [D:dec-msg-moderation] [C:backend/kaleem/messaging/services.py]
+
+A new message raises a notice, in the app and by email, that says only that something is
+waiting. It has none of the message's words and no name. [C:backend/kaleem/messaging/notices.py]
+
+[note: for counsel. A self-hosted relay for chat is built and not switched on. When on, it
+tells a member's open browser that a chat has something new. Our server tells the relay a chat
+id and the member ids; the relay passes only the chat id to those members' open browsers, and
+stores nothing. It is not mentioned to readers here because it adds no new data and
+no new recipient; the record of processing (row 11) and the assessment (Part 3, risk 31)
+describe it.] [C:backend/inbox/app.py] [A:ADR-0050]
 
 [note: whether a student's choice of Quran, Tafsir or Arabic lessons reveals religious belief
 is a question for counsel (index question 2). If it does, this table gains a condition for
@@ -83,6 +97,33 @@ kaleem. [D:dec-cookies] [P:"we do not sell it" is for the owner to confirm befor
   own download gives its stars and date, without the comment. [C:backend/kaleem/assessment/personal_data.py]
   [note: counsel question 10 asks whether this is enough.]
 - **Points, level, streak and badges** are seen by the student and a linked parent. [C:backend/kaleem/engagement/api/views.py]
+- **Messages** are read by the people in the chat. A teacher can chat with a student they
+  teach or with that student's parent, and can make a group of students they teach. In a group,
+  members see each other's full names and everything written there, including what was written
+  before they joined. [C:backend/kaleem/messaging/policy.py] [C:backend/kaleem/messaging/services.py]
+- **A parent and a child's messages.** A parent linked to a student under 18 can read that
+  student's chats with teachers and cannot write in them. The chat says so to the people in it.
+  In a group, a parent of any member under 18 can read the whole group, other families'
+  children included. Section 10 says when this ends. [C:backend/kaleem/messaging/policy.py] [C:dashboard/src/features/messaging/components/ParentVisibleNotice.tsx]
+- **Files in messages.** One photo or PDF can go with a message, in a chat between two people.
+  A photo's hidden details, such as where it was taken, are removed. The file is kept
+  privately and opens through a five-minute link for the people who can read the chat.
+  [C:backend/kaleem/messaging/services.py] [C:backend/kaleem/content/services.py]
+- **A chat between a parent and a teacher** is read by those two. The child does not see it.
+  [C:backend/kaleem/messaging/policy.py]
+- **Our staff** read a chat only while it has an open report, and each such read is logged.
+  They see the whole chat, not only the reported message, including words that were unsent
+  and not yet removed. [C:backend/kaleem/messaging/services.py] [C:backend/kaleem/messaging/api/staff_views.py] [A:ADR-0069]
+- **A report.** Anyone who can read a chat can report it or one of its messages, a child or a
+  reading parent included. The person who reports sees only whether the report is open or
+  closed. The person reported is not told. A person whose sending has been stopped is told so,
+  and until when. [C:backend/kaleem/messaging/services.py] [C:backend/kaleem/messaging/personal_data_reports.py]
+- **The leaderboard.** Only students who have joined see it. They see each other's made-up
+  name, place and points from lessons held that month, and no name or email. Every lesson is
+  worth the same number of points, so this shows how many lessons a member had that month. A
+  board of members at one level also shows that they share your level. No rows are shown when
+  there are fewer than five members to count. [C:backend/kaleem/engagement/leaderboard.py] [C:backend/kaleem/engagement/points.py]
+  A linked parent of a child who asked to join sees the request and the made-up name. [C:backend/kaleem/engagement/leaderboard.py]
 - **Our staff**, to run matching, quality checks, support and payouts. We keep a log of when
   staff open a person's data in our staff pages. [A:ADR-0069]
   [note: the log does not cover every staff view yet (index, "Gaps"). This sentence is
@@ -115,11 +156,35 @@ do, the transfer relies on `[the mechanism counsel confirms: index question 4]`.
 ## 7. How long we keep it
 
 Each kind of data has its own limit: for example call failures 90 days, notices 90 days,
-server logs under 30 days, a chat 12 months after the teaching ends, and the billing
+server logs under 30 days, chats as described below, and the billing
 record 12 months after an account is deleted. The full table is in the retention schedule,
 which is published with this notice. [D:lb-dec-retention] [D:dec-retention-new-domains] [D:dec-msg-retention]
 [note: `rch-mkt-legal-pages` publishes the schedule, and `lb-privacy-notice-final` brings
 it up to date.]
+
+**Messages.** You can unsend your own message within 10 minutes. It is hidden from the people
+in the chat at once. Its words are removed after 30 days, or later if the chat has an open
+report; until then our staff can read them if the chat is reported. [C:backend/kaleem/messaging/services.py]
+A file you unsend is deleted at once. A deleted file can stay in our storage provider's older
+versions, and in backups once they run, for up to 30 days before it is gone for good. Nobody
+can open it from kaleem in that time. [C:backend/kaleem/content/services.py] [D:dec-cur-retention] [D:dec-backup-policy] [owed: cur-content-retention]
+[note: the expiry of older versions and of the backup copy of files is not built. This
+sentence, and the same one below, is published only once it is, or is narrowed.]
+A chat, with its messages and files, is deleted 12 months after the latest of
+its last message, its creation and the end of the teaching. A report keeps the chat longer:
+while it is open, and for 12 months after it is closed. The report itself is deleted 12 months
+after it is closed, and a stop on sending 12 months after it ends. [C:backend/kaleem/messaging/services.py] [D:dec-msg-retention]
+
+When you delete your account, your messages are blanked and your files removed. A removed file
+can stay in those older versions and backups for up to 30 days, as above; nobody can open it
+from kaleem in that time. [D:dec-cur-retention] [D:dec-backup-policy] [owed: cur-content-retention]
+A copy of one of your messages inside another person's report stays until that report is
+deleted.
+[C:backend/kaleem/messaging/personal_data.py] [C:backend/kaleem/messaging/personal_data_reports.py]
+
+**The leaderboard.** We keep the record of when you asked, joined and left, and which parent
+approved, for as long as your account exists, as proof of the choice. It is deleted with your
+account. [D:dec-retention-new-domains] [C:backend/kaleem/engagement/personal_data.py]
 
 When you delete your account, your name, email, birthdate and password are removed at once
 and the account is left as an empty record, because other people's lessons and reports
@@ -133,6 +198,13 @@ take it with you, or withdraw a consent you gave. [P:the GDPR rights, for counse
 - **See and take your data.** Sign in and download it from your account page: one file with
   everything we hold about you that is yours to have. A person's export does not name
   another person in a shared lesson. [C:backend/kaleem/platform/personal_data.py] [C:backend/kaleem/scheduling/personal_data.py]
+  It holds the messages you wrote and the reports you filed, not what others wrote to you,
+  and not a report someone else made about you. A file you sent in a message is listed by name;
+  the download does not hold the file itself. [C:backend/kaleem/messaging/personal_data.py] [C:backend/kaleem/messaging/personal_data_reports.py]
+  It leaves out the notes our staff wrote on a report or on a stop on your sending. [C:backend/kaleem/messaging/personal_data_reports.py]
+- **Unsend or report a message** from the chat itself. [C:backend/kaleem/messaging/services.py]
+- **Leave the leaderboard** at any time; your made-up name is released. A parent can decline a
+  child's request or remove the child. [C:backend/kaleem/engagement/leaderboard.py]
 - **Delete your account.** Sign in, choose delete, and enter your password. A subscription
   that is still running must be cancelled first, a teacher with earnings not yet paid
   out cannot delete until they are, and an account cannot be deleted while an open report
@@ -165,10 +237,29 @@ kaleem teaches children. A parent can create an account for a child and link to 
 sees the child's schedule, lesson reports, points, level, streak and badges. A parent can
 also rate the child's lessons. [C:backend/kaleem/identity/models.py] [C:backend/kaleem/assessment/services.py] [C:backend/kaleem/engagement/api/views.py]
 [note: this lasts as long as the link does, with no change when the child turns 18: counsel
-question 9.]
+question 9. Chat differs: see below.]
 
-A child may join the leaderboard, shown to others only under a made-up name, only with a
-parent's recorded approval. [C:backend/kaleem/engagement/models.py]
+**A child's messages.** A student under 18 can write in a chat only once a parent is linked to
+their account. A linked parent can read all of the child's chats with teachers, earlier
+messages included, and still after the lessons have ended, until the chat is deleted. The
+parent cannot write in them, and the chat tells the child and the teacher that a parent can
+read it. In a group, the other members see the child's full name and messages, and so do the
+parents of members under 18. A student under 18 can send a PDF in a one-to-one chat but not
+a photo. A teacher or a parent can send a photo. [C:backend/kaleem/messaging/policy.py] [C:dashboard/src/features/messaging/components/ParentVisibleNotice.tsx] [D:dec-safeguarding-under-18]
+
+**When a parent's reading ends.** For an account with a birthdate, it ends on the 18th
+birthday, earlier messages included. An account with no birthdate counts as under 18, so the
+reading does not end by itself. Today an account a parent creates for a child has no
+birthdate. [C:backend/kaleem/messaging/policy.py] [C:backend/kaleem/identity/services.py] [owed: id-child-birthdate]
+[note: the owner has decided that a parent must give a child's birthdate when adding the
+child, and that parents of existing children will be asked for it. It is not built; this
+paragraph is rewritten when it is. Counsel questions 9 and 12.]
+
+**The leaderboard and children.** A student under 18 joins only by asking, and then only with
+the approval of a linked parent, given in the product. A child with no linked parent cannot
+join. The approval stops counting if that parent's link ends. The parent can decline or remove
+the child at any time. Whether approval is needed is decided when the student asks, so nothing
+is asked again at 18. [C:backend/kaleem/engagement/leaderboard.py]
 
 **No minimum age.** Today a person of any age can register themselves. We have not set a
 minimum age. [D:rch-d-minors] [C:backend/kaleem/identity/api/serializers.py]
