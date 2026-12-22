@@ -1261,9 +1261,7 @@ proves; all are robustness of an unattended job.
   It is the owner-approved copy, written for the student. A teacher or parent reads it as about
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
 
-- **e2e shard 1 is close to its time limit.** It ran 8.1 to 8.5 minutes against Playwright's
-  9-minute `globalTimeout` on 2026-12-22, so the next few specs that sort before `messaging`
-  will cross it. Add a third shard (raising the limit needs an ADR). Found by cur-phase-exit-walk.
+- **The course subject stays in English on the teacher's Arabic course pages.** `GET curriculum/courses/` and `courses/<id>/` answer `Accept-Language: ar` with the English subject name, while `curriculum/subjects/` translates it. Found 2026-12-22 by cur-phase-exit-walk; it was there before.
 
 ## Known-good gotchas (not bugs — read before panicking)
 

@@ -2,7 +2,7 @@
 name: cur-phase-exit-walk
 phase: v1 (wave 6, curriculum stream)
 modules: [e2e, curriculum (docs), content (docs)]
-status: draft
+status: approved (conductor, 2026-12-22)
 created: 2026-12-22
 closed: null
 ---
@@ -20,7 +20,7 @@ The criteria (roadmap, Phase C) and who covers them:
 | --- | --- |
 | A teacher builds a 3-unit course with 10 lessons referencing uploaded resources | Yes |
 | Assigning a lesson notifies the student | Yes |
-| New modules have architecture docs, green coverage and e2e, and pass import-linter | For `content` and `curriculum` only |
+| New modules have architecture docs, green coverage (the roadmap says 100%; ADR-0026 replaced that with ratchet floors) and e2e, and pass import-linter | For `content` and `curriculum` only |
 | The 24-hour session reminder | No: `ntf-reminders`, then `phase-c-exit-review` |
 | Trial sessions | No: cut (ADR-0046) |
 

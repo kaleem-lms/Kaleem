@@ -482,7 +482,7 @@ The roadmap's Phase C exit criteria that `content` and `curriculum` answer for
 | --- | --- |
 | A teacher builds a 3-unit course with 10 lessons referencing uploaded resources | `dashboard/e2e/phase-exit-curriculum.spec.ts`, through the screens: a PDF uploaded on `/resources`, 3 units and 10 lessons created and the PDF attached to each, all still there after a reload. The upload is proven in CI only |
 | Assigning a lesson notifies the student | The same flow: one lesson assigned in the dialog, exactly one new notice in the student's bell, which leads to that lesson, its PDF and none of the other nine. The parent's email is `assignment-notices.spec.ts`'s |
-| New modules have architecture docs, green coverage and e2e, and pass import-linter | This page and `content.md`; the coverage floors and e2e jobs that block a merge (CLAUDE.md D3 table); the contracts in the backend's `pyproject.toml`. For `content` and `curriculum` only |
+| New modules have architecture docs, green coverage (the roadmap says 100%; ADR-0026 replaced that with ratchet floors) and e2e, and pass import-linter | This page and `content.md`; the coverage floors and e2e jobs that block a merge (CLAUDE.md D3 table); the contracts in the backend's `pyproject.toml`. For `content` and `curriculum` only |
 
 **Staging walk:** not walked yet. The steps are in
 `docs/superpowers/plans/2026-12-22-cur-phase-exit-walk.md`.
