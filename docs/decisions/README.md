@@ -26,6 +26,25 @@ files are up to you.
 ## Index
 
 <!-- newest first: - [YYYY-MM-DD title](file.md) — one-line hook -->
+- [2026-12-16 Legal drafts: index and questions for counsel](2026-12-16-legal-drafts-index.md)
+  — the nine GDPR and legal drafts, the placeholder table, the tag key and eleven questions
+  for counsel; drafts, not approved.
+- [2026-12-16 Terms of use (draft)](2026-12-16-terms-draft.md) — subscriptions, the 24-hour
+  cancellation rule, teacher no-shows, accounts and minors; consumer-law points left to counsel.
+- [2026-12-16 Processors and DPAs (draft)](2026-12-16-processors-draft.md) — Stripe, AWS (email,
+  storage), Cloudflare, the EU host and backup provider, and the services the draft does not count as processors.
+- [2026-12-16 Data protection impact assessment (draft)](2026-12-16-dpia-draft.md) — the WP248
+  screening and the assessment of the core product, each risk with its control.
+- [2026-12-16 Cookie and device-storage notice (draft)](2026-12-16-cookie-notice-draft.md) — every
+  cookie and browser store, and the app's saved schedule.
+- [2026-12-16 Preview notice for families (draft)](2026-12-16-preview-notice-draft.md) — one page
+  for the staging preview, with the parent's agreement.
+- [2026-12-16 Privacy notice (draft)](2026-12-16-privacy-notice-draft.md) — with a children's
+  section and a teacher-applicants section.
+- [2026-12-16 Retention schedule (draft)](2026-12-16-retention-schedule-draft.md) — how long each
+  data set is kept and what enforces it.
+- [2026-12-16 Record of processing activities (draft)](2026-12-16-ropa-draft.md) — GDPR Art. 30,
+  one row per activity, covering every personal-data model.
 - [2026-10-17 v1 kickoff decisions](2026-10-17-v1-kickoff-decisions.md) — the owner's 45
   before-start answers for the v1 programme: 37 took the recommended default, 8 did not.
 - [2026-10-17 The full v1 supersedes the product spec's out-of-scope lines](2026-10-17-v1-scope-supersedes-product-spec.md)

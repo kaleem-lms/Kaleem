@@ -268,19 +268,20 @@ expect "trivy-counts: a finished scan with a garbage report is an error" 3 "no u
 # semgrep-scan.sh --rules <dir> <root>        (docker replaced by a shim)
 # ---------------------------------------------------------------------------
 semroot="$work/semroot"
-mkdir -p "$semroot/backend/kaleem" "$semroot/backend/signaling" "$semroot/backend/config" "$semroot/dashboard/src"
+mkdir -p "$semroot/backend/kaleem" "$semroot/backend/signaling" "$semroot/backend/inbox" "$semroot/backend/config" "$semroot/dashboard/src"
 printf 'x = 1\n' >"$semroot/backend/kaleem/fake_module.py"
 printf 'x = 1\n' >"$semroot/backend/signaling/fake_relay.py"
+printf 'x = 1\n' >"$semroot/backend/inbox/fake_inbox.py"
 printf 'x = 1\n' >"$semroot/backend/config/fake_base.py"
 printf 'export const x = 1\n' >"$semroot/dashboard/src/fake_widget.ts"
 sem_expected="$work/semgrep-expected.txt"
-printf '%s\n' backend/kaleem/fake_module.py backend/signaling/fake_relay.py backend/config/fake_base.py dashboard/src/fake_widget.ts >"$sem_expected"
+printf '%s\n' backend/kaleem/fake_module.py backend/signaling/fake_relay.py backend/inbox/fake_inbox.py backend/config/fake_base.py dashboard/src/fake_widget.ts >"$sem_expected"
 sm() { "$semgrep_scan" --from-json "$1" --expected "$sem_expected" "${2:-$semroot}"; }
 
 expect "semgrep-scan: a clean report passes and says how much it scanned" 0 "backend/kaleem: 1 of 1" sm "$fixtures/semgrep-clean.json"
 expect "semgrep-scan: findings are exit 5, counted per severity" 5 "2 finding(s) (error 1, warning 1)" sm "$fixtures/semgrep-two.json"
 expect "semgrep-scan: an entry in errors is incomplete, not clean" 4 "INCOMPLETE" sm "$fixtures/semgrep-errors.json"
-expect "semgrep-scan: an expected file missing from paths.scanned is incomplete" 4 "1 of 4 expected file(s) missing" sm "$fixtures/semgrep-missing-file.json"
+expect "semgrep-scan: an expected file missing from paths.scanned is incomplete" 4 "1 of 5 expected file(s) missing" sm "$fixtures/semgrep-missing-file.json"
 expect "semgrep-scan: incomplete outranks findings" 4 "INCOMPLETE" sm "$fixtures/semgrep-missing-file.json"
 : >"$work/semgrep-empty-expected.txt"
 expect "semgrep-scan: an empty expected set is incomplete, not clean" 4 "expected set is empty" \
@@ -382,10 +383,11 @@ SHIM
 chmod +x "$sshim/docker"
 
 scanroot="$work/scanroot"
-mkdir -p "$scanroot/backend/kaleem/tests" "$scanroot/backend/signaling" "$scanroot/backend/config/settings" "$scanroot/dashboard/src"
+mkdir -p "$scanroot/backend/kaleem/tests" "$scanroot/backend/signaling" "$scanroot/backend/inbox" "$scanroot/backend/config/settings" "$scanroot/dashboard/src"
 printf 'x = 1\n' >"$scanroot/backend/kaleem/a.py"
 printf 'x = 1\n' >"$scanroot/backend/kaleem/tests/test_a.py"
 printf 'x = 1\n' >"$scanroot/backend/signaling/s.py"
+printf 'x = 1\n' >"$scanroot/backend/inbox/i.py"
 printf 'x = 1\n' >"$scanroot/backend/config/settings/base.py"
 printf 'x = 1\n' >"$scanroot/backend/config/settings/local.py"
 printf 'x = 1\n' >"$scanroot/backend/config/settings/test.py"
@@ -398,22 +400,22 @@ git_quiet -C "$scanroot" add .
 git_quiet -C "$scanroot" commit -q -m files
 mkdir -p "$work/rules"
 scan_ok="$work/scan-ok.json"
-printf '{"results":[],"errors":[],"paths":{"scanned":["backend/kaleem/a.py","backend/signaling/s.py","backend/config/settings/base.py","dashboard/src/w.ts","dashboard/src/notes.md"]}}\n' >"$scan_ok"
+printf '{"results":[],"errors":[],"paths":{"scanned":["backend/kaleem/a.py","backend/signaling/s.py","backend/inbox/i.py","backend/config/settings/base.py","dashboard/src/w.ts","dashboard/src/notes.md"]}}\n' >"$scan_ok"
 scan_extra="$work/scan-extra.json"
 # semgrep may read MORE than the expected set; that is not a gap.
-printf '{"results":[],"errors":[],"paths":{"scanned":["backend/kaleem/a.py","backend/kaleem/tests/test_a.py","backend/signaling/s.py","backend/config/settings/base.py","backend/config/settings/local.py","dashboard/src/w.ts","dashboard/src/w.test.ts"]}}\n' >"$scan_extra"
+printf '{"results":[],"errors":[],"paths":{"scanned":["backend/kaleem/a.py","backend/kaleem/tests/test_a.py","backend/signaling/s.py","backend/inbox/i.py","backend/config/settings/base.py","backend/config/settings/local.py","dashboard/src/w.ts","dashboard/src/w.test.ts"]}}\n' >"$scan_extra"
 scan_short="$work/scan-short.json"
-printf '{"results":[],"errors":[],"paths":{"scanned":["backend/kaleem/a.py","backend/signaling/s.py","dashboard/src/w.ts"]}}\n' >"$scan_short"
+printf '{"results":[],"errors":[],"paths":{"scanned":["backend/kaleem/a.py","backend/signaling/s.py","backend/inbox/i.py","dashboard/src/w.ts"]}}\n' >"$scan_short"
 ss() { env PATH="$sshim:$PATH" SHIM_ARGS="$work/semgrep-args.txt" "$@" "$semgrep_scan" --rules "$work/rules" "$scanroot"; }
 
 expect "semgrep-scan: a scan whose report covers the tracked source passes" 0 "backend/config: 1 of 1" ss SHIM_REPORT="$scan_ok"
 expect "semgrep-scan: test code and dev settings are not expected (and the counts show it)" 0 "dashboard/src: 1 of 1" ss SHIM_REPORT="$scan_ok"
 expect "semgrep-scan: reading more than the expected set is not a gap" 0 - ss SHIM_REPORT="$scan_extra"
-expect "semgrep-scan: a tracked file the report lacks is incomplete" 4 "1 of 4 expected file(s) missing" ss SHIM_REPORT="$scan_short"
+expect "semgrep-scan: a tracked file the report lacks is incomplete" 4 "1 of 5 expected file(s) missing" ss SHIM_REPORT="$scan_short"
 sargs="$(cat "$work/semgrep-args.txt")"
 sargs_ok=1
 for want in "--network none" "--metrics=off" "--disable-version-check" "--config /rules/python/lang/security" "--config /rules/typescript/react/security" \
-	"--exclude tests" "--exclude test" "--exclude *.test.tsx" "--exclude config/settings/local.py" "@sha256:" "backend/kaleem backend/signaling backend/config dashboard/src"; do
+	"--exclude tests" "--exclude test" "--exclude *.test.tsx" "--exclude config/settings/local.py" "@sha256:" "backend/kaleem backend/signaling backend/inbox backend/config dashboard/src"; do
 	printf '%s' "$sargs" | grep -qF -- "$want" || {
 		echo "FAIL: semgrep-scan: the docker invocation lacks '$want'"
 		sargs_ok=0
@@ -436,7 +438,7 @@ expect "semgrep-scan: a missing rules directory is an error" 3 "rules directory"
 expect "semgrep-scan: a target that is not checked out is an error" 3 "target not found" \
 	env PATH="$sshim:$PATH" SHIM_ARGS="$work/semgrep-args.txt" SEMGREP_TARGETS="backend/kaleem backend/absent" "$semgrep_scan" --rules "$work/rules" "$scanroot"
 allx="$work/scanroot-allx"
-mkdir -p "$allx/backend/kaleem/tests" "$allx/backend/signaling" "$allx/backend/config" "$allx/dashboard/src"
+mkdir -p "$allx/backend/kaleem/tests" "$allx/backend/signaling" "$allx/backend/inbox" "$allx/backend/config" "$allx/dashboard/src"
 printf 'x = 1\n' >"$allx/backend/kaleem/tests/test_a.py"
 printf 'x = 1\n' >"$allx/backend/signaling/README.md"
 git_quiet -C "$allx" init -q -b main
