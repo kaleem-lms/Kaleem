@@ -198,7 +198,7 @@ Spec: `docs/superpowers/specs/2026-12-16-rch-mkt-pricing-design.md` (`rch-mkt-pr
 - **Pages.** `/pricing/` and `/ar/pricing/`: thin page files over `src/components/PricingPage.astro`,
   which takes the data as a prop so the final state is unit-testable. Two plan cards (Individual and
   Family: one price per family account, lessons per child), a "Get started" link to the app's
-  `/register`, and the list of built rules. "Pricing" is the third entry in the header `NAV` array, after About and Subjects.
+  `/register`, and the list of built rules. "Pricing" is the last entry in the header `NAV` array, after About, Subjects and Teachers.
 - **Formatting.** `src/lib/pricing.ts` (pure, no `import.meta.env`, so `e2e/` imports it):
   `formatPrice` divides by the currency's own ISO exponent and throws on a currency `Intl` does not
   know; `fill` formats every `{count}`, `{minutes}` and `{hours}` with `Intl.NumberFormat` and throws
@@ -206,3 +206,38 @@ Spec: `docs/superpowers/specs/2026-12-16-rch-mkt-pricing-design.md` (`rch-mkt-pr
   One currency per plan in every language, because checkout charges one Price.
 - **Tests.** Unit tests render the real component for both locales and both states. The e2e computes
   the expected text in Node (the build's own ICU), never in-page. The final state is unit-tested only.
+
+## Teachers
+
+Spec: `docs/superpowers/specs/2026-12-22-rch-mkt-teachers-design.md` (`rch-mkt-teachers`).
+
+- **Pages.** `/teachers/` and `/ar/teachers/`: thin page files over `src/components/TeachersPage.astro`.
+  An intro and five sections: how teachers are chosen (an ordered list), how a family is matched, once
+  lessons begin, why there are no names, and Teach with kaleem (a link to the app's `/apply`), then a
+  "Create an account" link to `/register`. The header `NAV` order is About, Subjects, Teachers, Pricing.
+  Static: no script, no image and no JSON-LD, because the page describes no person. The `h1` uses the
+  display face in English only.
+- **What the copy may claim** is the claims table in the spec: shipped behaviour only
+  (`rch-d-claims-proof`). `tests/claims.test.ts` refuses, in the `teachers` block, the words refused
+  elsewhere plus words that claim something about a person which the product does not check or record
+  (expert, experience, qualified, certified, verified, vetted, interview, background, trained, best,
+  and their Arabic drafts, compared without vowel marks). The copy in the `teachers` block of
+  `en.ts`/`ar.ts` states how applications, approval, matching, ratings, absence reports and the
+  parent's read of messages behave, so the unit that changes one of those updates the copy. The Arabic
+  is a draft until `hg-arabic-review`.
+- **It names nobody** (`rch-d-teachers-page`: opt-in, with a fallback page). No teacher has agreed to
+  appear, so there is no entry format, component or data file. The first teacher who agrees is a unit
+  with its own spec, which starts from these rules:
+  - Written consent comes first and names each item shown (name, photo, words, language).
+  - The consent record is kept by the owner outside every repository. The meta repo is public and git
+    history keeps what a later commit removes, so that unit also decides where the entry itself lives
+    so that a withdrawal can be honoured.
+  - Nothing is copied from the product (profile photo, application, ratings): it was given for another
+    purpose.
+  - Withdrawal means the entry comes off the site at the next deploy.
+  - A photo needs alt text in both languages, and the "no names" section is rewritten. The tests that
+    hold the page to no image change with it.
+- **Tests.** `tests/teachers.test.ts` and `claims`, `layout`, `endpoints` unit tests, and
+  `e2e/teachers.spec.ts` (the header link, the two links into the app, no image in `<main>`). Both
+  routes are in `e2e/routes.ts`, so lang/dir, axe with contrast, reflow at 320/360/430, the link crawl,
+  the head set and the sitemap equality run on them.

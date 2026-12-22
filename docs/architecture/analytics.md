@@ -306,8 +306,10 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
   `aria-busy`, and two empty states. Its copy is the lazy `learning` namespace; the Home loader
   fetches `learning`, `booking`, `reschedule` and `assessment` (the cards' and the report row's
   copy) for a student only. The
-  last-report block shipped with `ana-report-panels` (a third `h3`); the streak card
-  (`eng-dashboard-ui`) is reserved: it adds one child after it.
+  last-report block shipped with `ana-report-panels` (a third `h3`). The fourth, "Your
+  progress", is engagement's (`eng-dashboard-ui`, `ProgressCard`): it has its own query, alert
+  and skeleton, so the panel's "Try again" does not refetch it, and its `achievements`
+  catalogue is fetched by the Home loader for students and parents.
 - **Mounting a dashboard:** set that profile's `Panel` (`ComponentType<{ me: Me }>`). It
   renders first, full width, inside its section.
 - **The staff overview is mounted:** the last entry is `{ id: "staff", titleKey:
@@ -329,6 +331,9 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
   on any other failure, which spoils only that line), and a "See schedule" link to `/schedule`.
   A parent with no children sees "No children linked yet" and an "Add a child" link to
   `/family`. A failed overview read shows an alert with Retry and leaves the rest of Home alone.
+  Each card also has a "Progress" line read from engagement, one request per child (level and
+  weekly streak, a link to that child's `/achievements`); it fails on its own line. See
+  `engagement.md`.
   **No Join control:** a parent is not a party to the call. The copy is the lazy `familyHome`
   namespace (the wording is "session", never "lesson": dec-cur-terminology, enforced by
   `src/locales/terminology.test.ts`), which the Home loader fetches for a parent only. The Arabic copy awaits
