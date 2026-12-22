@@ -64,7 +64,7 @@ linking to `/achievements?student=<child user id>`. The line loads per child and
 per child, without hiding the rest of the card.
 
 **Parent, `/achievements?student=<id>`.** The heading is "<child's name>'s achievements"
-(the name from the family overview the Home already cached; a plain "Achievements" if it
+(the name from `/me`'s linked children, which the `_authed` guard already cached; a plain "Achievements" if it
 is not there). The content is the child's, from the parent endpoints below. Streak weeks
 are the child's weeks, in the child's zone.
 

@@ -117,7 +117,7 @@ Engagement's tests may not import identity's or scheduling's models: build peopl
       `<time dateTime>` and "Earned on"; not earned has a `progressbar` named "9 of 10";
       icons `aria-hidden`); `routes/_authed/achievements.test.tsx` (own mode reads
       `me/`; parent mode with `?student=7` reads `students/7/` and titles the page with
-      the child's name from a cached family overview, "Achievements" without it; a 404
+      the child's name from `/me`'s linked children, "Achievements" without it; a 404
       shows "These achievements aren't available" and no list; a non-student without
       `student` is redirected to `/`; `validateSearch` drops a bad id).
     - Code: `src/routes/_authed/achievements.tsx`, `-pages/AchievementsPage.tsx`,
