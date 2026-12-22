@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-pay-statement-pdf-design.md
-status: draft
+status: approved
 ---
 
 ## Preconditions

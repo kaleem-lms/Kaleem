@@ -2,7 +2,7 @@
 name: pay-statement-pdf
 phase: v1 (wave 6, billing stream)
 modules: [billing]
-status: draft
+status: approved
 created: 2026-12-22
 closed: null
 ---
@@ -173,7 +173,7 @@ port) and `identity.services`. No import contract, event, beat entry or environm
 
 ## Open questions
 
-None open. **By approving, the owner accepts each of these:**
+None open. **The owner approved this spec on 2026-12-22, as written, with every choice listed here:**
 
 1. **Children's names in a file.** First name and initial, in a file kaleem cannot recall.
 2. **The shortening rule**, including two-word given names, and a single name shown whole.
