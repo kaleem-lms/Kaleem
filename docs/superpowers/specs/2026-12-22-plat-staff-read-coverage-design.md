@@ -3,7 +3,7 @@ name: plat-staff-read-coverage
 phase: E
 # plus the two remaining staff areas that ISSUES.md counts
 modules: [platform, curriculum]
-status: draft
+status: approved
 created: 2026-12-22
 closed: null
 ---

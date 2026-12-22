@@ -321,6 +321,14 @@ reads their **approved and paid** months, status and amount, at `me/payouts/` (n
 draft), and their own lines, adjustment reasons and rate through the two routes below. The
 dashboard has `/staff/payouts[/<id>]` and `/earnings[/<YYYY-MM>]`.
 
+**Staff reads of a run are audited** (ADR-0069). The list writes
+`billing.staff_payout_runs_listed`, naming every teacher behind the totals
+(`list_payout_runs` returns them as `teacher_ids`, which the serializer leaves out). The
+detail, and every write that answers with it (prepare, refresh, adjustment add and remove,
+rate, approve, mark paid), writes `billing.staff_payout_run_viewed`, naming the teachers with
+a row and those the run's trail names by id. Staff who only acted are not named. No teacher,
+no row; a failed audit write is a 500 and the write is rolled back.
+
 **A teacher's own earnings** (`pay-earnings-dashboard`; spec
 `docs/superpowers/specs/2026-12-15-pay-earnings-dashboard-design.md`). Two read-only routes,
 both needing a teacher profile (otherwise 403 `permission_denied`), next to `me/payouts/`

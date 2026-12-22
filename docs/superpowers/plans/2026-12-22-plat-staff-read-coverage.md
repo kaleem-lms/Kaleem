@@ -1,6 +1,6 @@
 ---
 spec: 2026-12-22-plat-staff-read-coverage-design.md
-status: draft
+status: built, awaiting landing
 ---
 
 Repos: `backend` (code), meta (docs). No migration, setting, dependency, beat entry or dashboard
@@ -12,12 +12,12 @@ code lands.
 
 ## Steps
 
-1. [ ] **Worktree.** Create `backend-plat-staff-read-coverage` as runbook section 1 says.
+1. [x] **Worktree.** Create `backend-plat-staff-read-coverage` as runbook section 1 says.
    `pay-statement-pdf` is landing and changes the backend requirements, so merge `origin/main`
    once it is in, and always before the full gate. If the gate exits 3 there is
    no image for the new requirements: ask the conductor, do not build around it.
 
-2. [ ] **The check, first and red.** `backend/tests/test_staff_reads_cover_every_staff_get.py`:
+2. [x] **The check, first and red.** `backend/tests/test_staff_reads_cover_every_staff_get.py`:
    - Walk `get_resolver()` to `(path, callback.cls)`, skipping callbacks with no DRF `cls`.
    - `_is_staff_view(cls, path)`: `IsStaff` in `permission_classes`, looking inside combined
      permissions (`op1_class`, `op2_class`), or a `staff/` segment in the path.
@@ -36,7 +36,7 @@ code lands.
      `staff_reads.record` call found by reading `*/api/*.py`; they must agree. If it lists a route
      nobody expected, cover it and add it to the hand-back.
 
-3. [ ] **First area.** Tests first, in that module's API tests, following
+3. [x] **First area.** Tests first, in that module's API tests, following
    `billing/tests/test_staff_family_billing.py`:
    - the detail view records one row with the actor, the action and exactly the people shown; a
      staff member who only acted is not in it; an unknown id is a 404 and writes nothing;
@@ -50,29 +50,29 @@ code lands.
    query (`ArrayAgg`, empty when none), and the serializer leaves them out, so the response does
    not change (the existing key-set tests hold that).
 
-4. [ ] **Second area.** The same tests and shape: the list under each of its filters, an empty
+4. [x] **Second area.** The same tests and shape: the list under each of its filters, an empty
    list, a 400 on a bad filter (no row), and the write that answers with one item. Add one test
    that a failed audit write leaves the item unchanged. Subjects are the people the body
    names, taken from the ids already on the DTO; no extra query.
 
    Step 2's first test is now green with only the two allowlist entries in the spec.
 
-5. [ ] **Course subject.** In `curriculum/tests/test_course_api.py`: `GET courses/` and
+5. [x] **Course subject.** In `curriculum/tests/test_course_api.py`: `GET courses/` and
    `GET courses/<id>/` with `AR` give an Arabic `subject.name` and the same slug, without the header
    they give "Quran", and a subject with no catalogue entry keeps its name. See both Arabic tests
    red. Then use `subject_display_name` in the two dictionaries in `curriculum/services.py`
    (`list_courses` and the course tree).
 
-6. [ ] **Mutation checks**, each red and then restored: remove the call from each newly covered
+6. [x] **Mutation checks**, each red and then restored: remove the call from each newly covered
    `GET` (the check and the route's test); remove it from the shared helper (the write tests); name
    one person too few; move a call to after the response is built with the write failing; add a
    made-up allowlist entry; revert each `subject_display_name`.
 
-7. [ ] **Gates.** Merge `origin/main`, then `_tools/backend-gate.sh <worktree>` in full and
+7. [x] **Gates.** Merge `origin/main`, then `_tools/backend-gate.sh <worktree>` in full and
    `_tools/gitleaks-range.sh`. Check that `makemigrations --check` finds nothing. Do not touch the
    coverage floor.
 
-8. [ ] **Docs, in the meta worktree**, landing with the code:
+8. [x] **Docs, in the meta worktree**, landing with the code:
    - `docs/architecture/platform.md`: replace "Writers so far" with the rule, the check and the
      allowlist.
    - The two areas' architecture docs: the action names and who each names.
@@ -82,7 +82,7 @@ code lands.
      (from `cur-phase-exit-walk`) if it is on `master` by then, otherwise say so in the hand-back.
    - This spec's and plan's status.
 
-9. [ ] **Hand back** the full list of staff `GET`s (recorded, or allowlisted with its reason), the
+9. [x] **Hand back** the full list of staff `GET`s (recorded, or allowlisted with its reason), the
    mutation results and this D3 row for the conductor: `platform` — staff read coverage, ❌ by
    design; no user-facing behaviour; held by the URL-walk test and each route's tests; not covered:
    that the right people are named on a future route, staff writes, and the Django admin.
