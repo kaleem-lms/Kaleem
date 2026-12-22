@@ -406,15 +406,20 @@ e2e flows start from.
 
 ## Boundaries
 
-`curriculum` depends on `identity` and `content`, each only through its `services` module
-plus the `AUTH_USER_MODEL` string. Three import-linter contracts hold it there:
+`curriculum` depends on `identity`, `content` and `notifications`, each only through its
+`services` module (plus the `AUTH_USER_MODEL` string for identity). Four import-linter
+contracts hold it there:
 
-- `curriculum imports no business modules except identity and content`
+- `curriculum imports no business modules except identity and content` — the name predates
+  the `notifications` edge, which the contract does not forbid
 - `curriculum does not reach past identity's public API` — `allow_indirect_imports`, so the
   legitimate `curriculum.services → identity.services → identity.models` chain stays legal
   while a direct model import fails.
 - `curriculum does not reach past content's public API` — the same shape for
   `kaleem.content.models`.
+- `curriculum does not reach past notifications' public API` — the same shape for
+  `kaleem.notifications.models`. The edge is ADR-0059's: curriculum is a producer, registering
+  its two kinds and calling `notify()` from `assign_lessons` (`curriculum/notices.py`).
 
 The `content` edge is allowed by ADR-0049. Teacher applications use it for their files, and
 cur-lesson-resources reads resources through it (`get_resources`, `resource_download_url`;
@@ -468,6 +473,30 @@ anything. The library's delete confirmation says the resource is also taken off 
 attached to (worded without the noun "lesson", which the terminology guard keeps out of the
 `resources` catalogue).
 
+## Phase C exit
+
+The roadmap's Phase C exit criteria that `content` and `curriculum` answer for
+(`docs/superpowers/specs/2026-12-22-cur-phase-exit-walk-design.md`).
+
+| Criterion | Proof |
+| --- | --- |
+| A teacher builds a 3-unit course with 10 lessons referencing uploaded resources | `dashboard/e2e/phase-exit-curriculum.spec.ts`, through the screens: a PDF uploaded on `/resources`, 3 units and 10 lessons created and the PDF attached to each, all still there after a reload. The upload is proven in CI only |
+| Assigning a lesson notifies the student | The same flow: one lesson assigned in the dialog, exactly one new notice in the student's bell, which leads to that lesson, its PDF and none of the other nine. The parent's email is `assignment-notices.spec.ts`'s |
+| New modules have architecture docs, green coverage and e2e, and pass import-linter | This page and `content.md`; the coverage floors and e2e jobs that block a merge (CLAUDE.md D3 table); the contracts in the backend's `pyproject.toml`. For `content` and `curriculum` only |
+
+**Staging walk:** not walked yet. The steps are in
+`docs/superpowers/plans/2026-12-22-cur-phase-exit-walk.md`.
+
+The 24-hour session reminder is not covered here (`ntf-reminders`, then
+`phase-c-exit-review`), and trial sessions were cut (ADR-0046).
+
+| Owed, blocking nothing | When |
+| --- | --- |
+| Uploading a PDF, attaching it and downloading it on staging | Uploads bucket credentials (final setup step) |
+| `hg-phone-pass` | The owner's phone session |
+| `hg-arabic-review` | The owner's Arabic review |
+| The assignment email in a real inbox | Mail credentials, with `hg-mail-client-render` |
+
 ## Deliberately not here
 
 - **Matching.** No `TeacherAssignment`, no ranking. Phase C1.
@@ -477,13 +506,12 @@ attached to (worded without the noun "lesson", which the terminology guard keeps
 - **Resources on a unit or a course, uploading from the builder, per-student resources**
   (`cur-resource-assignment`), copying a resource so it survives its deletion, a "used in"
   view in the library, refusing to delete an attached resource, takedown and hidden
-  resources (`cur-content-moderation`), and telling students of a new attachment
-  (`cur-assignment-notifications`).
+  resources (`cur-content-moderation`), and telling students of a new attachment, which
+  `cur-assignment-notifications` left out.
 - Moving a lesson to another unit, assigning
   a whole course in one action, due dates, assigning to a group, and sharing, duplicating or
   publishing a course. Later units build on
   these tables.
-- **Notifications about an assignment.** cur-assignment-notifications.
 - **Subject proficiency or level** (beginner vs advanced Arabic). A matching refinement; C1
   adds it if the ranking needs it.
 

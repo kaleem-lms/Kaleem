@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-cur-phase-exit-walk-design.md
-status: draft
+status: in-review
 ---
 
 - Dashboard: `dashboard-cur-phase-exit-walk`, branch `feat/cur-phase-exit-walk`, off
@@ -14,7 +14,7 @@ in step 3 are what show it can fail.
 
 ## Steps
 
-1. [ ] **Build half of the flow** (`dashboard/e2e/phase-exit-curriculum.spec.ts`). One test,
+1. [x] **Build half of the flow** (`dashboard/e2e/phase-exit-curriculum.spec.ts`). One test,
    "a 3-unit, 10-lesson course with resources, and the student is told", `timeout: 60_000`,
    with `test.step` for each stage so a failure names it. Keep the config's default retries.
    - Header comment in the style of its siblings: the spec, the accounts, why the file name
@@ -33,7 +33,7 @@ in step 3 are what show it can fail.
      - on `/curriculum`, the course's row says "3 units" and "10 lessons".
    - Use `exact: true` on every lesson name: "Exit lesson 1" is inside "Exit lesson 10".
 
-2. [ ] **Assign half, and clean-up.**
+2. [x] **Assign half, and clean-up.**
    - Assign "Exit lesson 5" (unit 2) to `ACCOUNTS.booked.name` in the dialog. Save, and wait
      for the dialog to close.
    - `booked` signs in again. Among the first page of `notifications/`, exactly one row
@@ -48,7 +48,7 @@ in step 3 are what show it can fail.
      navigating, as `curriculum-resources.spec.ts` explains. The course is gone from the list
      after a reload.
 
-3. [ ] **Run it, then break it.** Copy `_ops/e2e-resources-library.sh` to a script for this
+3. [x] **Run it, then break it.** Copy `_ops/e2e-resources-library.sh` to a script for this
    unit, with its own container names, ports and worktrees, and the current gate image. The
    flow needs no mailpit and no Celery worker, because the bell row is written in the assign's
    transaction.
@@ -62,7 +62,7 @@ in step 3 are what show it can fail.
 
    - `playwright test --list --shard=2/2` includes the new file, and shard 1's list does not.
 
-4. [ ] **Docs** (meta).
+4. [x] **Docs** (meta).
    - `docs/architecture/curriculum.md`:
      - a "Phase C exit" section: the three criteria from the spec, the proof for each, and
        the owed table. Write staging as "not walked yet"; the conductor updates it.
@@ -73,13 +73,13 @@ in step 3 are what show it can fail.
        left out.
    - `docs/architecture/content.md`: remove notices on assign from "Not here". Check its
      boundaries text against the contracts in `pyproject.toml` too.
-   - `CLAUDE.md` D3 table: one row, `curriculum`/`content` — Phase C exit flow, saying what it
+   - `CLAUDE.md` D3 table (the row text goes in the hand-back; the conductor inserts it): one row, `curriculum`/`content` — Phase C exit flow, saying what it
      covers and does not. Check for a repeated row label after merging master.
    - `ISSUES.md`: one line. Shard 1 of the e2e job ran 8.1 to 8.5 minutes against the
      9-minute limit on 2026-12-22, so the next few specs that sort before `messaging` will
      cross it; add a third shard.
 
-5. [ ] **Gates and hand-back.** Set this plan's status to `in-review`.
+5. [x] **Gates and hand-back.** Set this plan's status to `in-review`.
 
 No migration, no dependency change, no new route, no translation.
 

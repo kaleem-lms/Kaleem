@@ -1263,6 +1263,10 @@ proves; all are robustness of an unattended job.
   It is the owner-approved copy, written for the student. A teacher or parent reads it as about
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
 
+- **e2e shard 1 is close to its time limit.** It ran 8.1 to 8.5 minutes against Playwright's
+  9-minute `globalTimeout` on 2026-12-22, so the next few specs that sort before `messaging`
+  will cross it. Add a third shard (raising the limit needs an ADR). Found by cur-phase-exit-walk.
+
 ## Known-good gotchas (not bugs — read before panicking)
 
 - **Dashboard tests look catastrophically broken under memory pressure.** During the billing
