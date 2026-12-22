@@ -57,8 +57,12 @@ entry). Deleting an already-deleted id is the same not-found.
 `get_upload` and `delete_upload` trust their caller, and every consumer checks access
 (chat membership, the teaching link, ownership) first. Its own spec states the check. The
 resource services are one such consumer, and their check is ownership.
-`content` imports only `kaleem.platform` and calls `identity.services` if it must; it
-imports no business module's models, and its two import contracts are unchanged.
+`content` imports `kaleem.platform` and, of the business modules, only the public APIs of
+`identity` (`identity.services`) and `notifications` (`notifications.services`: the notices
+in `content/notices.py`, ADR-0059). Three import-linter contracts hold it there:
+`content imports no business modules except identity` (the name predates the
+`notifications` edge, which it does not forbid), `content does not reach past identity's
+public API` and `content does not reach past notifications' public API`.
 
 ## The upload policy
 
@@ -399,8 +403,8 @@ deploy and `--existing` after the colour flip to prove a file survives.
 ## Not here
 
 Any endpoint or permission check other than the profile photo's, the resource library's and
-assignment's (the other consumers, such as message attachments); notifications on assign
-(`cur-assignment-notifications`); the lesson-attachment routes, which are curriculum's
+assignment's (the other consumers, such as message attachments); the lesson-attachment
+routes, which are curriculum's
 (`docs/architecture/curriculum.md`); a staff view, reports and takedown
 (`cur-content-moderation`); replacing a
 file in place, folders, tags, search and pagination of resources; retention purges and the orphan sweep
