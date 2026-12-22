@@ -155,6 +155,9 @@ Fix everything reachable.
   days ahead of the day the job runs (checked by `pnpm-audit.sh`; the rule does not depend on
   `SCA_BLOCKING_FROM`, so it keeps working after that date). An entry past its date fails the
   job even if the advisory is gone, so delete a line when its package is fixed.
+- `pip-audit`: add `<CVE or GHSA id> <review-by YYYY-MM-DD> <reason>` to
+  `.github/security/pip-audit-allowlist.txt`, under the same rules (ADR-0078, checked by
+  `pip-audit.sh`).
 - `trivy`: add `<id> exp:<YYYY-MM-DD>` to `.trivyignore`, with a comment above it. Trivy
   enforces the expiry; keep `exp:` within 90 days by review (no code checks the horizon).
 - State the reason in the file; keep the detailed reasoning in the private record.
