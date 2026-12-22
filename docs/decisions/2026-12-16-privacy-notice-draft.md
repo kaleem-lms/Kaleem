@@ -1,0 +1,191 @@
+---
+title: Privacy notice (draft)
+status: draft
+date: 2026-12-16
+decided-by: drafted by an agent under dec-legal-texts; counsel approves, the owner commits
+supersedes: null
+superseded-by: null
+---
+
+> **Draft, not legal advice, pending counsel review.** Not approved and not published.
+> Text in `[[DOUBLE_BRACKETS]]` is a placeholder; text in `[single brackets]` is a note to
+> the reader and is not part of the document.
+
+[note: written for a parent or an adult student to read, in plain English. Placeholders and
+the tag key are in `2026-12-16-legal-drafts-index.md`; the lawful bases are proposed (index
+question 3). `rch-mkt-legal-pages` publishes it, in Arabic too, after counsel.]
+
+# Privacy notice
+
+Effective from `[[EFFECTIVE_DATE]]`. [P:set at publication]
+
+## 1. Who we are
+
+kaleem is run by `[[ENTITY_NAME]]`, of `[[ENTITY_ADDRESS]]`, in `[[ENTITY_COUNTRY]]`. We
+are the controller of the personal data described here: we decide why and how it is used.
+[D:lb-dec-legal-entity]
+
+Questions or requests about your data go to `[[PRIVACY_CONTACT]]`. [P:the contact is the owner's to supply]
+
+## 2. Who this notice is for
+
+- **Students**, of any age, and **parents** who set up and pay for a child's lessons.
+  [C:backend/kaleem/identity/models.py]
+- **Teachers** who give lessons. [C:backend/kaleem/identity/models.py]
+- **People who apply to teach** and have no account: see section 9. [C:backend/kaleem/curriculum/models.py]
+- **Visitors** to our website. [C:marketing/src/lib/locale.ts]
+
+## 3. What we collect, why, and on what basis
+
+[note: each basis is proposed and pending counsel's review.]
+
+| What | Why | Basis (proposed) |
+| --- | --- | --- |
+| Your email, name, birthdate, a password (kept as a hash), language and time zone; for a family, the link between a parent and a child | to give you an account, sign you in, and show you the product in your language and time | contract; for a child, the parent's contract and our legitimate interest in teaching the child [C:backend/kaleem/identity/models.py] [P:index question 3] |
+| What a student wants to study, when you are free, who you are matched with, each lesson's time and status | to match a student with a teacher and run the lessons | contract [C:backend/kaleem/scheduling/models.py] [C:backend/kaleem/curriculum/models.py] |
+| The live lesson | to let a student and a teacher see and hear each other. **We do not record lessons.** The picture and sound go between your browser and the other person's; a relay carries them, still encrypted, only when a direct path fails | contract [C:backend/signaling/app.py] [A:ADR-0034] |
+| What went wrong in a call: a failure code, your browser's name and connection statistics | to find and fix a call that fails | our legitimate interest in keeping lessons working [C:backend/kaleem/scheduling/models.py] |
+| A teacher's report on each lesson, and any correction our staff make to it | to tell the family what was covered and to put mistakes right | contract; our legitimate interest in quality [C:backend/kaleem/assessment/models.py] |
+| Ratings: the stars and comment a student or parent gives after a lesson, and a teacher's rating of a student | to check quality | our legitimate interest in quality [C:backend/kaleem/assessment/models.py] |
+| Points, levels, weekly streaks and badges, earned for lessons held, course lessons marked done and weeks in a row | to encourage a student to keep going | contract [C:backend/kaleem/engagement/models.py] [C:backend/kaleem/engagement/points.py] |
+| Lessons a teacher assigns and whether a student marked them done | to run the course | contract [C:backend/kaleem/curriculum/models.py] |
+| Files a teacher uploads, and a profile photo | to share study material and show who you are | contract; a photo is your choice [C:backend/kaleem/content/models.py] |
+| The plan, its status and its dates, and an identifier at our payment provider. **We never see or keep your card number** | to take a monthly payment and know who has paid | contract; our legal duty to keep accounts [C:backend/kaleem/billing/models.py] [C:backend/kaleem/billing/providers/stripe_provider.py] |
+| For teachers: what a teacher earns for each lesson and what we pay them | to pay teachers and keep accounts | contract; our legal duty [C:backend/kaleem/billing/models.py] |
+| Notices in the app and by email, and which you switch off | to tell you a lesson was booked, cancelled or reported, and about your payment | contract for notices the service needs; our legitimate interest for the others, each with a one-click unsubscribe [C:backend/kaleem/notifications/models.py] [A:ADR-0075] |
+| A record of when our staff read a person's data | so staff access is accountable | our legitimate interest [A:ADR-0069] |
+| Server logs: the time, the page asked for, the answer; and, in the host's logs, the address and browser of the request | to run the service safely and look into abuse | our legitimate interest [A:ADR-0053] [A:ADR-0068] |
+
+Messages between members, files sent in messages, and the leaderboard have their own
+sections. [owed: msg-privacy-docs]
+
+[note: whether a student's choice of Quran, Tafsir or Arabic lessons reveals religious belief
+is a question for counsel (index question 2). If it does, this table gains a condition for
+processing it, and for a child, how that is given.]
+
+We do not use your data to advertise to you. There is no analytics or advertising tool on
+kaleem. [D:dec-cookies] [P:"we do not sell it" is for the owner to confirm before it is added]
+
+## 4. Who sees your data
+
+- **You**, and, for a child, **a parent** linked to the account. [C:backend/kaleem/identity/models.py]
+- **The teacher and the student** in a lesson share that lesson. When either asks for their
+  data, the file names the other person only by an internal number and a role, so a
+  teacher's file does not carry a child's identity out of kaleem. [C:backend/kaleem/scheduling/personal_data.py]
+- **A lesson's report** is read by the student, a linked parent, the teacher who gave the
+  lesson and our staff, and for 90 days by the student's current teacher in the same subject.
+  If our staff correct a report, it says so and gives the date. [C:backend/kaleem/assessment/services.py] [C:dashboard/src/features/assessment/components/ReportDetail.tsx]
+- **A rating you give** is shared within the family as stars only. The comment is read only by
+  the person who wrote it and our staff. The teacher sees an average, and only once three
+  students have rated them. Our staff may hide a rating, which takes it out of that average.
+  [C:backend/kaleem/assessment/services.py]
+- **A teacher's rating of a student** is not shown to the family on any page. The student's
+  own download gives its stars and date, without the comment. [C:backend/kaleem/assessment/personal_data.py]
+  [note: counsel question 10 asks whether this is enough.]
+- **Points, level, streak and badges** are seen by the student and a linked parent. [C:backend/kaleem/engagement/api/views.py]
+- **Our staff**, to run matching, quality checks, support and payouts. We keep a log of when
+  staff open a person's data in our staff pages. [A:ADR-0069]
+  [note: the log does not cover every staff view yet (index, "Gaps"). This sentence is
+  published only once it does, or is narrowed.]
+- **Companies that process data for us**, listed in section 5. [D:lb-dec-legal-entity]
+
+## 5. Companies that help us
+
+| Who | What for | What they see |
+| --- | --- | --- |
+| Stripe | taking payments | your email, the plan, and the card, which only Stripe holds [C:backend/kaleem/billing/providers/stripe_provider.py] |
+| AWS (email) | sending our email | the address, subject and message [A:ADR-0016] |
+| AWS (storage) | keeping uploaded files in the EU | the files [A:ADR-0062] |
+| Cloudflare | our web addresses, and a check on the teacher-application form | traffic passing through, and what the check reads in the browser [A:ADR-0019] [C:backend/kaleem/platform/captcha.py] |
+| `[[HOSTING_PROVIDER]]` | the servers we run on, in the EU | everything on them [D:lb-dec-prod-hosting] |
+| `[[BACKUP_PROVIDER]]` | encrypted backups in the EU | encrypted copies [D:dec-backup-policy] |
+
+We run the video relay, the signaling service and our monitoring ourselves, so no other
+company receives their data. [D:lb-dec-monitoring-services] [A:ADR-0035]
+
+## 6. Moving data outside the EU
+
+Our servers, storage and backups are in the EU. [D:lb-dec-prod-hosting] [D:dec-backup-policy]
+[note: this is the decided set-up; backups are not running yet (index, "Gaps"), so confirm it
+before publication.]
+Some of the companies above are based elsewhere or may process data elsewhere. Where they
+do, the transfer relies on `[the mechanism counsel confirms: index question 4]`.
+[P:the mechanism is not known until the agreements are read]
+
+## 7. How long we keep it
+
+Each kind of data has its own limit: for example call failures 90 days, notices 90 days,
+server logs under 30 days, a chat 12 months after the teaching ends, and the billing
+record 12 months after an account is deleted. The full table is in the retention schedule,
+which is published with this notice. [D:lb-dec-retention] [D:dec-retention-new-domains] [D:dec-msg-retention]
+[note: `rch-mkt-legal-pages` publishes the schedule, and `lb-privacy-notice-final` brings
+it up to date.]
+
+When you delete your account, your name, email, birthdate and password are removed at once
+and the account is left as an empty record, because other people's lessons and reports
+refer to it. [D:lb-dec-erasure-semantics] [C:backend/kaleem/identity/personal_data.py]
+
+## 8. Your rights, and how to use them
+
+You may ask to see your data, correct it, delete it, limit or object to how we use it,
+take it with you, or withdraw a consent you gave. [P:the GDPR rights, for counsel to confirm and word]
+
+- **See and take your data.** Sign in and download it from your account page: one file with
+  everything we hold about you that is yours to have. A person's export does not name
+  another person in a shared lesson. [C:backend/kaleem/platform/personal_data.py] [C:backend/kaleem/scheduling/personal_data.py]
+- **Delete your account.** Sign in, choose delete, and enter your password. A subscription
+  that is still running must be cancelled first, a teacher with earnings not yet paid
+  out cannot delete until they are, and an account cannot be deleted while an open report
+  about the person's messages is still being looked at. [C:backend/kaleem/billing/personal_data.py] [C:backend/kaleem/messaging/personal_data_reports.py]
+- **Anything else,** or if you cannot sign in, write to `[[PRIVACY_CONTACT]]`. A parent may
+  make a request for a child. [P:contact route for rights not offered in the product]
+- **Complain** to `[[SUPERVISORY_AUTHORITY]]`. [P:the authority is counsel's to name]
+
+## 9. If you apply to teach
+
+You do not need an account to apply. We collect your name, email, language, a link to a
+video, the subjects you would teach, your answers to our questions, and a CV and
+certificates if you attach them. [C:backend/kaleem/curriculum/models.py]
+
+Only our staff read an application, to decide whether to invite you to teach, and each read
+is logged. [C:backend/kaleem/curriculum/applications.py] [A:ADR-0069] The basis is steps at
+your request before a contract. [P:proposed, index question 3]
+
+We keep a rejected application for 6 months after the decision and one still waiting for
+12 months after you sent it, then delete it with its files. If we accept you, it becomes
+part of your teacher account. [C:backend/kaleem/curriculum/applications.py]
+
+The form is guarded by a check from Cloudflare (Turnstile). [C:dashboard/src/features/teacher-application/components/CaptchaWidget.tsx]
+To see, correct or delete your application, write to `[[PRIVACY_CONTACT]]`; staff can delete
+it on request. [C:backend/kaleem/curriculum/applications.py]
+
+## 10. Children
+
+kaleem teaches children. A parent can create an account for a child and link to it, and
+sees the child's schedule, lesson reports, points, level, streak and badges. A parent can
+also rate the child's lessons. [C:backend/kaleem/identity/models.py] [C:backend/kaleem/assessment/services.py] [C:backend/kaleem/engagement/api/views.py]
+[note: this lasts as long as the link does, with no change when the child turns 18: counsel
+question 9.]
+
+A child may join the leaderboard, shown to others only under a made-up name, only with a
+parent's recorded approval. [C:backend/kaleem/engagement/models.py]
+
+**No minimum age.** Today a person of any age can register themselves. We have not set a
+minimum age. [D:rch-d-minors] [C:backend/kaleem/identity/api/serializers.py]
+[note: the paragraph counsel approves for this goes here (index question 1). The owner's
+decision was no age gate; the law's age of digital consent runs from 13 to 16 by country.
+This section cannot be published until counsel has settled the wording.]
+
+A parent can ask us at any time to show, correct or delete a child's data. [P:for counsel to confirm]
+
+## 11. Cookies and what stays on your device
+
+We use a sign-in cookie, a security cookie and a few settings in your browser, and no
+analytics or advertising cookies. The app can keep your next two weeks of lessons on your
+device so it opens without a connection; it is deleted when you sign out. The cookie notice
+lists each one. [D:dec-cookies] [A:ADR-0065]
+
+## 12. Changes
+
+We will say here when this notice changes, with the date, and tell you if a change matters
+to you. [P:drafting only; counsel to settle]
