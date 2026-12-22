@@ -1,8 +1,8 @@
 # engagement — architecture
 
 Points for the lessons a student actually had, a level computed from them, a weekly
-streak, an opt-in leaderboard and auto-awarded badges on top. The dashboard card and the
-achievements page are a later unit (`eng-dashboard-ui`) and build on this.
+streak, an opt-in leaderboard and auto-awarded badges on top. The dashboard shows them to the
+student and their linked parent ([Progress UI](#progress-ui-eng-dashboard-ui)).
 
 Specs: `docs/superpowers/specs/2026-11-22-eng-points-levels-design.md`,
 `docs/superpowers/specs/2026-11-22-eng-streaks-design.md`,
@@ -83,8 +83,9 @@ event log only reaches back 90 days and starts 2026-11-08; the replay is idempot
 ```
 
 `streak` is zeroed (`0`, `0`, `false`) for a student with no lessons yet. A caller with no student profile gets 403 `permission_denied` (message translated, with an
-Arabic catalog entry). There is no way to name another user. Who may see a student's points:
-the student; a linked parent in `eng-dashboard-ui`; teachers never. Other students see a
+Arabic catalog entry). `me/` names no one else; a parent reads a child through
+`students/<id>/` (below). Who may see a student's points:
+the student; a linked parent; teachers never. Other students see a
 student's month points only on the leaderboard, below, as an alias.
 
 ## Weekly streaks
@@ -274,12 +275,13 @@ erDiagram
 description, earned_at, progress: {current, target}}]}`. `name` and `description` are Arabic
 when the request's language is Arabic. A caller with no student profile gets 403
 `permission_denied` (the new msgid "view badges without a student profile" has an Arabic
-draft). There is no way to name another user; the parent's view is `eng-dashboard-ui`'s.
+draft). It names no one else; a parent reads a child's badges through
+`students/<id>/badges/`.
 
 **Personal data.** Hook pair `engagement.badges` over `engagement.BadgeAward`. Export: each
 row as `{badge, awarded_at}`, including an id the catalogue no longer lists, no row ids.
 Erase: deletes the person's rows, idempotent. Retention is the account's lifetime. The
-student sees their badges; a linked parent will (`eng-dashboard-ui`); teachers, other
+student sees their badges, and so does a linked parent; teachers, other
 students and staff screens never do.
 
 **Deploy.** The migration (`0005_badgeaward`) only adds a table, so the old release never
@@ -289,3 +291,35 @@ delivered lesson, catches up.
 
 **Owed.** `hg-arabic-review` for every Arabic name and description in the catalogue and the
 new 403 msgid (drafts, deferred to the final pass).
+
+## Progress UI (`eng-dashboard-ui`)
+
+Spec: `docs/superpowers/specs/2026-12-17-eng-dashboard-ui-design.md`. No model, migration,
+event, task or import-contract change: two read endpoints and dashboard screens.
+
+| Endpoint | Body | Who |
+| --- | --- | --- |
+| `GET students/<student_id>/` | as `me/` | the student, or a parent linked to them |
+| `GET students/<student_id>/badges/` | as `badges/` | the same |
+
+`<student_id>` is a user id. One guard (`_readable_student` in `api/views.py`) answers both:
+the caller is that user or `identity.services.is_parent_of` holds, and the id holds a student
+profile. Every other case, an id with no account included, is one 404 `not_found` body, so
+the route never confirms who exists. The numbers are the student's own (their ledger, their
+time zone for streak weeks); badge names follow the request's language. No name, email or
+other id is in either body.
+
+In the dashboard (`src/features/engagement/`, strict zod schemas):
+
+- **Home, student:** the "Your progress" block, last in the Learning section, with its own
+  query, skeleton and "Try again", so its failure leaves the sessions on screen.
+- **`/achievements`:** streak and level, then every badge in catalogue order, earned (with the
+  date) or with "N of M" progress. In the nav for students. One generic icon per criterion,
+  decorative; no religious imagery or calligraphy, and nothing that ranks students.
+- **Home, parent:** each child card carries "Level N · N-week streak" and a link to
+  `/achievements?student=<id>`, loading and failing per child. There is no parent nav entry.
+
+**Personal data.** Nothing new is stored; export and erase are unchanged.
+
+**Fixtures.** `seed_e2e_badge_lesson` (scheduling) leaves one started lesson to close;
+`seed_e2e_badges` (engagement) writes nine delivered lessons on source ids from 9,100,000.
