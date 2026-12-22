@@ -37,7 +37,8 @@ made a PDF used about 45 MB more memory.
 
 ## What the trial found
 
-1. **A font that fails to load is silent.** A test asserts the embedded font by name.
+1. **A font that fails to load is silent.** A test asserts the embedded font by name and that
+   both font files were asked for: a bold face stays listed when the Bold file fails to load.
 2. **A mixed-direction name needs an explicit direction.** `dir` is set from the name's own
    script, and each amount is marked left to right.
 3. **Copying some Arabic words out of the PDF swaps letters** (words with a joined pair).

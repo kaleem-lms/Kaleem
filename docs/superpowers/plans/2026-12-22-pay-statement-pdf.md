@@ -112,6 +112,9 @@ Mutation checks, each red with the control removed and green with it restored:
 | print the full student name | three content tests; e2e download flow |
 | raise the refusal in the account's language | the not-paid refusal test |
 | the font path | the embedded-font and font-serving tests |
+| the Bold font address alone | the embedded-font test |
+| the progress logger's level | the owning-teacher download test |
+| the button's `key` by month | the dashboard's month-switch test |
 | the fetcher (dropped, or allowing everything) | the font, HTML and refusal tests |
 | mark the reason safe | the HTML-in-a-reason test |
 | no `dir` on the student | the Latin-name-in-Arabic test |
