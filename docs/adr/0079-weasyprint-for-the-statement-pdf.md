@@ -39,12 +39,20 @@ made a PDF used about 45 MB more memory.
 
 1. **A font that fails to load is silent.** A test asserts the embedded font by name.
 2. **A mixed-direction name needs an explicit direction.** `dir` is set from the name's own
-   script, and amounts and dates of the same kind are isolated.
+   script, and each amount is marked left to right.
 3. **Copying some Arabic words out of the PDF swaps letters** (words with a joined pair).
    Turning ligatures off fixed the copied text and broke how `لا` looks, so the look wins.
    The month page carries the same facts as accessible HTML.
 4. **pypdf could not read the text** of files made on the Debian image; `pdftotext` could.
 5. **A name in a script the fonts lack prints as empty boxes** (`ISSUES.md`).
+6. **Importing WeasyPrint changes Pillow for the whole process.** It switches
+   `ImageFile.LOAD_TRUNCATED_IMAGES` on, and `content`'s refusal of a cut-off upload depends
+   on it being off. Found while building, by the existing upload test. The one loader in
+   `billing/statements.py` puts the flag back, and a test holds it. API workers are
+   single-threaded, so no request sees the flag in between. **Import WeasyPrint only through
+   that loader**, and re-check this on every WeasyPrint upgrade.
+7. **A short message without a context can be answered by another app's catalogue.** The
+   statement's strings carry the gettext context `statement`.
 
 ## Alternatives considered
 

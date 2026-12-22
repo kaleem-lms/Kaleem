@@ -216,6 +216,14 @@ jobs:
           python-version: "3.13"
       - name: Install dependencies
         run: pip install -r requirements/local.txt
+      # The statement PDF (billing, ADR-0079) needs these system libraries to render,
+      # and its tests read the file back with poppler's tools. The backend Dockerfile
+      # installs the same libraries; a test fails, never skips, without them.
+      - name: Install the statement PDF libraries and poppler
+        run: |
+          packages="libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils"
+          dpkg -s $packages >/dev/null 2>&1 \
+            || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $packages; }
       # The translation catalogs are compiled from their .po files, and the
       # completeness check shells out to GNU gettext (msgfmt, xgettext). The runner
       # image ships it; this makes that a checked fact instead of an assumption.
@@ -532,6 +540,14 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: pip install -r requirements/local.txt
+      # The statement PDF (billing, ADR-0079) needs these system libraries to render,
+      # and its tests read the file back with poppler's tools. The backend Dockerfile
+      # installs the same libraries; a test fails, never skips, without them.
+      - name: Install the statement PDF libraries and poppler
+        run: |
+          packages="libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils"
+          dpkg -s $packages >/dev/null 2>&1 \
+            || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $packages; }
       # The seeds are an ordered manifest kept in the backend repo
       # (backend/config/e2e_seeds.txt). A unit that needs fixture state appends a
       # line there; it does not edit this file.
