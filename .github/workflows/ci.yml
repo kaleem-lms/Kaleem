@@ -216,6 +216,14 @@ jobs:
           python-version: "3.13"
       - name: Install dependencies
         run: pip install -r requirements/local.txt
+      # The statement PDF (billing, ADR-0079) needs these system libraries to render,
+      # and its tests read the file back with poppler's tools. The backend Dockerfile
+      # installs the same libraries; a test fails, never skips, without them.
+      - name: Install the statement PDF libraries and poppler
+        run: |
+          packages="libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils"
+          dpkg -s $packages >/dev/null 2>&1 \
+            || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $packages; }
       # The translation catalogs are compiled from their .po files, and the
       # completeness check shells out to GNU gettext (msgfmt, xgettext). The runner
       # image ships it; this makes that a checked fact instead of an assumption.
@@ -393,8 +401,9 @@ jobs:
   # Postgres, seed, API and nginx, so the shards share no state. `fullyParallel` lets
   # `--shard` split by test, not by file. The required check is still named `e2e`: it
   # is the aggregator job below, so branch protection did not change.
+  # Three since 2026-12-22: shard 1 of 2 had reached 8.1-8.5 of the 9 minutes.
   e2e-shard:
-    name: e2e (shard ${{ matrix.shard }}/2)
+    name: e2e (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     # 25, not 15: setup is normally ~3 min and the tests ~5, but a slow Playwright browser
     # download (519 s on 2026-12-14) once used most of 15 and cancelled a green shard.
@@ -404,7 +413,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     # `verified != 'true'` and not `== 'false'`: the guard step is skipped on
     # pull_request events, so this output is the EMPTY STRING there, not "false".
     #
@@ -536,6 +545,14 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: pip install -r requirements/local.txt
+      # The statement PDF (billing, ADR-0079) needs these system libraries to render,
+      # and its tests read the file back with poppler's tools. The backend Dockerfile
+      # installs the same libraries; a test fails, never skips, without them.
+      - name: Install the statement PDF libraries and poppler
+        run: |
+          packages="libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils"
+          dpkg -s $packages >/dev/null 2>&1 \
+            || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $packages; }
       # The seeds are an ordered manifest kept in the backend repo
       # (backend/config/e2e_seeds.txt). A unit that needs fixture state appends a
       # line there; it does not edit this file.
@@ -723,7 +740,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Run e2e
         working-directory: dashboard
-        run: pnpm e2e --shard=${{ matrix.shard }}/2
+        run: pnpm e2e --shard=${{ matrix.shard }}/3
 
       # A red e2e job with no artefact is a guessing game.
       - name: Collect the nginx log

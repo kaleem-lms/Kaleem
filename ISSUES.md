@@ -321,6 +321,9 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Dashboard Arabic for a taken-back session reads as "not updated (refunded)" (found 2026-12-22, pay-statement-pdf).** `payouts.json` (`ar`) says غير محدثة (مستردّة) in two places; the statement PDF says فائتة (مستردّة). Correct them at `hg-arabic-review`.
+- **The statement PDF prints empty boxes for names in scripts its fonts lack (pay-statement-pdf, 2026-12-22).** The bundled IBM Plex Sans Arabic covers Latin and Arabic. A name in, for example, Chinese characters shows as boxes. Fonts for every script are large, so the limit was accepted with the spec.
+- **A gettext message without a context can be answered by another installed app's catalogue (found 2026-12-22, pay-statement-pdf).** "Sessions" printed the Arabic of `django.contrib.sessions`. The statement strings use the context `statement`; other short msgids elsewhere in the backend may collide the same way.
 - **Three near-identical "for whom" pickers (found 2026-12-14 by cur-resource-assignment).** `LessonsForPicker` (curriculum) and `ResourcesForPicker` (resources) differ only in their label key, and the schedule has a third shape. Fold them into one `@/ui` primitive taking the label as a prop. Kept separate in that unit so students and parents meet one behaviour while each feature shipped.
 - **billing `get_session_allowance` writes inside a read (found 2026-12-14, ana-parent-dashboard).** It applies a due `SessionCredit` to the cycle with an insert (`_credits_for_cycle`), so `scheduling.get_quota` can write. Analytics reads run under `read_only` and cannot call it, so the parent's Home reads each child's quota from the scheduling endpoint instead. A side-effect-free quota read in billing would let analytics batch it; that changes billing semantics, so it is its own unit.
 - **Arabic word for "resource" differs between backend and dashboard (found 2026-12-14, cur-lesson-resources).** The backend catalogs say الموارد ("manage resources", the 500-resource limit, "Resource not found."), the dashboard's `resources.json` and `curriculum.json` say المصادر. Pick one at the Arabic review (`hg-arabic-review`) and make both agree.
@@ -1243,6 +1246,8 @@ proves; all are robustness of an unattended job.
 - **The "weekly time booked" email says "Your weekly session", to the teacher and parents too.**
   It is the owner-approved copy, written for the student. A teacher or parent reads it as about
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
+
+- **The course subject stays in English on the teacher's Arabic course pages.** `GET curriculum/courses/` and `courses/<id>/` answer `Accept-Language: ar` with the English subject name, while `curriculum/subjects/` translates it. Found 2026-12-22 by cur-phase-exit-walk; it was there before.
 
 ## Known-good gotchas (not bugs — read before panicking)
 
