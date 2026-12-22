@@ -3,6 +3,7 @@ number: 0047
 title: The dependency and image scans are report-only until a date written here, then block
 status: accepted
 date: 2026-10-18
+amended-by: ADR-0078 (point 5 now covers pip-audit too)
 amends: ADR-0030 (the scanner set, and "Submodule histories are not scanned")
 ---
 
