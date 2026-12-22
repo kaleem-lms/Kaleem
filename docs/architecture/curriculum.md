@@ -99,10 +99,13 @@ erDiagram
   404 "Lesson not found." (the error carries the `error resource` entry, so it is answered in
   Arabic). Editing a lesson keeps it done. **Withdrawing a done lesson forgets that it was
   done** (the row is hard-deleted), and assigning it again starts not done: the owner's answer
-  to Q3, so completion does not survive in a table of its own. Points for a completed lesson
-  are not here; `eng-more-sources` adds the event and the rule, once per student per lesson
-  and never reversed. Curriculum publishes no event and no read service for engagement
-  (engagement may import only identity), so the HTTP reads below are the read API.
+  to Q3, so completion does not survive in a table of its own. **The event**
+  (`eng-more-sources`, `curriculum/events.py`): a mark that changes a row from not done to
+  done publishes `curriculum.lesson_completed` (version 1: `lesson_id`, `student_id`,
+  `occurred_at` = the stored `completed_at`) in the same transaction, so a second mark, a 404
+  and a rollback publish nothing, and an undo publishes nothing. Engagement subscribes and
+  rewards a lesson once; curriculum offers it no read service (engagement may import only
+  identity), so the HTTP reads below are the read API.
 
 ADR-0023 for assignments: the table holds which lessons a student holds and since when,
 linked to the student's user id (for a child account, children's data), plus whether and
@@ -469,8 +472,8 @@ attached to (worded without the noun "lesson", which the terminology guard keeps
 
 - **Matching.** No `TeacherAssignment`, no ranking. Phase C1.
 - **Booking, sessions, quota, video.** Phases C2 and C3.
-- **Points, badges or an event for a completed lesson** (`eng-more-sources`), a teacher or
-  parent marking a lesson done, a history of marks, and notifying the teacher.
+- A teacher or parent marking a lesson done, a history of marks, and notifying the teacher.
+  Points and badges for a completed lesson are engagement's (`eng-more-sources`).
 - **Resources on a unit or a course, uploading from the builder, per-student resources**
   (`cur-resource-assignment`), copying a resource so it survives its deletion, a "used in"
   view in the library, refusing to delete an attached resource, takedown and hidden
