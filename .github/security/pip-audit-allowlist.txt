@@ -1,0 +1,10 @@
+# pip-audit allowlist for the `security` job (ADR-0047 point 5, extended by ADR-0078).
+#
+# One advisory per line:   <CVE|GHSA|PYSEC id> <review-by YYYY-MM-DD> <reason, free text>
+#
+# A line is allowed only for a finding triaged as NOT REACHABLE in what ships. A reachable
+# finding is fixed, never listed here. `pip-audit.sh` fails the job on an entry past its
+# review-by date or more than 90 days ahead. Delete the line once a fixed version is pinned.
+#
+# Do NOT add a line to make a red run green. Same rule as .gitleaksignore.
+CVE-2026-137940 2027-01-21 pillow 13.0.0, no fixed release yet: a crash in ImageMath divide/modulo on 32-bit integer images from crafted TIFFs; the backend never uses ImageMath and opens only JPEG, PNG and WebP (kaleem/content/images.py)
