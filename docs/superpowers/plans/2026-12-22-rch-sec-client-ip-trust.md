@@ -83,7 +83,7 @@ Commit messages and comments describe the control only.
 
 ### Gates
 
-16. [ ] `backend-gate.sh <wt>` full; `bash scripts/test-deploy-lib.sh` in infra; in meta, the four
+16. [x] `backend-gate.sh <wt>` full; `bash scripts/test-deploy-lib.sh` in infra; in meta, the four
     scripts of steps 10 and 11 against the infra worktree's compose file; `shellcheck` on changed
     scripts; `gitleaks-range.sh` on all three branches.
 
