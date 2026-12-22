@@ -234,12 +234,12 @@ jobs:
       # identically on a developer's machine and on this runner. It is a ratchet
       # floor set to the measured value, not the 100% target — see ADR-0026.
       - name: Run tests with coverage
-        # --cov=kaleem --cov=signaling: signaling is a separate service in the
-        # same repo (ADR-0035) and must be inside the coverage gate, not beside
-        # it. Never a bare `--cov`: it falls back to the `include` filter and
-        # omits files no test imports, reading ~0.55 high -- which set a false
-        # floor once already (see pyproject.toml).
-        run: pytest --cov=kaleem --cov=signaling --cov-report=term-missing -v
+        # --cov=kaleem --cov=signaling --cov=inbox: signaling and inbox are separate
+        # services in the same repo (ADR-0035, ADR-0050) and must be inside the
+        # coverage gate, not beside it. Never a bare `--cov`: it falls back to the
+        # `include` filter and omits files no test imports, reading ~0.55 high -- which
+        # set a false floor once already (see pyproject.toml).
+        run: pytest --cov=kaleem --cov=signaling --cov=inbox --cov-report=term-missing -v
 
   dashboard-lint:
     runs-on: ubuntu-latest
@@ -486,6 +486,10 @@ jobs:
       DJANGO_VIDEO_PROVIDER: kaleem.scheduling.providers.signaling_provider.SignalingProvider
       DJANGO_SIGNALING_SECRET: ci-test-signaling-secret
       DJANGO_SIGNALING_URL: ws://ws.kaleem.localhost:9000
+      # The chat relay (ADR-0050), started below. It shares the signing secret above. In
+      # production it is one path on the signaling host; here it is its own port, which is
+      # why the dashboard is also given its origin for the policy.
+      DJANGO_INBOX_URL: ws://ws.kaleem.localhost:9001
       # SignalingProvider fails closed (ImproperlyConfigured) without both TURN
       # values, so they must be set -- but there is no TURN server in CI and there
       # should not be one: the test's two peers are on the same host and connect
@@ -581,6 +585,25 @@ jobs:
             sleep 2
           done
           echo "::error::Signaling never became ready"; cat /tmp/signaling.log; exit 1
+
+      # The chat relay (backend/inbox/app.py, ADR-0050). Ready, not only live: it is
+      # ready once its Redis subscription is confirmed, and e2e/messaging-realtime.spec.ts
+      # is meaningless before that.
+      - name: Start the inbox relay
+        working-directory: backend
+        env:
+          INBOX_REDIS_URL: redis://localhost:6379/0
+        run: |
+          nohup uvicorn inbox.app:app --host 0.0.0.0 --port 9001 \
+            --log-config inbox/logconf.json \
+            > /tmp/inbox.log 2>&1 &
+      - name: Wait for the inbox relay
+        run: |
+          for _ in $(seq 1 60); do
+            curl -sf -o /dev/null http://ws.kaleem.localhost:9001/health/ready/ && exit 0
+            sleep 2
+          done
+          echo "::error::Inbox relay never became ready"; cat /tmp/inbox.log; exit 1
 
       # Tasks queued with `.delay()` sit in Redis until something consumes them, and
       # nothing did in this job. The worker is the same command as
@@ -682,6 +705,7 @@ jobs:
             -e KALEEM_API_URL=http://api.kaleem.localhost:8000/api/v1/ \
             -e KALEEM_CSRF_COOKIE_NAME=kaleem_csrftoken \
             -e KALEEM_SIGNALING_URL=ws://ws.kaleem.localhost:9000 \
+            -e KALEEM_INBOX_URL=ws://ws.kaleem.localhost:9001 \
             -e KALEEM_CSP_MODE=enforce \
             "$image"
       - name: Wait for the dashboard
@@ -715,6 +739,7 @@ jobs:
             dashboard/test-results/
             /tmp/django.log
             /tmp/signaling.log
+            /tmp/inbox.log
             /tmp/celery.log
             /tmp/nginx.log
           retention-days: 7
@@ -974,7 +999,7 @@ jobs:
           exit "$worst"
 
   # ADR-0047 addendum. semgrep over the code that ships (backend `kaleem`, `signaling`,
-  # `config`, and `dashboard/src`) with the pinned OWASP-tagged `security` rules. A finding
+  # `inbox`, `config`, and `dashboard/src`) with the pinned OWASP-tagged `security` rules. A finding
   # is report-only until SCA_BLOCKING_FROM and blocking from it (sca-gate.sh); a scan that
   # failed, or that read less than it should have, fails on every day. The wrapper is
   # `.github/scripts/semgrep-scan.sh`; the `security` job self-tests it.
