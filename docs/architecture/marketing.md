@@ -46,7 +46,8 @@ shipped behaviour (for example: a parent never enters the lesson, `scheduling/ro
 `is_participant`; the 24-hour cancellation window, `scheduling/booking.py` `CANCELLATION_NOTICE`).
 No testimonial, statistic, count, credential, partnership, outcome claim, price or sacred text.
 A unit test fails on any digit in the `home` copy, which is how a number cannot slip in during a
-copy edit; a claim that is added must first add its row. When the behaviour behind a row changes
+copy edit. The one exception is the age 18 in the two sentences about reading a child's messages,
+which a second test requires. A claim that is added must first add its row. When the behaviour behind a row changes
 (the cancellation window, the lesson allowance), the copy goes stale silently, so the unit that
 changes the behaviour updates the copy. Headings use the display face for English only (Fraunces
 has no Arabic glyphs).
