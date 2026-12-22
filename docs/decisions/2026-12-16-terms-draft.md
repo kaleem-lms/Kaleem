@@ -106,7 +106,8 @@ pay for it is reversed. [C:backend/kaleem/scheduling/models.py] [C:backend/kalee
 
 ## 8. Using lessons and the service
 
-[note: the rules below are proposals for counsel; none is an existing control.]
+[note: the rules below are proposals for counsel; only the last one, on reports and
+suspension, describes a control that exists.]
 
 - Be on time and be respectful. Do not harass, threaten or discriminate against anyone.
   [P:conduct rule]
@@ -116,9 +117,8 @@ pay for it is reversed. [C:backend/kaleem/scheduling/models.py] [C:backend/kalee
   at a lesson. [P:proposed rule; for counsel with question 1]
 - Do not misuse the service: no scraping, no attempts to get at other people's accounts or
   data, no uploading of unlawful or harmful content. [P:conduct rule]
-- Tell us about a concern with a message or a person through the report control; we may
-  suspend a person's messaging while we look into it. [C:backend/kaleem/messaging/models.py]
-  [owed: msg-privacy-docs]
+- Tell us about a concern with a message or a chat through the report control. Our staff can
+  stop a person from sending messages, for a time or until we lift it. [C:backend/kaleem/messaging/services.py] [C:backend/kaleem/messaging/policy.py]
 
 ## 9. Your content
 

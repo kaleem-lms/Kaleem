@@ -37,8 +37,10 @@ cannot do without. [P:proposed wording for the owner to confirm against the plan
 
 The same things the privacy notice describes for a family and a lesson: the account and
 family details you enter, the lessons you book, the live lesson itself (which we do not
-record), the teacher's report, any rating you give, and your child's points and badges.
-[C:backend/kaleem/identity/models.py] [C:backend/kaleem/scheduling/models.py] [A:ADR-0034] [C:backend/kaleem/assessment/models.py] [C:backend/kaleem/engagement/models.py]
+record), the teacher's report, any rating you give, and your child's points and badges. Also
+the messages and any file sent in chat, any report about them, and, if your child asks to join
+the leaderboard and you approve, the made-up name and the record of your approval.
+[C:backend/kaleem/identity/models.py] [C:backend/kaleem/scheduling/models.py] [A:ADR-0034] [C:backend/kaleem/assessment/models.py] [C:backend/kaleem/engagement/models.py] [C:backend/kaleem/messaging/models.py]
 
 [note: the owner states here whether the preview takes real payments, and whether it sends
 real email. Neither is assumed by this draft.]
@@ -49,6 +51,12 @@ Our staff, who run the preview; your child's teacher; and, for a child, you. We 
 when staff open your data in our staff pages. If you rate a lesson, the teacher does not see
 your comment, only an average once three students have rated them. The companies that run the software are the ones in
 the privacy notice, and no analytics or advertising tool is used. [A:ADR-0069] [D:dec-cookies] [C:backend/kaleem/assessment/services.py]
+
+Messages and files are seen by the people in the chat. You can read your child's chats with
+teachers, and your child is told. In a group, the other members and the parents of members
+under 18 see your child's name and messages. Our staff read a chat only while it has an open
+report, and each read is logged. If your child joins the leaderboard, its other members see a
+made-up name, a place and that month's lesson points. [C:backend/kaleem/messaging/policy.py] [C:backend/kaleem/messaging/services.py] [C:backend/kaleem/engagement/leaderboard.py]
 [note: the log does not cover every staff view yet (index, "Gaps").]
 
 ## How long we keep it
