@@ -18,7 +18,9 @@ own. Spec: `docs/superpowers/specs/2026-11-22-rch-mkt-foundation-design.md`.
   locale's lockup (`lockup-ltr` on `/`, the stacked `lockup-rtl` on `/ar/`) inside the home `<h1>`. It
   is inlined, never `<img src>`, because an external SVG does not inherit `currentColor` and would
   paint black; the colour is the holder's `text-primary-text`, and forced colours follow it. The span
-  is `role="img"` with `aria-label`, and the `<h1>` keeps its heading role. A page with two lockups
+  is `role="img"` with `aria-label`, which is its only name: the file's own Latin `<title>` is stripped
+  on inlining (as in the dashboard's `Wordmark`), so `/ar/` has no English name or tooltip, and the
+  document's `<title>` is the only one on the page. The `<h1>` keeps its heading role. A page with two lockups
   would repeat the lockup's `id="ar"` / `id="la"`. `public/` holds copies of `favicon.svg`,
   `favicon-32.png`, `apple-touch-icon.png`, `og.png` and the two email headers (`email-header.png`
   160x81, `@2x` 320x163) from the package's `brand/dist/`; `tests/brand-assets.test.ts` fails when a
