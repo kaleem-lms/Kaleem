@@ -1,14 +1,16 @@
 # assessment — architecture
 
 What happened in a lesson, and how each side rated it: a teacher's report on a lesson, and
-the stars one party gives the other. Today that is two tables, a typed report schema, a
-Python service interface, the personal-data hooks, the report routes (asm-report-api) and
-the rating routes with their screens (asm-ratings). Staff views of ratings, hiding one and
-the distribution are asm-admin-oversight's.
+the stars one party gives the other, and what staff may do about both. Today that is three
+tables, a typed report schema, a Python service interface, the personal-data hooks, the
+report routes (asm-report-api), the rating routes with their screens (asm-ratings) and the
+staff oversight routes and pages (asm-admin-oversight).
 
 Specs: `docs/superpowers/specs/2026-10-18-asm-module-foundation-design.md`,
 `docs/superpowers/specs/2026-10-25-asm-report-api-design.md`,
-`docs/superpowers/specs/2026-12-16-asm-ratings-design.md` · ADR-0051
+`docs/superpowers/specs/2026-12-16-asm-ratings-design.md`,
+`docs/superpowers/specs/2026-12-17-asm-admin-oversight-design.md` · ADR-0057 (staff work in
+the dashboard) · ADR-0069 (the staff-read log) · ADR-0051
 (the edge to scheduling) · ADR-0048 (export and erase hooks) · Status: built, awaiting landing
 by asm-module-foundation; no progress snapshot (`asm-d-progress-scope`, deferred).
 
@@ -20,12 +22,16 @@ erDiagram
     Session ||--o{ Rating : "has up to two"
     User ||--o{ SessionReport : "is the subject of / writes"
     User ||--o{ Rating : "gives / receives"
+    Rating ||--o{ StaffChange : "hidden or shown"
+    SessionReport ||--o{ StaffChange : "corrected"
+    User ||--o{ StaffChange : "made (SET_NULL)"
 ```
 
 - **SessionReport** — `session` (string FK to `scheduling.Session`, CASCADE, unique: one
   per lesson), `student` (copied from the lesson when written, so reads by student never
   join scheduling), `author` (nullable, SET_NULL: empty after the author's erasure),
-  `content` (JSON), `created_at`, `updated_at`. Index `(student, created_at)`.
+  `content` (JSON), `created_at`, `updated_at`, `corrected_at` (nullable: set by a staff
+  correction and never cleared; it is all a reader learns). Index `(student, created_at)`.
 - **Rating** — `session` (string FK, CASCADE), `rater`, `ratee` (copied from the lesson),
   `student` (the lesson's student, copied when written; nullable until a later contract
   step, `ISSUES.md`), `direction` (`student_to_teacher` or `teacher_to_student`), `stars`
@@ -36,6 +42,11 @@ erDiagram
   what the three-student threshold counts, since a parent may be the rater. Migration
   `0002` adds it (additive) and fills older rows: the rater of a student-to-teacher row,
   the ratee of a teacher-to-student row.
+- **StaffChange** — one row per staff change (migration `0003`, additive): `actor`
+  (SET_NULL), `action` (`rating_hidden`, `rating_shown`, `report_corrected`), `rating` or
+  `report` (CASCADE), `reason` (1 to 500 characters, database `CHECK`), `previous_content`
+  (the report's content before a correction), `created_at`. A second `CHECK` ties the
+  action to its target. Index `(report, created_at)`.
 
 Every foreign key has `related_name="+"`: there is no reverse accessor from a lesson or a
 user into these rows. The lesson relation is a string reference, so nothing imports
@@ -70,7 +81,9 @@ belong to the teacher-report UI, not here.
 ## Public API
 
 Everything outside the module goes through `kaleem.assessment.services`, which returns
-frozen dataclasses (`ReportInfo`, `ReportView`, `ReportLesson`, `ReportEntry`, `ReportDue`, `RatingInfo`, `RatingView`, `RateableSession`, `RatingSummary`), never models. Lesson facts come from
+frozen dataclasses (`ReportInfo`, `ReportView`, `ReportLesson`, `ReportEntry`, `ReportDue`, `RatingInfo`, `RatingView`, `RateableSession`, `RatingSummary`, and the staff DTOs
+`StaffUnreported`, `StaffRatingSummary`, `StaffRatingRow`, `StaffTeacherRatings`,
+`RatingVisibility`, `StaffCorrection`, `StaffReportView`), never models. Lesson facts come from
 `scheduling.services.get_session` (one lesson) and `sessions_by_id` (a batch, one query); the student's parents from
 `identity.services.is_parent_of`; "is their current teacher" from
 `scheduling.services.active_assignments`.
@@ -84,13 +97,19 @@ frozen dataclasses (`ReportInfo`, `ReportView`, `ReportLesson`, `ReportEntry`, `
 | `get_report(session_id)` | The report or `None`; the caller authorizes |
 | `can_read_report(user, session_id)` | The audience rule below |
 | `reports_for_student(viewer, student_id, *, before, limit)` | Keyset page, newest first, filtered by the same rule |
-| `student_reports(viewer, student_id, *, before, limit)` | `reports_for_student`, each report joined to its lesson's facts (`ReportEntry`); the lessons are read in one batch, so a family or staff page costs the same at 1 row and at 20 |
+| `student_reports(viewer, student_id, *, before, limit)` | `reports_for_student`, each report joined to its lesson's facts (`ReportEntry`); the lessons are read in one batch, so a family's page costs the same at 1 row and at 20 |
 | `record_rating(rater, session_id, stars, comment="", *, now=None)` | The student or a linked parent rates the teacher (one rating per family per lesson, last save wins), or the teacher rates the student; returns a `RatingInfo`. Rules below |
 | `lessons_to_rate(viewer, student_id, *, now)` | The student's held lessons inside the window, newest first, each with the family's rating (`RateableSession`, `RatingView`); the student or a parent only, an empty list for anyone else; 2 queries for a student, 3 for a parent, however many rows |
 | `teacher_rating_summary(teacher_id)` | Visible student ratings: count and mean (one decimal), or `None` until three distinct **students** have rated |
-| `latest_reports(viewer, student_ids)` | The newest report (highest id) of each student the viewer may read in full (themself, their child, any student for staff), as `ReportEntry`, keyed by student id; others are dropped without an error and the current-teacher branch is not served; a constant 3 queries (`DISTINCT ON`), none for no ids. For the Home panels in analytics |
+| `latest_reports(viewer, student_ids)` | The newest report (highest id) of each student the viewer may read in full (themself or their child), as `ReportEntry`, keyed by student id; others are dropped without an error and the current-teacher branch is not served; a constant 3 queries (`DISTINCT ON`), none for no ids. For the Home panels in analytics |
 | `reported_session_ids(session_ids)` | Which lessons have a report |
 | `purge_expired(*, now=None)` | The retention job; returns the rows changed; idempotent |
+| `staff_unreported(*, now)` | Held lessons of the last 30 days with no report, oldest first, at most 200, and whether there were more; 3 queries |
+| `staff_rating_summaries()` | Every family-rated teacher's distribution, average, counts and whether the teacher sees the average; at most 200; 2 queries |
+| `staff_teacher_ratings(teacher_id, *, before, limit)` | One teacher's summary and family ratings with comments, keyset on the rating id; a constant number of queries |
+| `staff_set_rating_hidden(actor, rating_id, *, hidden, reason)` | Staff only. Hides or shows a family's rating and writes a `StaffChange`; the state it already has writes nothing |
+| `staff_report(session_id)` | The report, the lesson's facts and earlier corrections (when and why) |
+| `staff_correct_report(actor, session_id, content, reason, *, now=None)` | Staff only. Replaces the content at any time, keeps the old content in a `StaffChange`, sets `corrected_at`, keeps the author; identical content writes nothing |
 
 **Writes.** `save_report` refuses, in this order: an unknown lesson (`NotFoundError`),
 anyone but the lesson's teacher (`PermissionDeniedError`), then a `ConflictError` for a
@@ -100,8 +119,10 @@ before state so an outsider learns nothing about a lesson. The window is
 `scheduling.services.close_out_window` (`starts_at <= now < starts_at + 7 days`,
 `dec-lesson-outcomes`); this module keeps no second copy. A stale lesson that was never
 closed out reads "passed", not "close it out", and an outcome is never inferred from
-`None`. Replacing a report follows the same window; after it closes, correction belongs to
-staff (asm-admin-oversight).
+`None`. Replacing a report follows the same window; after it closes, only staff can change
+it (`staff_correct_report`). Both staff writes lock their row, so the state check and the
+kept previous content are exact, and refuse a non-staff actor in the service as well as at
+the route.
 
 `record_rating` refuses, in this order: an unknown session (`NotFoundError`); anyone but the
 student, a parent of the student (`identity.services.is_parent_of`) or the teacher
@@ -138,13 +159,36 @@ prompted but optional): nothing is gated on a report, and a lesson whose window 
 without one just leaves the list. `subject_name` is translated in the serializer with
 `pgettext("subject name", ...)`, because assessment may not import curriculum.
 
+Every report body above carries `corrected_at` (`null` until staff correct it).
+
+**Staff routes** (`api/staff_views.py`), all under `staff/`, `IsStaff`, JSON only for
+writes. Each `GET` writes one `platform.StaffRead` row in the request's transaction before it
+answers, so a failed audit write fails the request (ADR-0069); an empty list names nobody
+and writes none.
+
+| Route | Does | StaffRead action |
+| --- | --- | --- |
+| `GET staff/unreported/` | `{results, truncated}`; no student names | `assessment.staff_unreported_viewed` |
+| `GET staff/ratings/` | `{results: [summary], truncated}` | `assessment.staff_rating_summaries_viewed` |
+| `GET staff/teachers/<id>/ratings/?before=&limit=` | `{summary, results, next_before}`; `limit` 1 to 100, default 20; 404 without a teacher profile | `assessment.staff_teacher_ratings_viewed` |
+| `PUT staff/ratings/<id>/visibility/` | Body `{hidden, reason}`; 200 `{rating_id, hidden}`; 404 for an unknown id or a teacher's rating of a student | none (the body names nobody) |
+| `GET staff/sessions/<id>/report/` | `{session_id, lesson, report, corrections}`; 404 with no report | `assessment.staff_report_viewed` |
+| `PUT staff/sessions/<id>/report/` | Body `{content, reason}`; answers the `GET` body; 400 keyed by field | as `GET` |
+
+`scheduling.services.held_session_ids_between(start, end)` (at most 31 days) gives the held
+lessons; assessment subtracts `reported_session_ids`.
+
 **Who may read a report** (`asm-d-report-audience`):
 
-- the lesson's teacher (the writer), the student, the student's parents, and staff, always;
+- the lesson's teacher (the writer), the student and the student's parents, always;
 - the student's **current** teacher in the **same subject**, for a report no more than
   90 days old ("3 months", read as 90 days, measured from the report's `created_at`).
   A former teacher, a current teacher of another subject or of another student, and
   everyone else are refused. An unknown lesson and an anonymous user read nothing.
+
+**Staff read reports only through the audited staff routes.** `is_staff` is not an audience
+of the student and family report reads; a staff member who is also one of the parties above
+reads as that party.
 
 `reports_for_student` applies the same rule per report and returns an empty list, never an
 error, to a viewer who may read none. The cursor is the last returned report's `id`. The
@@ -173,31 +217,37 @@ before the entry, as the blue-green rule asks, and it is idempotent under double
 ## Personal data (ADR-0023, ADR-0048)
 
 - **What:** what a teacher wrote about a child's lesson (free text, a passage, a focus tag),
-  and stars with an optional comment each way. Children's data.
+  and stars with an optional comment each way. Children's data. A staff change keeps who, when
+  and why, and for a correction the content before it.
 - **Why:** lesson continuity for the teacher, visibility for the family, quality oversight
   for staff. No ranking or matching input in v1.
 - **How long:** above.
 - **Who sees:** above.
 
 One hook pair, `assessment.records`, registered from `AssessmentConfig.ready()`
-(`personal_data.py`) and covering both models.
+(`personal_data.py`) and covering all three models.
 
 - **Export:** reports about the user, reports the user wrote, ratings the user gave (with
   their own comment), and ratings the user received as direction, stars and date only: no
-  rater, no comment, no lesson id.
+  rater, no comment, no lesson id. Each correction of a report about or by the user (action,
+  time, reason, previous content), and each hide or show of a rating the user gave (action,
+  time, reason). The staff member is never named, and a teacher is told nothing about hidden
+  ratings.
 - **Erase** (order 500): delete reports about the user; set `author` to NULL on reports the
   user wrote; delete ratings the user gave or received, and ratings whose `student` is the
   user, so a parent's rating of a child's session goes with the child's account
   (lb-dec-erasure-semantics: anonymize in place, so a teacher's erasure leaves the family's
-  reports standing).
+  reports standing). Staff changes go with their rating or report; an erased staff member's
+  changes to other people's records stay, with no actor.
 
 `tests/test_personal_data_hooks_cover_every_model.py` has no pending entry for
-`assessment`: both models are covered from day one.
+`assessment`: all three models are covered.
 
 ## Boundaries
 
 `assessment` may import `kaleem.platform` and call `identity.services` and
-`scheduling.services`. Three contracts in `backend/pyproject.toml` hold it (ADR-0051): the
+`scheduling.services` (and `platform.staff_reads` and `platform.permissions` for the staff
+routes). Three contracts in `backend/pyproject.toml` hold it (ADR-0051): the
 "except identity and scheduling" forbidden contract with three named transitive edges
 ignored, and a mirror for each of `identity.models` and `scheduling.models`. Tests are
 exempted from the two mirrors because they build users and lessons directly. No new events.
@@ -248,16 +298,26 @@ exempted from the two mirrors because they build users and lessons directly. No 
   refetches and the row leaves. `RatingSummaryCard` shows a teacher's average, or, below
   three students, one sentence and no number.
 
+**Staff oversight** (asm-admin-oversight) lives in `dashboard/src/features/admin/assessment/`
+under `/staff/assessment` (held sessions without a report, ratings by teacher),
+`/staff/assessment/teachers/$teacherId` (one teacher's ratings, with hide and show behind a
+reason dialog) and `/staff/assessment/reports/$sessionId` (`ReportForm` in `mode="staff"`:
+never locked, no stars, a required reason, saved through the staff write). Its copy is the
+lazy `staffAssessment` catalogue (Arabic is a draft until `hg-arabic-review`). The reads are
+audit-logged, so none refetches on its own. A corrected report shows one line, "Corrected by
+kaleem staff on {date}", to the family and the teacher.
+
 ## Not here yet
 
-Notices and reminders (asm-report-notices); hiding a rating, rating distributions and staff
-correction of a report (asm-admin-oversight); a teacher reading back their own rating of a
-student; a "rate your session" reminder; a progress snapshot; a teacher's list of reports already filed (a filed report is reachable to edit only
+Notices and reminders (asm-report-notices), including any notice of a hidden rating or a
+corrected report; a screen for the staff-read log or for hide and show history; staff views
+of teacher-to-student ratings; a teacher reading back their own rating of a student; a "rate your session" reminder; a progress snapshot; a teacher's list of reports already filed (a filed report is reachable to edit only
 by its URL until its window closes). The write contract flow ("a filed report persists and
 leaves Reports due") is `dashboard/e2e/report-form.spec.ts`; the reading side is
 `/assessments` (a student's own list, a parent's per-child list with the choice in
 `?student=`) and `/assessments/reports/<sessionId>`, covered by `e2e/report-views.spec.ts`.
-Rating is covered by `e2e/ratings.spec.ts`.
+Rating is covered by `e2e/ratings.spec.ts`, staff oversight by
+`e2e/assessment-oversight.spec.ts`.
 
 ## E2E fixture
 
@@ -270,3 +330,7 @@ no import contract changes. The accounts and the four lesson states it works on 
 in `docs/architecture/scheduling.md` ("E2E fixtures") and
 `docs/superpowers/specs/2026-10-25-asm-e2e-fixtures-design.md`; the TS side is
 `dashboard/e2e/accounts/assessment.ts`.
+
+The staff oversight flows have a pair of their own (`seed_e2e_oversight_lessons` in
+scheduling, then `seed_e2e_oversight` here; `dashboard/e2e/accounts/oversight.ts`), so that
+nothing else moves the average they read.
