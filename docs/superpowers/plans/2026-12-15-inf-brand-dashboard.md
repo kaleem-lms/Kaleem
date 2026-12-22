@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-15-inf-brand-dashboard-design.md
-status: draft
+status: done
 ---
 
 Worktree: `/home/abdulkhalek/Projects/kaleem-worktrees/dashboard-inf-brand-dashboard` on
