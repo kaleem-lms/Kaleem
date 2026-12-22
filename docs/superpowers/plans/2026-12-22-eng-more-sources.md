@@ -1,11 +1,11 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-eng-more-sources-design.md
-status: draft
+status: approved
 ---
 
-**Do not start until the owner has answered the spec's Q1 to Q3.** The plan assumes the
-recommended answers: 2 points, not on the leaderboard, no other source. If Q2 is "count
-them", drop steps 5 and 7.
+**Approved 2026-12-22** with the owner's answers: 2 points per curriculum lesson; the
+leaderboard counts live lessons only (steps 5 and 7 stay); weekly streaks earn 5 points per
+continuing week (step 3b); no other source.
 
 - Backend: `backend-eng-more-sources`, branch `feat/eng-more-sources`, off `origin/main`.
 - Dashboard: `dashboard-eng-more-sources`, same branch name, off `origin/main` **after
@@ -60,6 +60,25 @@ them", drop steps 5 and 7.
      `engagement.points_course_lesson_completed`. It reuses `_student_is_gone` and calls
      `badges.evaluate` after the ledger write. Update the module docstring.
 
+3b. [ ] **Streak points** (`engagement/streaks.py`, `points.py`, `handlers.py`; the reason
+   joins migration `0006`).
+   - Tests, `test_streaks.py`: `test_continuing_weeks` (the table of runs, freezes, breaks,
+     the pending current week and a 10-week run of 9).
+   - Tests, new `test_streak_points.py`, through the real bus:
+     - `test_a_first_week_pays_nothing`, `test_each_continuing_week_pays_five_once`,
+     - `test_a_second_lesson_in_a_paid_week_pays_nothing`,
+     - `test_redelivery_and_either_order_give_the_same_points`,
+     - `test_a_late_close_out_pays_every_unpaid_continuing_week` (joins two weeks),
+     - `test_a_freeze_week_keeps_the_run_and_pays_nothing`,
+     - `test_a_later_break_takes_nothing_back`,
+     - `test_a_teacher_absent_ruling_takes_nothing_back`,
+     - `test_the_week_is_the_students_own`,
+     - `test_two_workers_at_once_still_pay_the_week` (`transaction=True`, two threads).
+   - Code: one walk in `streaks.py` that both `compute` and `continuing_weeks` read;
+     `streaks.lock_student` (a transaction-scoped advisory lock);
+     `points.award_streak_weeks` with `POINTS_PER_STREAK_WEEK = 5`; the streak completed
+     handler locks, records, awards, then evaluates badges, for a `held` fact only.
+
 4. [ ] **The badges** (`engagement/badges.py`, `badge_catalog.json`).
    - Tests, `test_badge_catalog.py`: `SHIPPED_IDS` gains `course_lesson_1` and
      `course_lessons_10`, last and in that order. The deny-list test then covers them.
@@ -73,7 +92,7 @@ them", drop steps 5 and 7.
 
 5. [ ] **The leaderboard** (`engagement/leaderboard.py`; Q2).
    - Tests, `test_leaderboard_board.py`:
-     - `test_course_lesson_points_are_not_on_the_board`: totals and ranks are unchanged.
+     - `test_course_and_streak_points_are_not_on_the_board`: totals and ranks are unchanged.
      - `test_the_level_board_places_by_all_points`: a member moved up a level by course points
        is on the higher board.
    - Code: filter the month's sum to `LESSON_DELIVERED`. The level cohort keeps summing
@@ -108,7 +127,7 @@ them", drop steps 5 and 7.
    - `docs/architecture/curriculum.md`: it now publishes an event. Remove the two lines that
      say it does not.
    - `CLAUDE.md` D3: the `curriculum` lesson completion row gains the points and badge check
-     and what it does not cover.
+     and what it does not cover. The row text goes to the conductor with the hand-back.
 
 ## Mutation checks
 
@@ -121,7 +140,12 @@ Revert each one, see the named test go red, then restore it.
 | `student` dropped from the key and the lookup | `test_two_students_same_course_lesson_each_earn` |
 | the `subscribe` call | wiring |
 | the `evaluate` call in the new handler | wiring (badge) |
-| the reason filter on the board | `test_course_lesson_points_are_not_on_the_board` |
+| the reason filter on the board | `test_course_and_streak_points_are_not_on_the_board` |
+| the run length test in `continuing_weeks` | `test_a_first_week_pays_nothing` |
+| the "not yet paid" filter and the week's ledger key | `test_each_continuing_week_pays_five_once` |
+| paying only the lesson's own week | the late close-out test |
+| the award made to take back weeks no longer continuing | the later break test |
+| the advisory lock | `test_two_workers_at_once_still_pay_the_week` |
 
 ## Risks
 
