@@ -206,6 +206,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   legal work, so the unit merges without it: `msg-privacy-docs` adds a DPIA addendum and the
   notice text, counsel reviews them (`hg-counsel-review`). Before real users.
 
+- **Not every staff page that shows personal data writes a `StaffRead` row** (ADR-0069 asks for one per read). Two staff areas are not covered yet, and the Django admin logs changes, not reads. The privacy notice cannot say that every staff read is logged until they are. Found 2026-12-22 by lb-gdpr-governance-docs.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
@@ -378,9 +380,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   `hg-arabic-review`** (`dashboard/src/locales/{en,ar}/leaderboard.json`).
 
 - **Application questions cannot be reordered** (position is set once, at creation, and the editor has no handles). Found 2026-12-06 by adm-teacher-application.
-- **The marketing home page says parents can read their children's messages with the teacher, without the limit** that this holds only while the child is under 18 (`messaging/policy.py` `is_minor`). The Teachers page states it; correct the Home sentence in English and Arabic. Found 2026-12-22 by rch-mkt-teachers.
 - **The first teacher who agrees to appear on the Teachers page needs a small unit**: the entry format, and where the written consent is kept (outside every repository). The rules are in the rch-mkt-teachers spec. Found 2026-12-22.
-- **The marketing About page does not mention the teacher's lesson report**, which shipped on 2026-12-16 (#378) and can now be claimed.
 - **`billing.tasks.purge_erased_customers` docstring says it is not in `CELERY_BEAT_SCHEDULE` yet**; it has been scheduled at 03:47 for a while. Stale comment only. Found 2026-12-15.
 - **A client-side navigation to `/apply` keeps the previous page's Content-Security-Policy**, so the security check's script is blocked until a full load (the form offers a reload). Nothing in the dashboard links to `/apply` today; whoever adds an in-app link must make it a full page load. Found 2026-12-06 by adm-teacher-application.
 - **`.env.production.example` in infra does not list `DJANGO_TURNSTILE_SITE_KEY` and `DJANGO_TURNSTILE_SECRET_KEY`** (optional; without both the application form runs behind its other protections). Add them with the next infra change; the VPS step is row 12 of the setup checklist. Found 2026-12-06.
