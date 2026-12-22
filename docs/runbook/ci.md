@@ -166,7 +166,7 @@ Fix everything reachable.
 git. A history scan of one repository: `.github/scripts/gitleaks-history.sh <dir>`. An audit of
 one lockfile: `.github/scripts/pnpm-audit.sh dashboard` (needs `pnpm` 10 and network).
 
-**Reading the semgrep scan (the `sast` job).** It scans `backend/{kaleem,signaling,config}`
+**Reading the semgrep scan (the `sast` job).** It scans `backend/{kaleem,signaling,inbox,config}`
 and `dashboard/src` with the `security` rules of `semgrep/semgrep-rules`, fetched at the
 commit in `SEMGREP_RULES_SHA`. Three steps, in order:
 

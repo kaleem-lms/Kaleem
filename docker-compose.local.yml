@@ -48,6 +48,8 @@ services:
       # that switching DJANGO_VIDEO_PROVIDER to SignalingProvider locally
       # actually works instead of failing for a reason nobody would guess.
       - DJANGO_SIGNALING_SECRET=local-dev-signaling-secret
+      # The chat relay (the `inbox` service below, ADR-0050), as the browser reaches it.
+      - DJANGO_INBOX_URL=ws://localhost:9001
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,6 +90,28 @@ services:
       - traefik.http.routers.signaling.rule=Host(`ws.kaleem.localhost`)
       - traefik.http.routers.signaling.entrypoints=web
       - traefik.http.services.signaling.loadbalancer.server.port=9000
+
+  # The chat relay — same image, its own process (ADR-0050). No database. Stop it and
+  # chats update by polling.
+  inbox:
+    build:
+      context: ./backend
+      target: dev
+      args: *uidgid
+    command: >
+      uvicorn inbox.app:app --host 0.0.0.0 --port 9001 --reload
+      --log-config inbox/logconf.json
+    volumes:
+      - ./backend:/app
+    ports:
+      - "9001:9001"
+    environment:
+      # Change one of the three, change all: the API signs with it, the relay verifies.
+      - DJANGO_SIGNALING_SECRET=local-dev-signaling-secret
+      - INBOX_REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
 
   postgres:
     image: postgres:18-alpine
