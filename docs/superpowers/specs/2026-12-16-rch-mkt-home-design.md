@@ -66,7 +66,7 @@ Only these claims appear. A copy edit that adds a claim must add a row here firs
 | Cancel 24 hours or more ahead and the lesson goes back to your allowance, and can be rebooked | `scheduling/booking.py` `CANCELLATION_NOTICE`, rebook (`sched-reschedule`) |
 | If the teacher misses a lesson, report it; staff review it and the lesson is credited back or rebooked | `scheduling/models.py` `Remedy`, absence reports (`sched-teacher-no-show`) |
 | A parent creates the account, adds children, books and sees the schedule for them | dashboard `/family`, booking for a child (`seed_e2e_family_booking` flows) |
-| A parent can read their child's messages with the teacher, but cannot send in that chat | messaging read-only parent view (`ChatThread`, no composer) |
+| A parent can read their child's messages with the teacher until the child is 18 (limit added 2026-12-22; owner approved the wording), but cannot send in that chat | `messaging/policy.py` `is_minor`; messaging read-only parent view (`ChatThread`, no composer) |
 | A parent does not enter the lesson | `scheduling/rooms.py` `is_participant` (parents excluded, Decision 3) |
 | A monthly subscription gives a set number of lessons each billing month | `scheduling/services.py` `get_quota` over `billing` `get_session_allowance` |
 | The site and the dashboard work in English and Arabic | marketing `/ar/`, dashboard `ar` locale |

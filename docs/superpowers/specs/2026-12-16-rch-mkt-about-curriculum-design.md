@@ -66,7 +66,7 @@ left out. A guard test (Test plan) refuses digits and the banned topics below in
 | Students and their teacher can message each other | `messaging` direct messages |
 | Plans are monthly, with a set number of lessons each month (no amounts) | `billing.SubscriptionPlan.sessions_per_cycle` |
 | The site and the app work in English and Arabic, right to left in Arabic | dashboard and marketing locales |
-| **Gated:** after a lesson the teacher writes a short report (what was covered, homework, the plan for next time) that the student and parent can read | `assessment.SessionReport`, report views. Teachers can write one only once `asm-teacher-report-ui` is on `main`. **Included only if it is on dashboard `main` when this unit merges `origin/main` before hand-back.** |
+| After a lesson the teacher can write a report, and the student and parent can read it (used on About since 2026-12-22; owner approved the wording) | `assessment.SessionReport`; the teacher report form (`asm-teacher-report-ui`, #378) and the report views (`asm-report-views`) |
 
 **Not claimed:** group lessons (none ship: an assignment is one teacher and one student), a free
 or trial lesson (`D-trl-exists`), ratings (`asm-ratings` is not on `main`), how teachers are
