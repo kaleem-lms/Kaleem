@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Table-driven tests for the three scan wrappers in this directory:
+# Table-driven tests for the scan wrappers in this directory:
 #
 #   gitleaks-history.sh   history scan plus the completeness guard
 #   sca-gate.sh           the date guard (report-only before, blocking from)
 #   pnpm-audit.sh         pnpm audit, allowlist filter, expiry, counts-only output
+#   pip-audit.sh          pip-audit, expiring allowlist
 #   trivy-counts.sh       trivy report to counts-only output
 #   semgrep-scan.sh       semgrep report to a verdict: completeness guard, suppressions, counts
 #
@@ -21,6 +22,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 gitleaks_history="$here/gitleaks-history.sh"
 sca_gate="$here/sca-gate.sh"
 pnpm_audit="$here/pnpm-audit.sh"
+pip_audit="$here/pip-audit.sh"
 trivy_counts="$here/trivy-counts.sh"
 semgrep_scan="$here/semgrep-scan.sh"
 fixtures="$here/fixtures"
@@ -527,6 +529,47 @@ delonly="$(make_clean_repo delonly)"
 git_quiet -C "$delonly" rm -q a.txt
 git_quiet -C "$delonly" commit -q -m "delete everything"
 expect "gitleaks-history: a pure-deletion commit is not demanded of the scanner" 0 "CLEAN: 2 commits (bound 2)" gl "$delonly"
+
+# pip-audit.sh <site-packages>   (allowlist: $PIP_AUDIT_ALLOWLIST)
+# A shim `pip-audit` records its arguments and exits with $SHIM_PIP_RC.
+pshim="$work/shim-pip"
+mkdir -p "$pshim" "$work/site"
+cat >"$pshim/pip-audit" <<SHIM
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >"$work/pip-args.txt"
+exit "\${SHIM_PIP_RC:-0}"
+SHIM
+chmod +x "$pshim/pip-audit"
+pip_allow() { # <name> <line>: write an allowlist, print its path
+	printf '# comment\n%s\n' "$2" >"$work/pip-$1.txt"
+	echo "$work/pip-$1.txt"
+}
+day() { date -u -d "$(date -u +%F) $1" +%F; }
+pi() { rm -f "$work/pip-args.txt"; PATH="$pshim:$PATH" PIP_AUDIT_ALLOWLIST="$1" "$pip_audit" "${@:2}"; }
+pip_args() { # <name> <exact arguments the last run must have passed>
+	local got
+	got="$(cat "$work/pip-args.txt" 2>/dev/null || true)"
+	if [ "$got" = "$2" ]; then echo "ok: $1"; else
+		echo "FAIL: $1 -- pip-audit got '$got', want '$2'"
+		fail=1
+	fi
+}
+pip_empty="$(pip_allow empty '')"
+pip_ok="$(pip_allow ok "CVE-2026-0001 $(day '+ 90 days') not used")"
+expect "pip-audit: a clean audit passes" 0 "0 allowlisted" pi "$pip_empty" "$work/site"
+pip_args "pip-audit: an empty allowlist ignores nothing" "--progress-spinner off --path $work/site"
+expect "pip-audit: an entry 90 days ahead is accepted" 0 "1 allowlisted" pi "$pip_ok" "$work/site"
+pip_args "pip-audit: only the listed advisory is ignored" "--progress-spinner off --path $work/site --ignore-vuln CVE-2026-0001"
+expect "pip-audit: a finding still fails with an allowlist" 1 - env SHIM_PIP_RC=1 PATH="$pshim:$PATH" PIP_AUDIT_ALLOWLIST="$pip_ok" "$pip_audit" "$work/site"
+expect "pip-audit: an entry due today is still valid" 0 - pi "$(pip_allow today "CVE-2026-0001 $(day '') not used")" "$work/site"
+expect "pip-audit: an expired entry is an error" 3 "expired" pi "$(pip_allow old "CVE-2026-0001 $(day '- 1 day') not used")" "$work/site"
+pip_args "pip-audit: an expired entry stops before the audit" ""
+expect "pip-audit: an entry 91 days ahead is an error" 3 "more than 90 days ahead" pi "$(pip_allow far "CVE-2026-0001 $(day '+ 91 days') not used")" "$work/site"
+expect "pip-audit: an entry with no date is an error" 3 "review-by date" pi "$(pip_allow nodate 'CVE-2026-0001 not used')" "$work/site"
+expect "pip-audit: an entry with no reason is an error" 3 "reason" pi "$(pip_allow noreason "CVE-2026-0001 $(day '')")" "$work/site"
+expect "pip-audit: an id that is not an advisory is an error" 3 "advisory id" pi "$(pip_allow badid "pillow $(day '') not used")" "$work/site"
+expect "pip-audit: a missing allowlist is an error" 3 "allowlist" pi "$work/no-such.txt" "$work/site"
+expect "pip-audit: a missing site-packages is an error" 3 "not found" pi "$pip_empty" "$work/no-such-site"
 
 if [ "$fail" -ne 0 ]; then
 	echo "security script self-test FAILED"
