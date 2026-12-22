@@ -206,6 +206,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   legal work, so the unit merges without it: `msg-privacy-docs` adds a DPIA addendum and the
   notice text, counsel reviews them (`hg-counsel-review`). Before real users.
 
+- **Not every staff page that shows personal data writes a `StaffRead` row** (ADR-0069 asks for one per read). Two staff areas are not covered yet, and the Django admin logs changes, not reads. The privacy notice cannot say that every staff read is logged until they are. Found 2026-12-22 by lb-gdpr-governance-docs.
+
 ## Blocks a phase close
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
