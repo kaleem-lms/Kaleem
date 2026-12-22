@@ -22,6 +22,7 @@ base_flags=(
 	'--entrypoints.web.transport.lifecycle.graceTimeOut=30s'
 	'--entrypoints.websecure.address=:443'
 	'--entrypoints.websecure.transport.lifecycle.graceTimeOut=30s'
+	'--entrypoints.websecure.forwardedHeaders.trustedIPs=${TRUSTED_PROXY_IPS:-}'
 	'--providers.docker.endpoint=unix:///var/run/docker.sock'
 	'--providers.docker.exposedByDefault=false'
 	'--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?ACME_EMAIL is required}'
@@ -90,6 +91,25 @@ expect "exposedByDefault left at Traefik's default (true) fails" 1 "exposedByDef
 
 fixture "$work/grace.yml" '--entrypoints.websecure.transport.lifecycle.graceTimeOut' -
 expect "a lost 30s grace period fails" 1 "graceTimeOut" "$check" "$work/grace.yml"
+
+# The trusted proxies (ADR-0080). Every address is from a documentation range.
+fixture "$work/no-trusted.yml" '--entrypoints.websecure.forwardedHeaders.trustedIPs' -
+expect "a lost trusted-proxy flag fails" 1 "trusted" "$check" "$work/no-trusted.yml"
+
+fixture "$work/hardcoded.yml" '--entrypoints.websecure.forwardedHeaders.trustedIPs' '--entrypoints.websecure.forwardedHeaders.trustedIPs=192.0.2.0/24'
+expect "a hardcoded trusted network fails" 1 "with TRUSTED_PROXY_IPS unset" "$check" "$work/hardcoded.yml"
+
+fixture "$work/insecure.yml" - '--entrypoints.websecure.forwardedHeaders.insecure=true'
+expect "forwarded headers trusted from anyone fails" 1 "insecure" "$check" "$work/insecure.yml"
+
+fixture "$work/insecure-web.yml" - '--entrypoints.web.forwardedHeaders.insecure=true'
+expect "the same on the web entrypoint fails" 1 "insecure" "$check" "$work/insecure-web.yml"
+
+fixture "$work/web-list.yml" - '--entrypoints.web.forwardedHeaders.trustedIPs=${TRUSTED_PROXY_IPS:-}'
+expect "a trusted list on the web entrypoint fails" 1 "web entrypoint" "$check" "$work/web-list.yml"
+
+# A value already in the caller's environment does not reach the unset case.
+expect "the caller's environment is not read" 0 "OK:" env TRUSTED_PROXY_IPS=192.0.2.0/24 "$check" "$work/good.yml"
 
 expect "no compose file is a usage error" 2 "usage" "$check"
 printf 'services:\n  web:\n    image: nginx:alpine\n' >"$work/none.yml"
