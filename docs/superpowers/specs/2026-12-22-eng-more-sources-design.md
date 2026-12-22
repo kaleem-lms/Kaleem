@@ -45,6 +45,7 @@ Code read: backend `origin/main` 39f916d, dashboard `origin/main` 706100f, meta
 | Undo, then Done again | a second event; the ledger already has the line, so no points |
 | Withdrawn, assigned again, Done again | the same: no points |
 | Two students finish the same lesson | each earns once |
+| One student's two lesson events handled at the same moment by two workers | one student lock, so a badge reached between them is awarded |
 | The mark fails (404) or rolls back | no event |
 | The student's user row is gone | a warning is logged, nothing is written, no raise |
 | An event version the handler does not know | nothing |

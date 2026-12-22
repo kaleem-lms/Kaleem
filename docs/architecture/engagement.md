@@ -148,7 +148,10 @@ member is on. No line is ever taken back.
 `lesson_id`, `student_id`) and reads it as a mapping, so engagement never imports
 curriculum. A lesson marked done again after an undo, or after being withdrawn and assigned
 again, publishes a second event and the ledger key makes it earn nothing. A lesson the
-teacher deletes and creates again has a new id and can earn again.
+teacher deletes and creates again has a new id and can earn again. The handler takes the
+per-student lock (`streaks.lock_student`, below) before it writes its line, so two of a
+student's lessons handled at the same moment cannot each count the course lesson badge
+without the other's.
 
 **Streak weeks.** A week that continues a run (a counting week from the run's second on)
 earns 5, so a 10-week run earns 45. `streaks.continuing_weeks` reads the same walk over the
