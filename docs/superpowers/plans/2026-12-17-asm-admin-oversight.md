@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-17-asm-admin-oversight-design.md
-status: in progress
+status: built, awaiting landing
 ---
 
 Worktrees: `backend-asm-admin-oversight` and `dashboard-asm-admin-oversight` on
@@ -12,25 +12,25 @@ regression test below is mutation-checked: revert the fix, see red, restore.
 
 ### Backend (`backend-asm-admin-oversight`)
 
-1. [ ] **Scheduling read `held_session_ids_between(start, end)`.**
+1. [x] **Scheduling read `held_session_ids_between(start, end)`.**
    - Tests first, in `kaleem/scheduling/tests/test_held_session_ids_between.py`: held lessons
      starting in `[start, end)` are in, the end instant is out; `scheduled`, `student_absent`,
      `teacher_absent` and cancelled are out; naive instants, `end <= start` and more than 31
      days raise `ValidationError`.
    - Then the function in `scheduling/services.py`, beside `held_session_ids_in_window`.
-2. [ ] **Migration 0003: `StaffChange` and `SessionReport.corrected_at`.**
+2. [x] **Migration 0003: `StaffChange` and `SessionReport.corrected_at`.**
    - Tests first, in `kaleem/assessment/tests/test_staff_change_model.py`: each `CHECK` at the
      database (`IntegrityError`): a rating action with a report, a correction without
      `previous_content`, an empty reason, a 501-character reason; a valid row of each kind saves;
      deleting the rating or the report deletes its rows; deleting the actor sets `actor` NULL.
    - Then the model, the field and `makemigrations assessment` (`0003_staff_changes`); the gate's
      `makemigrations --check` must be clean.
-3. [ ] **`ReportInfo.corrected_at`.**
+3. [x] **`ReportInfo.corrected_at`.**
    - Tests first: `corrected_at` is `None` on a new report and present in the bodies of
      `GET sessions/<id>/report/`, `reports/` and the Home `latest_reports` path
      (`tests/test_api_reports.py`, `tests/test_api_report_views.py` additions).
    - Then the DTO field (last, default `None`), `_report_info`, and `ReportSerializer`.
-3a. [ ] **Staff read reports only through the audited staff routes.**
+3a. [x] **Staff read reports only through the audited staff routes.**
    - Tests first (`tests/test_staff_read_rule.py`, and the existing tests that listed staff as a
      reader of the family routes are changed to expect the refusal): a staff-only account gets
      403 from `GET sessions/<id>/report/`, an empty 200 from `GET reports/?student=` and nothing
@@ -38,7 +38,7 @@ regression test below is mutation-checked: revert the fix, see red, restore.
      user who is the lesson's teacher or the student still reads. Watch them fail.
    - Then drop `is_staff` from `_sees_every_report_of` and from `latest_reports`. Mutation-check
      each by restoring the clause.
-4. [ ] **Staff reads in services.**
+4. [x] **Staff reads in services.**
    - Tests first, in `kaleem/assessment/tests/test_staff_services.py`:
      - `staff_unreported(now=)`: the 30-day bounds, reported sessions left out, `window_open`
        on both sides of the 7-day edge, oldest first, 200 rows plus `truncated`;
@@ -51,7 +51,7 @@ regression test below is mutation-checked: revert the fix, see red, restore.
      - `staff_report(session_id)`: `NotFoundError` with no report; corrections newest first;
      - a constant query count at 1 and 5 rows for each list (`django_assert_num_queries`).
    - Then the four services and their frozen DTOs.
-5. [ ] **Staff writes in services.**
+5. [x] **Staff writes in services.**
    - Tests first, in `kaleem/assessment/tests/test_staff_writes.py`:
      - `staff_set_rating_hidden`: hide writes one `rating_hidden` row with actor and stripped
        reason; show writes `rating_shown`; the same state writes nothing; a teacher-to-student
@@ -64,7 +64,7 @@ regression test below is mutation-checked: revert the fix, see red, restore.
        `author_id` unchanged; invalid content or reason writes nothing; identical content writes
        nothing (**mutation-check:** storing the new content as `previous_content` turns it red).
    - Then both services, each in `transaction.atomic()` with `select_for_update()` on the row.
-6. [ ] **Routes.**
+6. [x] **Routes.**
    - Tests first, in `kaleem/assessment/tests/test_api_staff.py`, with
      `APIClient(enforce_csrf_checks=True)` for the PUTs:
      - 403 for a teacher, a parent and a student on all six (the server's `IsStaff`), 403
@@ -75,13 +75,13 @@ regression test below is mutation-checked: revert the fix, see red, restore.
        the request fails and no body is sent; the visibility PUT writes no `StaffRead`.
    - Then `api/staff_views.py`, serializers, and the six paths in `api/urls.py` under `staff/`.
      `test_api_versioning_is_enforced.py` must stay green.
-7. [ ] **Personal data.**
+7. [x] **Personal data.**
    - Tests first, in `tests/test_personal_data.py`: the export rows for the report's student and
      author and for the rater (no staff id anywhere), nothing about hidden ratings in the
      teacher's export, erase cascades and the actor's `SET_NULL`, and the contract helper
      (`assert_hooks_honour_contract`) with `StaffChange` seeded.
    - Then `personal_data.py` and `MODELS`.
-8. [ ] **e2e fixture.**
+8. [x] **e2e fixture.**
    - `identity/management/commands/seed_e2e.py`: `e2e.oversight.teacher@kaleem.test`,
      `e2e.oversight.student@kaleem.test`.
    - `scheduling/management/commands/seed_e2e_oversight_lessons.py`, modelled on
@@ -93,45 +93,46 @@ regression test below is mutation-checked: revert the fix, see red, restore.
    - Append both to `config/e2e_seeds.txt`. Tests: `tests/test_seed_e2e_oversight_lessons.py`
      and `tests/test_seed_e2e_oversight.py` (states, idempotent on a second run, nothing outside
      these accounts touched).
-9. [ ] **Full backend gate** (`backend-gate.sh <wt>`): migrate, `makemigrations --check`, pytest
+9. [x] **Full backend gate** (`backend-gate.sh <wt>`): migrate, `makemigrations --check`, pytest
    with coverage at or above the floor, ruff, ruff format, `lint-imports` (no contract change).
 
 ### Dashboard (`dashboard-asm-admin-oversight`)
 
-10. [ ] **API layer.** Tests first: `src/features/admin/assessment/schemas.test.ts` (each response
+10. [x] **API layer.** Tests first: `src/features/admin/assessment/schemas.test.ts` (each response
     parses; a bad shape fails) and `queries.test.tsx` (the invalidations named in the spec). Then
     `api.ts`, `queries.ts`, `schemas.ts`, `test-fixtures.ts`; `corrected_at` added to the
     assessment report schema as `nullable().optional()`.
-11. [ ] **Catalogue.** `src/locales/{en,ar}/staffAssessment.json`; the parity gate must pass;
+11. [x] **Catalogue.** `src/locales/{en,ar}/staffAssessment.json`; the parity gate must pass;
     `staffAssessment` added to the `/staff` layout loader and the namespace registry.
-12. [ ] **`/staff/assessment`.** Tests first: `UnreportedList.test.tsx` and
+12. [x] **`/staff/assessment`.** Tests first: `UnreportedList.test.tsx` and
     `TeacherRatingsTable.test.tsx` (loading, empty, error and retry, rows, truncated note, the
     window label both ways, "Teacher sees" both ways, accessible star labels); then the
     components, `StaffAssessmentPage.tsx` and `src/routes/_authed/staff/assessment/index.tsx`.
-13. [ ] **Teacher page.** Tests first: `TeacherRatingList.test.tsx` and
+13. [x] **Teacher page.** Tests first: `TeacherRatingList.test.tsx` and
     `VisibilityDialog.test.tsx` (Hidden badge, Hide vs Show, reason required and its 500 limit,
     a 400 under the field, the toast, focus back to the trigger, Show more); then the components
     and `staff/assessment/teachers.$teacherId.tsx`.
-14. [ ] **Correction page.** Tests first: `ReportForm.test.tsx` gains staff-mode cases (no stars,
+14. [x] **Correction page.** Tests first: `ReportForm.test.tsx` gains staff-mode cases (no stars,
     never locked, reason required, the reason's 400 placement, save calls the staff PUT) while
     every teacher-mode test stays unchanged; `ReportCorrection.test.tsx` (no-report state,
     history, 404). Then the `mode` prop, the component and `staff/assessment/reports.$sessionId.tsx`.
-15. [ ] **Links and marker.** Tests first: `ReportDetail` shows "Corrected by kaleem staff on
+15. [x] **Links and marker.** Tests first: `ReportDetail` shows "Corrected by kaleem staff on
     {date}" only with `corrected_at`; `StaffOverviewPanel`'s unreported tile is a link to
     `/staff/assessment`; `StaffSessionsTable` has a Report link on held rows only; the staff home
     card. Then the changes.
-16. [ ] **e2e.** `e2e/accounts/oversight.ts` (must match the seed's emails);
+16. [x] **e2e.** `e2e/accounts/oversight.ts` (must match the seed's emails);
     `e2e/assessment-oversight.spec.ts`, the four serial flows in the spec; `/staff/assessment`
     in `e2e/routes/admin.ts`, the two detail routes in `NOT_SWEPT` with their covering flow.
     Mutation-check flow 1 against a build whose hide service does not save `hidden`.
-17. [ ] **Full dashboard gate** (`dashboard-gate.sh <wt>`): tsc, lint, coverage, build, the
+17. [x] **Full dashboard gate** (`dashboard-gate.sh <wt>`): tsc, lint, coverage, build, the
     built-CSS colour check; `routeTree.gen.ts` committed.
 
 ### Meta (this worktree)
 
-18. [ ] `docs/architecture/assessment.md` (staff routes, `StaffChange`, `corrected_at`, the
-    personal-data points; remove the "not here yet" line); the D3 row in `CLAUDE.md`; status of
-    this spec and plan.
+18. [x] `docs/architecture/assessment.md` (staff routes, `StaffChange`, `corrected_at`, the
+    personal-data points; remove the "not here yet" line) and `scheduling.md` (the new read);
+    status of this spec and plan. The D3 row for `CLAUDE.md` is handed to the conductor with
+    the unit.
 
 ## Risks
 
@@ -157,3 +158,22 @@ regression test below is mutation-checked: revert the fix, see red, restore.
   repo; e2e green in CI (the authority), the spec's file named in the run log.
 - D9: staging deploy, then the agent click-through as staff in both themes, Arabic RTL and 320px
   (`dec-d9-substitute`); `hg-arabic-review` and `hg-phone-pass` stay owed.
+
+## Mutation checks run
+
+Each change below was made to the built code, the named test seen red, and the code restored.
+
+| Change | Red |
+| --- | --- |
+| Staff audience clause restored on the one-lesson and list reads | `test_staff_read_rule.py` (3 tests) |
+| Staff audience restored in `latest_reports` | `test_staff_read_rule.py`, `test_latest_reports.py` (3) |
+| The hide does not save `hidden` | `test_staff_writes.py` (6); e2e flow 1 (average stayed 3.0) |
+| A correction keeps the new content as `previous_content` | `test_staff_writes.py`, `test_api_staff.py` (3) |
+| `corrected_at` not set, or not read into the report | `test_staff_writes.py`, `test_api.py`, `test_api_staff.py` |
+| Reported sessions left in the unreported list | `test_staff_services.py` |
+| Hidden ratings counted in the summaries | `test_staff_services.py` (3) |
+| Held ids ignore the outcome | `test_held_session_ids_between.py` (4) |
+| A staff read not recorded (teacher ratings; report) | `test_api_staff.py` |
+| The visibility route open to any signed-in user | `test_api_staff.py`: the route-refuses-before-the-service test (added because the service's own refusal kept the other tests green) |
+| A staff actor not cleared on erasure | `test_personal_data.py` (2) |
+| The ratings table's box not containing its hidden labels | `reflow.spec.ts` and `arabic-sweep.spec.ts`, staff, 320px |
