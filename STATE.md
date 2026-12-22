@@ -1,8 +1,8 @@
 ---
-current_phase: "v1 parallel programme (ADR-0045). About 105 of 178 planned units have landed on master and staging. Every remaining unit now waits on an owner input (see Next actions)."
+current_phase: "v1 parallel programme (ADR-0045). About 120 of 178 planned units have landed on master and staging."
 active_spec: "No single active spec: each unit carries its own spec and plan (D1/D2). Plan: docs/superpowers/plans/2026-10-17-v1-parallel-programme.md."
-active_branch: "None open. The 2026-12-14 to 2026-12-15 landing batch is fully merged (last: meta#370, pay-earnings-dashboard)."
-last_green_ci: "meta#370 -> master 2026-12-15 09:51 UTC: CI run success. Stripe test-clock nightly green 2026-12-10."
+active_branch: "In the landing queue: rch-mkt-teachers, asm-admin-oversight. In build: eng-more-sources, pay-statement-pdf, msg-realtime."
+last_green_ci: "meta#385 -> master 2026-12-22: CI run success."
 ---
 
 # kaleem Project State
@@ -13,28 +13,29 @@ last_green_ci: "meta#370 -> master 2026-12-15 09:51 UTC: CI run success. Stripe 
 
 ## Where we are
 
-The v1 programme lands units through one serialized merge queue (ADR-0045). The batch that
-ended 2026-12-14 landed 41 queue steps (journal `2026-W51`). On 2026-12-14 and 2026-12-15 a
-second batch landed: lesson resources (#358), the teacher dashboard (#359), resource assignment
-(#362), the parent dashboard (#365), the beat follow-ups (#366, six beat entries), the
-marketing blog scaffold (#367), cur-assignment-notifications (#368), ana-report-panels (#369)
-and pay-earnings-dashboard (#370). CI timeouts were raised: e2e shards to 25 minutes (#363),
-backend-test to 20 minutes (#364). All of it is on staging, and CI is the only gate.
+The v1 programme lands units through one serialized merge queue (ADR-0045); CI is the only
+gate, and everything merged is on staging. Since 2026-12-15 the queue has landed the kaleem
+brand (#375, #382), the marketing Home, About, Subjects and Pricing pages (#376, #377, #380),
+the teacher report form (#378), badges (#379), lesson ratings (#381) and student achievements
+(#385). Journals: `2026-W51`, `2026-W52`.
+
+**`pip-audit` carries one exception until 2027-01-21** (ADR-0078, pillow CVE-2026-137940, not
+reachable, no fixed release). After that date CI blocks every merge: pin a fixed pillow and
+delete the line, or triage it again.
 
 **Owner decision (2026-12-15):** the touch-target sweep keeps skipping `pointer-events: none`
 elements (the adm-teacher-application change for Radix's hidden checkboxes stays).
 
 ## ▶ Next actions, in order
 
-**Owner.** Every remaining v1 unit now waits on one of these inputs:
+**Owner.**
 
-1. Production setup: VPS, DNS, production TURN, credentials, Stripe live (then `lb-prod-*`).
-2. Counsel review and the legal entity.
-3. Marketing copy.
-4. The brand direction pick.
-5. Staging test accounts.
-6. The badge catalogue.
-7. An iOS device.
+1. Read the nine legal drafts and say when they may be committed. They block the legal pages,
+   the terms acceptance and preview mode.
+2. Production setup: VPS, DNS, production TURN, credentials, Stripe live (then `lb-prod-*`),
+   and a monitoring host (then backups, error tracking and reminders).
+3. Counsel review and the legal entity. The tax review of the pay statement goes with it.
+4. The Arabic review, the phone pass and an iOS device.
 
 **Conductor:** dispatch each unit as soon as its input arrives, at most six unit workflows at once.
 
