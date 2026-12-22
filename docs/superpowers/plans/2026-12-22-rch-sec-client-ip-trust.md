@@ -14,50 +14,50 @@ Commit messages and comments describe the control only.
 
 ### Backend (`backend-rch-sec-client-ip-trust`)
 
-1. [ ] **Tests first**, new `kaleem/platform/tests/test_client_address.py`, driving
+1. [x] **Tests first**, new `kaleem/platform/tests/test_client_address.py`, driving
    `BaseThrottle().get_ident` with a `RequestFactory` request whose `REMOTE_ADDR` is the gateway:
    - parametrized: no header gives `REMOTE_ADDR`; `peer` gives `peer`; `client, edge`,
      `a, client, edge` and `a, b, client, edge` give `client`; the same with no spaces and with
      IPv6 addresses;
    - `settings.USE_X_FORWARDED_HOST` is false.
-2. [ ] In `kaleem/curriculum/tests/test_application_public_api.py`, beside the existing
+2. [x] In `kaleem/curriculum/tests/test_application_public_api.py`, beside the existing
    address-limit test and with the real rates:
    - six posts with a different first entry each and the same `client, edge` ending: the sixth is
      429, and a different client behind the same edge is still accepted;
    - with `captcha_on`, `verify` receives `client`.
-3. [ ] In `tests/settings/`, new `test_num_proxies.py`: importing `config.settings.production`
+3. [x] In `tests/settings/`, new `test_num_proxies.py`: importing `config.settings.production`
    gives `REST_FRAMEWORK["NUM_PROXIES"] == 2` (follow `test_cache_settings.py`'s import fixture).
-4. [ ] See 1 to 3 red, then add `"NUM_PROXIES": 2` to `REST_FRAMEWORK` in
+4. [x] See 1 to 3 red, then add `"NUM_PROXIES": 2` to `REST_FRAMEWORK` in
    `config/settings/base.py` with a short comment: what the two entries are, and the ADR.
    `local.py` and `test.py` spread the base dict; do not repeat it there.
 
 ### Infra (`infra-rch-sec-client-ip-trust`)
 
-5. [ ] **Tests first** in `scripts/test-deploy-lib.sh`, for a new `trusted_proxies_error LIST`:
+5. [x] **Tests first** in `scripts/test-deploy-lib.sh`, for a new `trusted_proxies_error LIST`:
    - returns 0 and prints nothing: empty; one IPv4 network; IPv4 and IPv6 mixed;
    - returns 1 and prints the 1-based position: a word, a space after a comma, an empty entry
      (`a,,b`, trailing comma), an octet over 255, no prefix, `/33`, `/0`, `/7`, IPv6 `/0`, `/129`;
    - a refused entry's text never appears in the output.
-6. [ ] Implement it in `scripts/deploy-lib.sh` (pure bash, no Docker).
-7. [ ] `docker-compose.production.yml`: the one flag from the spec on `traefik`, with a comment
+6. [x] Implement it in `scripts/deploy-lib.sh` (pure bash, no Docker).
+7. [x] `docker-compose.production.yml`: the one flag from the spec on `traefik`, with a comment
    (what the list is, empty trusts nobody, the ADR).
-8. [ ] `scripts/ship.sh` step 0b, right after 0a and before the first image operation: read the
+8. [x] `scripts/ship.sh` step 0b, right after 0a and before the first image operation: read the
    flag's value from `docker compose ... config` (strip YAML quotes), call the function, exit 1
    on a refusal. Print nothing from the resolved configuration. Test: extend `test-deploy-lib.sh`
    to assert that step 0b precedes `prune_superseded` and `pull` in `ship.sh`.
-9. [ ] `.env.production.example`: a commented `# TRUSTED_PROXY_IPS=` entry. Say it is optional,
+9. [x] `.env.production.example`: a commented `# TRUSTED_PROXY_IPS=` entry. Say it is optional,
    the format, that the values are the edge provider's published ranges, that the ranges are not
    committed, and the set-after / unset-before order.
 
 ### Meta (`meta-rch-sec-client-ip-trust`)
 
-10. [ ] `.github/scripts/test-check-traefik-static-config.sh` first: add the flag to
+10. [x] `.github/scripts/test-check-traefik-static-config.sh` first: add the flag to
     `base_flags`; new failing fixtures: the flag removed, the flag hardcoded to a network, and
     `--entrypoints.websecure.forwardedHeaders.insecure=true` added. Then
     `check-traefik-static-config.sh`: resolve once with the variable unset (no trusted list, not
     insecure, on either entrypoint) and once with a two-network probe value (exactly that list on
     `websecure`, none on `web`).
-11. [ ] New `.github/scripts/check-client-address-chain.sh <compose-file>` and its
+11. [x] New `.github/scripts/check-client-address-chain.sh <compose-file>` and its
     `test-check-client-address-chain.sh`. On a private Docker network with nothing published:
     start the real image on the real flags plus a file provider routing `websecure` to a pinned
     echo container (`traefik/whoami`, by digest), then send a request carrying
@@ -67,14 +67,14 @@ Commit messages and comments describe the control only.
       the second entry from the end is `203.0.113.7`.
     - Self-test: a compose without the flag fails the second case, one with `insecure=true` fails
       the first. Clean up containers and network on every exit path.
-12. [ ] `.github/workflows/ci.yml`: run the new self-test and check in the step "The deploy
+12. [x] `.github/workflows/ci.yml`: run the new self-test and check in the step "The deploy
     pipeline's scripts and service lists", after the Traefik config check.
-13. [ ] `docs/adr/0080-rate-limiting.md` (number from the conductor): context, the "Trusted
+13. [x] `docs/adr/0080-rate-limiting.md` (number from the conductor): context, the "Trusted
     proxies" decision (the table, the rules for later code, allauth's setting left unset, why the
     count is a constant and the list is not committed), alternatives (`insecure=true`; the
     provider's own client-address header, which ties the API to one provider; a middleware of our
     own), consequences. State that `rch-ratelimit-drf` adds the limits.
-14. [ ] `docs/runbook/deploy.md`: a "Trusted proxies" section with the variable's row, how to set,
+14. [x] `docs/runbook/deploy.md`: a "Trusted proxies" section with the variable's row, how to set,
     refresh (each quarter, and when the provider announces a change) and remove it, the order
     rule, what is recreated, and the live probe below. `docs/runbook/log-retention.md`: one line
     on `ClientHost`. `docs/architecture/platform.md`: three lines under "Per-environment
