@@ -14,6 +14,7 @@ logrotate stanzas. `infra/scripts/host-log-retention.sh` sets and checks the hos
 | Traefik access log (JSON, `RequestPath` dropped, ADR-0053) and its own log | journal, tag `kaleem-traefik-1` | journal, 28d + 1d file span |
 | gunicorn access/error, Django `LOGGING` | journal, tag `kaleem-django-<colour>-1` | same |
 | uvicorn signaling | journal, tag `kaleem-signaling-1` | same |
+| uvicorn inbox (chat relay) | journal, tag `kaleem-inbox-1` | same |
 | celery worker/beat, flower | journal | same |
 | coturn (`log-file=stdout`) | journal, tag `kaleem-coturn-1` | same |
 | postgres, redis, dashboard/marketing nginx | journal | same |

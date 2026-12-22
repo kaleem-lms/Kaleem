@@ -60,7 +60,8 @@ limit Docker refuses would stop the container from being created, and that fails
 
 - **Now, without touching the env file:** `docker stop kaleem-inbox-1`. Open sockets close and
   browsers poll. Retries fall through to signaling's router on the same host, which refuses the
-  path; each tab backs off to about one try a minute. The next deploy starts the relay again.
+  path; each tab backs off to about two tries a minute (a random wait of up to 60 s, and each
+  try also asks Django for a ticket). The next deploy starts the relay again.
 - **For good:** remove the `INBOX_URL` line and deploy. The same signaling caveat applies.
 
 ## Health

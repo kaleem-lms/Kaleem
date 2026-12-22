@@ -135,7 +135,7 @@ is empty at hand-back. Any change there recreates signaling and drops live calls
   staging:** `docker run --rm --ulimit nofile=65536 alpine sh -c 'ulimit -n'` prints 65536.
 - **The relay is down, so its Traefik route disappears** and retries fall through to signaling's
   router on the same host. Signaling refuses an unknown path before accepting it (step 3 pins
-  this), and the backoff bounds the rate at one try per tab per minute. Routing follows
+  this), and the backoff brings the rate to about two tries per tab per minute. Routing follows
   `/health/live/`, not `/ready/`, so a Redis outage does not cause it.
 - **A malformed `INBOX_URL`** stops the dashboard container, like every value its hook checks. The
   runbook gives the exact line and the checklist row verifies it.

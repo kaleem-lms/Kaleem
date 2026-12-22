@@ -2,7 +2,7 @@
 name: msg-realtime
 phase: v1 (wave 4, msg stream)
 modules: [messaging]
-status: draft
+status: approved (conductor, 2026-12-22; dec-msg-realtime answered by the owner)
 created: 2026-12-22
 closed: null
 ---
