@@ -2,7 +2,7 @@
 name: rch-mkt-teachers
 phase: v1 (Phase E, stream mkt)
 modules: [marketing]
-status: draft
+status: approved
 created: 2026-12-22
 closed: null
 ---

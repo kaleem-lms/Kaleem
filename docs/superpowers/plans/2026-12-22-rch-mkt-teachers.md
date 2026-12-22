@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-rch-mkt-teachers-design.md
-status: draft
+status: approved
 ---
 
 Size S. Marketing plus meta docs. No migration, dependency, ADR or coverage-floor edit (100/100/100
