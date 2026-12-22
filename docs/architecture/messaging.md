@@ -2,7 +2,9 @@
 
 Direct chats between a teacher and a student, or a teacher and a parent, and a teacher's
 **groups**: one teacher and 1 to 20 of the students they actively teach (ADR-0072). Text only.
-The dashboard polls (ADR-0050); nothing here holds a socket.
+The dashboard polls (ADR-0050). Since `msg-realtime` it is also told when a chat has something
+new, over a socket held by a separate process, `inbox`; Django itself holds no socket. See
+"Real time" below.
 
 **Describes backend `feat/msg-core-backend`** (unit `msg-core-backend`, written 2026-10-18).
 A change to the module updates the section it touches in the same PR. **Group chats** were
@@ -156,6 +158,7 @@ the project-wide 403.
 | `GET chats/<id>/messages/` | cursor page, newest first; with `?after=<id>`, ascending with `has_more` (at most 100) |
 | `POST chats/<id>/messages/` `{body}` | 201; 403 read-only or a parent; 400 empty or over 4,000 characters after trimming; 429 |
 | `POST chats/<id>/read/` `{up_to_message_id}` | 204; 403 for a reading parent |
+| `POST realtime/` | 200 `{url, token}` for the caller's own socket, or both null while real time is not configured; `Cache-Control: no-store` (see "Real time") |
 | `POST groups/` `{title, member_ids}` | 201 with the chat summary; 403 not a teacher; 400 `validation_error` on `title` (empty, over 80) or `member_ids` (not a list, none, over 20, a student not actively taught or waiting for a guardian, under-18 and adult mixed) |
 | `POST groups/<id>/members/` `{user_id}` | 201 seat made or restored, 200 already in; 403 a member who is not the group's teacher; 404 unknown, unreadable or not a group; 400 on `user_id` |
 | `DELETE groups/<id>/members/<user_id>/` | 204; 400 for the teacher's own seat; 404 not a current member, or as above; 403 as above |
@@ -185,8 +188,8 @@ every group they are in (`left_at`, once), and leaves the thread for the other m
 
 ## Frontend (`dashboard/src/features/messaging`, `msg-dashboard-ui`)
 
-The dashboard consumes the API above and adds no endpoint. Transport is **polling**
-(ADR-0050); nothing is pushed.
+The dashboard consumes the API above and adds no endpoint. Messages are fetched by
+**polling** (ADR-0050); the socket of "Real time" only makes it ask sooner.
 
 - **Routes.** `/messages` is a layout (list column, plus the open thread beside it from `md`
   up); `/messages/$chatId` is a thread. The layout's loader brings in the lazily loaded
@@ -464,8 +467,51 @@ Backend: `test_policy.py` (`test_attachment_families`), `test_services.py`,
 End to end, `dashboard/e2e/msg-attachments.spec.ts`: see the D3 table in `CLAUDE.md` for
 what is and is not covered. Every regression test was mutation-checked.
 
+## Real time (`msg-realtime`)
+
+ADR-0050: a **notifier, not a carrier**, in its own container. Spec:
+`2026-12-22-msg-realtime-design.md`. Operating it: `docs/runbook/inbox.md`.
+
+```
+send_message / send_attachment / unsend_message
+   └─ on commit: PUBLISH kaleem.inbox.v1 {"chat_id", "user_ids"}   (broker Redis)
+        └─ inbox: one subscriber → the sockets of those users
+             └─ {"type":"chat","chat_id":n} → the browser fetches through the API
+```
+
+- **Who is told.** The chat's current members, the author included (their other tabs). A removed
+  group member is not, and nor is **a parent who reads a child's chat**: they hold no seat and
+  keep today's polling.
+- **What it carries.** A chat id. No text, name or chat kind; a client sends nothing. The API
+  remains the only place that decides who may read what, so the relay grants no access.
+- **Publishing** (`kaleem/messaging/realtime.py`): after commit only; a Redis failure is one
+  warning and never fails the send; 0.25 s timeouts. Not configured: no query, no publish.
+- **Ticket.** `signaling.tokens`' codec with a key derived from `DJANGO_SIGNALING_SECRET` for
+  this purpose only and a claim naming the inbox (`inbox/tokens.py`), so a room token cannot
+  open an inbox and a ticket cannot open a room. 15 minutes; the socket is closed when it
+  expires, so the API re-checks a session at least that often.
+- **Relay** (`backend/inbox/`): `WS /ws/inbox`, offering `["kaleem.inbox.v1", <ticket>]`. It
+  sends `ready` once registered, then at most one batch of `chat` frames a second. 5 sockets per
+  person, 4,000 in all. If the Redis subscription ends for any reason, including silence, it
+  closes every socket and refuses new ones until it is back: an open socket means a live
+  subscription. It imports neither `kaleem` nor `django`, and `signaling` does not import it
+  (import-linter).
+- **Dashboard** (`features/messaging/realtime.ts`): `MessagingRealtime`, in the `_authed`
+  layout only, so no chat socket exists on the call page. `ready` and `chat` invalidate the
+  thread poll, the list and the unread queries (a hidden tab only marks them stale). It stops on
+  a null ticket, a 401/403/404 or close code 4410, and otherwise retries with full-jitter
+  backoff. **Poll intervals are unchanged** (10 s and 30 s).
+- **Personal data (ADR-0023).** A chat id and its members' user ids, some of them children's, to
+  know which open browsers to nudge. In memory while in transit: Redis pub/sub stores nothing,
+  the relay forgets a socket when it closes, and ids and tickets are not logged. A member's own
+  browser receives the chat id.
+
 ## Tests
 
+- `inbox/tests/`, `test_realtime.py`, `features/messaging/realtime.test.tsx` and
+  `dashboard/e2e/messaging-realtime.spec.ts` (live delivery across two browsers, and again after
+  a dropped socket) cover "Real time". Not proven: the proxy's path routing and the deployed
+  container (a staging check once configured), Safari and iOS, and capacity.
 - `test_access_matrix.py`: every caller by every chat by list, read, post and mark-read, plus
   open, through the real endpoints on real rows around the 18th birthday.
 - `dashboard/e2e/messaging.spec.ts` drives it through the UI across the real cookie and CSRF
@@ -492,6 +538,8 @@ what is and is not covered. Every regression test was mutation-checked.
 
 Attachments in a group, several files in one message, previews or thumbnails, deleting a file
 without deleting its message, push, notifications (to staff or to a reporter), self-serve
-blocking, editing, and the privacy notice. For groups: classes,
+blocking, editing, and the privacy notice. For real time: typing indicators, presence, "Seen"
+marks, a live notification bell, live membership changes, a ping for a reading parent, slower
+polling and a second relay replica. For groups: classes,
 group sessions and calls, per-class leaderboards, students creating or leaving a group, parents
 posting, co-teachers, renaming a group, mentions, reactions, and staff-created groups.

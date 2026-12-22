@@ -2,7 +2,7 @@
 # semgrep over the code that ships, with a completeness guard and counts-only output.
 #
 #   semgrep-scan.sh --rules <rules-dir> <root>
-#       scan <root>/{backend/kaleem,backend/signaling,backend/config,dashboard/src}
+#       scan <root>/{backend/kaleem,backend/signaling,backend/inbox,backend/config,dashboard/src}
 #   semgrep-scan.sh --from-json <report> --expected <file-list> <root>
 #       classify a saved report only (the self-test uses this; no docker, no network)
 #   SEMGREP_TARGETS="a/b c/d" overrides the target list (the CI canary uses it)
@@ -60,7 +60,7 @@ RULE_DIRS=(
 )
 
 # What is scanned: the code that ships. Paths are relative to <root>.
-DEFAULT_TARGETS=(backend/kaleem backend/signaling backend/config dashboard/src)
+DEFAULT_TARGETS=(backend/kaleem backend/signaling backend/inbox backend/config dashboard/src)
 
 # Tracked files with these extensions are expected to be scanned.
 EXT_REGEX='\.(py|ts|tsx|js|jsx)$'
