@@ -2,7 +2,7 @@
 name: msg-privacy-docs
 phase: v1 (wave 2, legal stream)
 modules: [docs/decisions]
-status: draft
+status: approved
 created: 2026-12-22
 closed: null
 ---

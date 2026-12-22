@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-msg-privacy-docs-design.md
-status: draft
+status: approved
 ---
 
 Worktree: `meta-msg-privacy-docs` on `feat/msg-privacy-docs`, which already has
@@ -13,13 +13,13 @@ The checks are one-off bash kept in the scratchpad, not committed. Read submodul
 
 ## Steps
 
-1. [ ] **Merge first, while the tree is clean.** `git merge origin/master`; if
+1. [x] **Merge first, while the tree is clean.** `git merge origin/master`; if
    `feat/lb-gdpr-governance-docs` has not landed and has moved, merge it again. Fetch backend,
    dashboard and infra `origin/main`. If a commit differs from the index's "Sources read",
    re-read the files this unit cites and record the new commit for these sections in the index.
    Check whether `backend/inbox/` is on `origin/main`: if so tag the real-time text
    `[C:backend/inbox/app.py]`, otherwise `[A:ADR-0050]`.
-2. [ ] **Write the checks and see them red** (`checks.sh`, braced variables):
+2. [x] **Write the checks and see them red** (`checks.sh`, braced variables):
    - `owed`: grep `owed: msg-privacy-docs` in `docs/decisions/`. Red now: DPIA, notice, RoPA
      (rows 11 and 13), terms. The index's "Gaps" line names the unit without the marker, so the
      check looks for that too.
@@ -34,28 +34,28 @@ The checks are one-off bash kept in the scratchpad, not committed. Read submodul
    - The six inherited from `2026-12-16-lb-gdpr-governance-docs.md` step 2 (`placeholders`,
      `entity`, `banner`, `ropa`, `retention`, `tags`), each with its control. They must be green
      before any edit; if one is not, report it and do not fix unrelated text.
-3. [ ] **Index:** questions 12 to 17 and the addition to question 2, worded as the spec has them.
+3. [x] **Index:** questions 12 to 17 and the addition to question 2, worded as the spec has them.
    First, because the other files cite the numbers.
-4. [ ] **Retention schedule:** the chat row's clock and hold; a row for files in messages (with
+4. [x] **Retention schedule:** the chat row's clock and hold; a row for files in messages (with
    the message; at once on unsend or erasure; an older object version as the "Uploads" row says);
    a row for leaderboard stints, taken out of the shared points row.
-5. [ ] **RoPA rows 11 and 13:** proposed basis `[P:counsel to settle, questions 12 to 17]`;
+5. [x] **RoPA rows 11 and 13:** proposed basis `[P:counsel to settle, questions 12 to 17]`;
    recipients (in a group, the other members and the parents of its under-18 members); security at
    control level; the real-time signal inside row 11 as built but not switched on. Then the
    notifier in the processors draft's "not counted" table.
-6. [ ] **DPIA Part 3:** the spec's twelve risks, numbered from 20; screening rows 1, 3, 4 and 7;
+6. [x] **DPIA Part 3:** the spec's twelve risks, numbered from 20; screening rows 1, 3, 4 and 7;
    risk 4 and section 4 point to it; blank sign-off rows. A control cited must be in the code
    today. Where a risk rests on the age an account states, cite question 1 and say no more.
-7. [ ] **Privacy notice**, written for a parent to read. The child paragraph says plainly who can
+7. [x] **Privacy notice**, written for a parent to read. The child paragraph says plainly who can
    read a child's messages, when that ends and when it does not. Then the preview notice and the
    terms line.
-8. [ ] **Index and README upkeep:** the "Gaps" line, the file list, the README hooks (the index
+8. [x] **Index and README upkeep:** the "Gaps" line, the file list, the README hooks (the index
    hook says "eleven questions").
-9. [ ] **All checks green,** then gitleaks:
+9. [x] **All checks green,** then gitleaks:
    `docker run --rm -v "${WT}/docs/decisions:/scan:ro" zricethezav/gitleaks:v8.30.1 dir /scan --redact --no-banner --exit-code 1`
    (the output must report a non-zero scanned size). Read the whole diff once against
    `ISSUES.md` and the merged specs for any gap not already public.
-10. [ ] **Hand-back.** `git status --short` lists only modified files under `docs/decisions/`;
+10. [x] **Hand-back.** `git status --short` lists only modified files under `docs/decisions/`;
     `git log origin/master..HEAD --no-merges` shows this unit's spec and plan commits, plus the
     governance unit's if it has not landed. State clearly that the drafts are **uncommitted and
     waiting for the owner**, list the paths, save a copy of `git diff -- docs/decisions` in the
