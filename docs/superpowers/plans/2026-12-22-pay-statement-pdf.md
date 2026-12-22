@@ -58,7 +58,7 @@ Each step starts with its failing test. Commit per step, explicit paths.
    `_require_teacher`; `ScopedRateThrottle`, scope `pay-statement`, `30/hour` in `base.py`), the
    URL after `my-payout-month`, the re-export, and `extend_schema`. Mutation check: drop
    `_require_teacher` (the 403 tests go red).
-6. [ ] Full `backend-gate.sh`.
+6. [x] Full `backend-gate.sh`.
 
 ### Dashboard
 
@@ -79,14 +79,14 @@ Each step starts with its failing test. Commit per step, explicit paths.
       in the same run, so a broken address cannot pass.
    `/earnings/$period` stays in `NOT_SWEPT`; the existing Arabic flow now covers the button.
    Mutation check: send the full name (flow 1 goes red).
-10. [ ] Full `dashboard-gate.sh`. Report initial JS before and after.
+10. [x] Full `dashboard-gate.sh`. Report initial JS before and after.
 
 ### Meta
 
-11. [ ] `.github/workflows/ci.yml`: in `backend-test` and the e2e job, before the tests, install
+11. [x] `.github/workflows/ci.yml`: in `backend-test` and the e2e job, before the tests, install
     `libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils`. It lands in the same PR
     as the pins, so that PR's own CI run proves it.
-12. [ ] `docs/architecture/billing.md` (endpoint, service, never stored, name rule), the D3 row in
+12. [x] `docs/architecture/billing.md` (endpoint, service, never stored, name rule), the D3 row in
     `CLAUDE.md` with what is not covered, the ADR, and the `ISSUES.md` line for uncovered scripts.
 
 ## Built (2026-12-22)
