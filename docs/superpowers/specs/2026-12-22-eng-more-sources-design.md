@@ -124,7 +124,8 @@ server sends.
 ## Frontend
 
 - No new screen or component.
-- One leaderboard sentence (en and ar) says that the board counts points from sessions.
+- The leaderboard's description and its "what members see" sentence (en and ar) say that
+  the board counts points from sessions.
   Otherwise a student would see a board total smaller than the points they earned this month,
   with no explanation. The Arabic is a draft for `hg-arabic-review`.
 - One e2e addition, below.

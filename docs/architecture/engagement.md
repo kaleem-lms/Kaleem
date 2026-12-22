@@ -18,10 +18,12 @@ erDiagram
     LevelDefinition
 ```
 
-- **PointsEntry** — `student` (FK to the user model, `CASCADE`), `reason` (`lesson_delivered`
-  today), `source_id` (the lesson's id, a plain integer), `amount` (`CHECK > 0`),
-  `occurred_at` (the event's), `created_at`. **Unique on `(reason, source_id)`**: one lesson
-  earns once, however many times its event arrives.
+- **PointsEntry** — `student` (FK to the user model, `CASCADE`), `reason`, `source_id` (a
+  plain integer), `amount` (`CHECK > 0`), `occurred_at` (the event's), `created_at`.
+  **Unique on `(student, reason, source_id)`** (`0006_points_key_per_student`): a student
+  earns once for one source, however many times its event arrives. See
+  [Course lessons and streak points](#course-lessons-and-streak-points-eng-more-sources) for
+  what each reason's `source_id` names.
 - **LevelDefinition** — `number` and `min_points`, both unique. Reference data.
 
 **The ledger is append-only.** No code path updates or deletes a line except the erase hook.
@@ -45,8 +47,8 @@ Changing a threshold is a data migration. There is no staff screen.
 | `get_user_state(user_id)` | `PointsState` (a frozen dataclass): `points`, `level`, `next_level`. `level` is `None` only on an empty level table; `next_level` is `None` at the top. |
 | `get_streak(user_id, *, now=None)` | `StreakState` (a frozen dataclass): `current_weeks`, `longest_weeks`, `this_week_counted`. `now` defaults to the clock; tests pass it. |
 
-`award_points` stays internal (`engagement/points.py`). It becomes public when
-`eng-more-sources` needs it, under that unit's spec.
+`award_points` and `award_streak_weeks` stay internal (`engagement/points.py`): producers
+publish events and engagement's own handlers write the ledger, so no module calls in.
 
 ## The subscriber (`kaleem/engagement/handlers.py`)
 
@@ -128,6 +130,48 @@ before this shipped are credited by running `replay_events` once for each streak
 after the first deploy (the log reaches back 90 days). Badges and any streak UI read
 `get_streak` and are other units.
 
+## Course lessons and streak points (`eng-more-sources`)
+
+Spec: `docs/superpowers/specs/2026-12-22-eng-more-sources-design.md`.
+
+| Reason | Points | `source_id` | Written by | Counts on the leaderboard |
+| --- | --- | --- | --- | --- |
+| `lesson_delivered` | 10 | the session id | `engagement.points_lesson_delivered` | yes |
+| `course_lesson_completed` | 2 | the curriculum lesson id | `engagement.points_course_lesson_completed` | no |
+| `streak_week_continued` | 5 | the week's Saturday, `date.toordinal()` | `engagement.streak_lesson_completed` | no |
+
+All three count toward the total and the level, and so toward which "My level" board a
+member is on. No line is ever taken back.
+
+**Course lessons.** The handler subscribes `curriculum.lesson_completed` (version 1:
+`lesson_id`, `student_id`) and reads it as a mapping, so engagement never imports
+curriculum. A lesson marked done again after an undo, or after being withdrawn and assigned
+again, publishes a second event and the ledger key makes it earn nothing. A lesson the
+teacher deletes and creates again has a new id and can earn again.
+
+**Streak weeks.** A week that continues a run (a counting week from the run's second on)
+earns 5, so a 10-week run earns 45. `streaks.continuing_weeks` reads the same walk over the
+facts as the streak itself (`streaks._judge`): there is one statement of the rule. The close-out handler
+pays, in the fact's own transaction, **every** continuing week of the student not yet paid,
+so a late close-out that makes a week count or joins two runs pays what it made true.
+`points.award_streak_weeks` is one `INSERT ... ON CONFLICT DO NOTHING`.
+
+- Before recording a fact, the streak handlers take `pg_advisory_xact_lock` on the student
+  (`streaks.lock_student`). Without it two workers handling two lessons at once would each
+  miss the other's uncommitted fact and neither would pay the week.
+- A week is paid on the facts known then. A miss that arrives after a later week was paid
+  does not take it back, even though the other order of arrival would not have paid it. A
+  `teacher_absent` ruling removes nothing.
+- Weeks from before this shipped are paid on the student's next delivered lesson.
+- A week is the week in the student's zone, so a change of zone can move a lesson near the
+  week's edge into the next week, which may then be paid on its own.
+
+**Deploy.** `0006` adds the new unique constraint before it removes the old one. Between the
+new colour starting and the migration, a second student finishing one lesson fails in the
+handler and the bus retries it. A lesson marked through the old colour publishes no event.
+The migration cannot be reversed once two students have earned one source: roll back code
+only. There is no backfill for course lessons.
+
 ## Personal data
 
 Two hook pairs: `engagement.points` over `engagement.PointsEntry`, and `engagement.streaks`
@@ -182,8 +226,10 @@ erDiagram
 - **Consent lapses with the link.** A minor's row counts only while `consented_by` is still one
   of the child's parents (`get_parents_of_students`, one batch call). Erasing the parent nulls
   `consented_by`; the child leaves every board at once and a linked parent may approve again.
-- **A board is computed on read.** Points are not copied: `PointsEntry.amount` summed over the
-  UTC month, for counted members. `all` is every counted member; `level` is the members on the
+- **A board is computed on read.** Points are not copied: `PointsEntry.amount` of reason
+  `lesson_delivered` only, summed over the UTC month, for counted members. Course lessons and
+  streak weeks are not on a board (`eng-more-sources`), and the dashboard says the points are
+  from sessions. `all` is every counted member; `level` is the members on the
   caller's current level (`points.level_table` and `points.level_for`, the rule `state_for` uses,
   applied to all-time totals in one grouped query). Top 10 plus the caller's own row. Ties share
   a rank and are ordered by alias. Fewer than 5 counted members: no rows (`too_few`), no rank.
@@ -232,13 +278,13 @@ erDiagram
   (`test_level_targets_exist`), because the level table is data and cannot be read at
   import. Changing the catalogue is editing one file and opening a PR. The roadmap's "badges
   defined via Django admin" is superseded by `dec-admin-surface`.
-- **Three criteria**, each `value >= target`, all read from engagement's own records:
-  `lessons_delivered` (a count of `PointsEntry` rows with reason `lesson_delivered`),
+- **Four criteria**, each `value >= target`, all read from engagement's own records:
+  `lessons_delivered` and `course_lessons_completed` (counts of `PointsEntry` rows with reason
+  `lesson_delivered` and `course_lesson_completed`, read in one grouped query),
   `longest_streak_weeks` (`get_streak(...).longest_weeks`, the best run, so a broken streak
   never takes a badge back) and `level` (the level number; 0 on an empty level table, so no
-  level badge is awarded). Twelve badges ship: `first_lesson` and `lessons_5/10/25/50/100`,
-  `streak_2/4/8/12`, `level_3`, `level_10`. The two course-lesson badges come with
-  `eng-more-sources`.
+  level badge is awarded). Fourteen badges ship: `first_lesson` and `lessons_5/10/25/50/100`,
+  `streak_2/4/8/12`, `level_3`, `level_10`, `course_lesson_1` and `course_lessons_10`.
 - **The streak rule the descriptions state** (`streaks.compute`): a week with a delivered
   lesson counts; a finished week where every lesson was missed ends the run; a week with no
   lesson fact (a holiday, a teacher cancellation) is skipped.
@@ -253,9 +299,10 @@ erDiagram
 - **Evaluation** is `badges.evaluate(student_id, *, now)`, internal like `award_points`. It
   reads the three criteria, then makes one `bulk_create(..., ignore_conflicts=True)` for the
   badges reached and not held, so two workers racing for one student cannot duplicate an
-  award or raise. It is called at the end of `on_session_completed` (after the ledger line)
-  and of `on_session_completed_streak` (after a `held` fact, and only when the student
-  exists), in the handler's own transaction. The bus orders nothing, but each handler
+  award or raise. It is called at the end of `on_session_completed` and
+  `on_course_lesson_completed` (after the ledger line) and of `on_session_completed_streak`
+  (after a `held` fact and the streak points, and only when the student exists), in the
+  handler's own transaction. The bus orders nothing, but each handler
   commits on its own, so whichever runs second sees both writes. A miss and a cancellation
   evaluate nothing. A raise from evaluation is not caught: it rolls back that handler's
   write and its `HandledEvent` pair and the bus retries. No new subscription, task or beat

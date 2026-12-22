@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-eng-more-sources-design.md
-status: approved
+status: in-review
 ---
 
 **Approved 2026-12-22** with the owner's answers: 2 points per curriculum lesson; the
@@ -18,7 +18,7 @@ continuing week (step 3b); no other source.
 
 ## Steps
 
-1. [ ] **The event** (`kaleem/curriculum/events.py` new, `apps.py`, `services.py`).
+1. [x] **The event** (`kaleem/curriculum/events.py` new, `apps.py`, `services.py`).
    - Tests, new `curriculum/tests/test_events.py`:
      - `test_type_registered`: version 1, fields `lesson_id` and `student_id`,
        `user_fields == ("student_id",)`.
@@ -32,7 +32,7 @@ continuing week (step 3b); no other source.
    - Code: `LessonCompleted` and `register()`. In `complete_lesson`, put the `UPDATE` and the
      publish in one `transaction.atomic()`, and publish only when a row changed.
 
-2. [ ] **The ledger key** (`engagement/models.py`, `points.py`, migration `0006`).
+2. [x] **The ledger key** (`engagement/models.py`, `points.py`, migration `0006`).
    - Tests, `engagement/tests/test_models.py`:
      - Change `test_unique_reason_and_source` into
        `test_one_line_per_student_reason_and_source`.
@@ -48,7 +48,7 @@ continuing week (step 3b); no other source.
      docstrings that state the old key.
    - The migration adds the new constraint before it removes the old one.
 
-3. [ ] **The handler** (`engagement/handlers.py`).
+3. [x] **The handler** (`engagement/handlers.py`).
    - Tests, `test_handlers.py`: `test_course_lesson_awards_points` (the whole line),
      `test_course_lesson_redelivery_awards_once`,
      `test_second_event_same_course_lesson_awards_once`,
@@ -60,7 +60,7 @@ continuing week (step 3b); no other source.
      `engagement.points_course_lesson_completed`. It reuses `_student_is_gone` and calls
      `badges.evaluate` after the ledger write. Update the module docstring.
 
-3b. [ ] **Streak points** (`engagement/streaks.py`, `points.py`, `handlers.py`; the reason
+3b. [x] **Streak points** (`engagement/streaks.py`, `points.py`, `handlers.py`; the reason
    joins migration `0006`).
    - Tests, `test_streaks.py`: `test_continuing_weeks` (the table of runs, freezes, breaks,
      the pending current week and a 10-week run of 9).
@@ -79,7 +79,7 @@ continuing week (step 3b); no other source.
      `points.award_streak_weeks` with `POINTS_PER_STREAK_WEEK = 5`; the streak completed
      handler locks, records, awards, then evaluates badges, for a `held` fact only.
 
-4. [ ] **The badges** (`engagement/badges.py`, `badge_catalog.json`).
+4. [x] **The badges** (`engagement/badges.py`, `badge_catalog.json`).
    - Tests, `test_badge_catalog.py`: `SHIPPED_IDS` gains `course_lesson_1` and
      `course_lessons_10`, last and in that order. The deny-list test then covers them.
    - Tests, `test_badges.py`: `test_course_lessons_boundary` (0 and 1, 9 and 10),
@@ -90,7 +90,7 @@ continuing week (step 3b); no other source.
      extra query.
    - Update any existing test that expects 12 entries.
 
-5. [ ] **The leaderboard** (`engagement/leaderboard.py`; Q2).
+5. [x] **The leaderboard** (`engagement/leaderboard.py`; Q2).
    - Tests, `test_leaderboard_board.py`:
      - `test_course_and_streak_points_are_not_on_the_board`: totals and ranks are unchanged.
      - `test_the_level_board_places_by_all_points`: a member moved up a level by course points
@@ -98,7 +98,7 @@ continuing week (step 3b); no other source.
    - Code: filter the month's sum to `LESSON_DELIVERED`. The level cohort keeps summing
      everything, so that it agrees with `state_for`.
 
-6. [ ] **Wiring and personal data.**
+6. [x] **Wiring and personal data.**
    - New `tests/test_engagement_course_lesson_wiring.py`, using the world fixture pattern of
      `test_curriculum_assignment_wiring.py` and `django_capture_on_commit_callbacks`:
      - marking gives 2 points and the `course_lesson_1` badge;
@@ -108,11 +108,11 @@ continuing week (step 3b); no other source.
    - `engagement/tests/test_personal_data.py`: the export lists the new reason, and erase
      removes the line and leaves a classmate's.
 
-7. [ ] **Leaderboard wording** (dashboard; Q2). In `src/locales/{en,ar}/leaderboard.json`,
-   `description` says that the points come from sessions ("sessions" is the dashboard's word
-   for live lessons). Update any test that reads the old text.
+7. [x] **Leaderboard wording** (dashboard; Q2). In `src/locales/{en,ar}/leaderboard.json`,
+   `description` and `explainerSee` say that the points come from sessions ("sessions" is the
+   dashboard's word for live lessons). Update any test that reads the old text.
 
-8. [ ] **e2e** (dashboard, `e2e/curriculum-completion.spec.ts`, flow 1). As `booked`:
+8. [x] **e2e** (dashboard, `e2e/curriculum-completion.spec.ts`, flow 1). As `booked`:
    - read `points` from `engagement/me/` with `page.request` before pressing Done;
    - after the existing assertions, poll until it equals the earlier value plus 2 (20 s limit,
      since the award comes through the real worker);
@@ -121,7 +121,7 @@ continuing week (step 3b); no other source.
      but keeps the student's old points and badges.
    - Update the header comment and the time budget (10 s more).
 
-9. [ ] **Docs** (meta).
+9. [x] **Docs** (meta).
    - `docs/architecture/engagement.md`: the key, the second source, the criterion, 14 badges,
      the leaderboard rule, and `award_points` staying internal.
    - `docs/architecture/curriculum.md`: it now publishes an event. Remove the two lines that
@@ -157,6 +157,9 @@ Revert each one, see the named test go red, then restore it.
   the worker log for `points_course_lesson_completed` failures that did not clear.
 - **The migration cannot be reversed** once two students have earned one lesson. Roll back the
   code only.
+- **The race test** lives in `tests/test_engagement_streak_concurrency.py`, not in
+  engagement's tests: its table flush deletes the rows migrations seed, so it runs with the
+  other flushing tests at the end.
 - **Another unit takes `engagement/0006` first.** Renumber at freshness; no merge migration.
 - **`booked` is a shared e2e account** and now gains points and a badge. No spec on
   `feat/eng-dashboard-ui` asserts a points total or level for it. Search again at freshness.
