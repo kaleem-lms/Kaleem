@@ -112,6 +112,8 @@ kaleem/                          ← meta repo (top-level)
 
 A minimal self-hosted open-source stack, free at this scale:
 
+*The tool list below was replaced on 2026-12-23: see the amendment in ADR-0006.*
+
 - **Sentry** (self-hosted or free tier) for error tracking and performance monitoring in backend and frontend
 - **OpenTelemetry SDK** in the Django app for vendor-neutral instrumentation
 - **Prometheus + Grafana + Loki** (one VPS) for metrics, logs, dashboards
