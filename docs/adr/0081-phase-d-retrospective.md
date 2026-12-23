@@ -121,6 +121,13 @@ has the entry.
 **Staging showed** a delivered lesson earning 15 points: 10 for the lesson and 5 for a week that
 continued a streak. **Staging has not shown** a streak across time zones, a break or a freeze.
 
+**Update, 2026-12-23: the code is now in place.** `eng-streak-upheld-absence` makes an upheld
+absence freeze the week, pays the weeks a joined run completes and takes nothing back. Backend
+tests cover it from the staff ruling to the streak. With it this criterion is met as redefined;
+a freeze has not been seen on staging, because a week has to end first. The code part of
+criterion 1 is also in place (`UPLOADS_ORIGIN`, `content-csp-upload-origin`): the phase now waits
+on the bucket and its staging walk only.
+
 #### 4. Earnings exported as PDF: met
 
 - **CI.** The five flows of `earnings.spec.ts` passed. A teacher sees unpaid sessions and a paid
