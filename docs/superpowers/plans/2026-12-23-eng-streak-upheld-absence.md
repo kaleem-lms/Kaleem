@@ -13,7 +13,7 @@ status: approved
 
 ## Steps
 
-1. [ ] **The rule** (`engagement/models.py`, `streaks.py`, migration `0007`).
+1. [x] **The rule** (`engagement/models.py`, `streaks.py`, migration `0007`).
    - Tests, `test_streaks.py`:
      - `test_a_ruled_miss_freezes_the_week`: held, ruled miss, held is a run of 2. The same rows
        with `student_absent` give 1.
@@ -29,7 +29,7 @@ status: approved
      - Update the `StreakLesson` and `_judge` docstrings.
    - Migration: choices only. Check that `sqlmigrate engagement 0007` prints a no-op.
 
-2. [ ] **Recording a ruling** (`streaks.py`).
+2. [x] **Recording a ruling** (`streaks.py`).
    - Tests, `test_streaks.py`:
      - `test_record_ruling_changes_the_fact`: both kinds; `starts_at` is untouched.
      - `test_record_ruling_without_a_fact_writes_the_ruled_one`: both kinds.
@@ -41,7 +41,7 @@ status: approved
        `held` or `student_absent` row. It returns whether anything changed.
      - `is_ruled(session_id) -> bool`, for step 4.
 
-3. [ ] **The handler** (`handlers.py`).
+3. [x] **The handler** (`handlers.py`).
    - Tests, new `test_teacher_absence_ruling.py`, through the real bus. Use the 2025 weeks and the
      helper style of `test_streak_points.py`:
      - `test_a_ruling_after_the_week_ended_joins_the_runs`: weeks 0 held, 1 absent, 2 and 3 held.
@@ -72,7 +72,7 @@ status: approved
        handlers call.
      - Update the module docstring (five handlers) and the comment on `_COMPLETED_FACTS`.
 
-4. [ ] **No new points for a lesson that never happened** (`handlers.on_session_completed`).
+4. [x] **No new points for a lesson that never happened** (`handlers.on_session_completed`).
    - Tests, `test_teacher_absence_ruling.py`:
      - `test_a_held_lesson_ruled_first_earns_nothing`: the ruling, then the `held` close-out; no
        `lesson_delivered` line and no `first_lesson` badge.
@@ -80,7 +80,7 @@ status: approved
    - Code: return when `streaks.is_ruled(session_id)`. No lock is needed. If the two handlers
      race, either result is one of the two orders above.
 
-5. [ ] **Concurrency, wiring and personal data.**
+5. [x] **Concurrency, wiring and personal data.**
    - `tests/test_engagement_streak_concurrency.py`:
      `test_a_ruling_and_a_close_out_at_once_still_pay_the_week`. Week 0 is held and week 1 absent;
      then deliver week 1's ruling and week 2's close-out on two threads. Let `_deliver_at_once`
@@ -93,7 +93,7 @@ status: approved
    - `engagement/tests/test_personal_data.py`: add a ruled row to the seed, and check that the
      export shows its `kind`.
 
-6. [ ] **Docs** (meta).
+6. [x] **Docs** (meta).
    - `docs/architecture/engagement.md`: the ruling in the streak table, the third streak
      subscription, the two kinds, the points rule and the replay command. Remove the "Not here
      yet" sentence about no-shows.
