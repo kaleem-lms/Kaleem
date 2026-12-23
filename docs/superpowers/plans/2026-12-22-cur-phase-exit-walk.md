@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-22-cur-phase-exit-walk-design.md
-status: in-review
+status: done
 ---
 
 - Dashboard: `dashboard-cur-phase-exit-walk`, branch `feat/cur-phase-exit-walk`, off

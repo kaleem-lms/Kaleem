@@ -486,8 +486,10 @@ The roadmap's Phase C exit criteria that `content` and `curriculum` answer for
 | Assigning a lesson notifies the student | The same flow: one lesson assigned in the dialog, exactly one new notice in the student's bell, which leads to that lesson, its PDF and none of the other nine. The parent's email is `assignment-notices.spec.ts`'s |
 | New modules have architecture docs, green coverage (the roadmap says 100%; ADR-0026 replaced that with ratchet floors) and e2e, and pass import-linter | This page and `content.md`; the coverage floors and e2e jobs that block a merge (CLAUDE.md D3 table); the contracts in the backend's `pyproject.toml`. For `content` and `curriculum` only |
 
-**Staging walk:** not walked yet. The steps are in
-`docs/superpowers/plans/2026-12-22-cur-phase-exit-walk.md`.
+**Staging walk:** passed on 2026-12-22, with a link as the resource: a course of 3 units and 10
+lessons kept its order after a reload, one assignment gave the student exactly one notice, and the
+parent saw the lesson with nothing to edit. Not walked: a file upload (no bucket on staging) and
+the emails. The steps are in `docs/superpowers/plans/2026-12-22-cur-phase-exit-walk.md`.
 
 The 24-hour session reminder is not covered here (`ntf-reminders`, then
 `phase-c-exit-review`), and trial sessions were cut (ADR-0046).
