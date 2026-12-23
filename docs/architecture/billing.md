@@ -68,6 +68,7 @@ All inter-module and API-layer access goes through here.
 | `lesson_pay_states` | `(session_ids) -> dict[int, str]` | `earned`, `reversed` or `none` per lesson, one query. |
 | `grant_session_credit` | `(*, student_id, source_session_id, after_cycle_end, granted_by_id) -> SessionCredit` | Owes a student one lesson, in the caller's transaction. See "Session credits". |
 | `is_entitled_to` | `(user, capability: Capability) -> bool` | The entitlement gate other modules call. `capability` is currently unused (every capability resolves to the same subscription check) — kept for a stable signature. |
+| `render_statement` | `(teacher, period, *, now=None) -> Statement(filename, content)` | A teacher's statement for one **paid** month as a PDF; any other month is the `NotFoundError` of the month page. See **The statement PDF**. |
 | `count_open_incidents` | `() -> int` | How many `BillingIncident` rows are unresolved (`resolved_at` null), in one `COUNT`. A recurring incident is one row with a rising `occurrences`, so it counts once. Read by `analytics.get_admin_overview` for the staff overview; no row, no id, no personal data. |
 
 Errors are typed (`platform.exceptions.NotFoundError` / `ValidationError` /
@@ -357,6 +358,31 @@ carries `null`. No provider registered raises `ImproperlyConfigured`. The name i
 teacher who taught the session, is never stored in billing, and is **not** in billing's
 personal-data export (scheduling's export deliberately names the other person by id only).
 
+**The statement PDF** (`billing/statements.py`, pay-statement-pdf; spec
+`docs/superpowers/specs/2026-12-22-pay-statement-pdf-design.md`, ADR-0079).
+`GET me/payouts/<YYYY-MM>/statement/` returns `application/pdf` as an attachment named
+`kaleem-statement-<YYYY-MM>.pdf`, with `Cache-Control: no-store`, for the signed-in teacher's
+own **paid** month. No teacher profile is 403 `permission_denied`; an approved, draft, another
+teacher's, unknown or malformed month is the same 404 `not_found`. Rate limited to 30 an hour
+(scope `pay-statement`). One log line per file: user id, month, size.
+
+- **Informational, not a tax document**, and says so under the heading and in every page's
+  footer. It holds the sessions, the adjustments with the reason staff wrote, and the totals.
+  No id, staff name, bank detail or statement number.
+- **Students are named by given name and one initial** (`short_student_name`: "Sara Khan" is
+  "Sara K."), because the file leaves kaleem. A given name that starts with a prefix which
+  cannot stand alone (Abd, Abdul, Abdel, Abu, Umm, عبد, أبو, أم) is two words.
+- **Language and time zone come from the account** (`identity.services.get_recipient_locale`;
+  English if none was chosen), not from the request. Money is `USD 8.00` in both languages.
+- **Never stored.** Drawn from the frozen payout on each request, so a later copy can lose an
+  erased student's name while the amounts cannot change.
+- **The renderer** is WeasyPrint, loaded only when a statement is drawn. Its URL fetcher serves
+  the two bundled IBM Plex Sans Arabic files and refuses every other address. Loading the
+  library switches a process-wide Pillow flag on that `content`'s upload check depends on
+  being off; `statements` puts it back, and a test holds that. Import WeasyPrint only there.
+- Every statement string has the gettext context `statement`, so another app's catalogue
+  cannot answer for a short word such as "Sessions".
+
 **The nightly job.** `tasks.prepare_payout_runs` prepares the month just ended if no run is
 open and refreshes an open draft; idempotent under double dispatch (the period is unique, one
 run is open at a time, the run row is locked while refreshed). Its beat entry
@@ -413,6 +439,7 @@ Session auth + CSRF like the rest of the API, **except the webhook**. Mounted at
 | `staff/families/<parent_user_id>/` | GET | **staff** (`IsStaff`) | `{ current, history, children: [{ user_id, covered_by: "family" \| "own" \| null }], open_incidents: [{ kind, severity, occurrences, first_seen_at, last_seen_at }] }`; 404 `not_found` when identity has no live parent for the id |
 | `me/earnings/` | GET | session, teacher profile | the teacher's unpaid ledger lines and current rate; see **A teacher's own earnings** |
 | `me/payouts/<YYYY-MM>/` | GET | session, teacher profile | one approved or paid month in full; 404 `not_found` otherwise |
+| `me/payouts/<YYYY-MM>/statement/` | GET | session, teacher profile | a paid month as a PDF attachment; 404 `not_found` otherwise; 30 an hour. See **The statement PDF** |
 | `webhook/` | POST | **Stripe signature only** | `{ received: true }` |
 
 `GET me/subscription/` history is `request.user.subscriptions.select_related("plan")`

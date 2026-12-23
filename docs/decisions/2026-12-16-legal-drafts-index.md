@@ -20,12 +20,12 @@ gaps.
 | File | Holds | Read by |
 | --- | --- | --- |
 | `2026-12-16-legal-drafts-index.md` | this file | owner, counsel |
-| `2026-12-16-ropa-draft.md` | the record of processing activities (GDPR Art. 30) | counsel; `msg-privacy-docs` |
+| `2026-12-16-ropa-draft.md` | the record of processing activities (GDPR Art. 30) | counsel |
 | `2026-12-16-retention-schedule-draft.md` | how long each data set is kept, and what enforces it | `lb-privacy-notice-final`, the purge units |
 | `2026-12-16-privacy-notice-draft.md` | the privacy notice, with a children's section and a teacher-applicants section | `rch-mkt-legal-pages` |
 | `2026-12-16-preview-notice-draft.md` | a one-page notice for the families in the staging preview | `prv-preview-mode` |
 | `2026-12-16-cookie-notice-draft.md` | every cookie and device store | `rch-mkt-legal-pages` |
-| `2026-12-16-dpia-draft.md` | the screening (Part 1) and the assessment of the core product (Part 2) | counsel; `msg-privacy-docs` |
+| `2026-12-16-dpia-draft.md` | the screening (Part 1), the assessment of the core product (Part 2) and of chat and the leaderboard (Part 3) | counsel |
 | `2026-12-16-processors-draft.md` | each processor, what it sees, DPA status | owner (signs the DPAs) |
 | `2026-12-16-terms-draft.md` | the terms of use | `rch-mkt-legal-pages`, `rch-legal-terms-acceptance` |
 
@@ -48,6 +48,11 @@ at these trunk commits on 2026-12-22; the set describes the product at that poin
 | `dashboard` | `2f909d3dbe96` |
 | `marketing` | `5590c2dfb641` |
 | `infra` | `296d1ecdb3a2` |
+
+The chat, leaderboard and real-time text added on 2026-12-22 by unit `msg-privacy-docs` was
+read at `backend` 4512be291f77, `dashboard` 9cfdf82177dd and `infra` 3f0ea674e1f1, and its
+tags resolve there. Since the commits in the table, the change to those three repositories
+that touches this text is the real-time chat signal.
 
 ## Placeholders
 
@@ -94,6 +99,8 @@ sentence with no source is cut, not published. The tags are removed at publicati
 2. **Religious belief (Art. 9).** Students enrol in Quran, Tafsir and Arabic lessons, and
    the account records the subjects they want. Does that reveal religious belief, and if it
    does, what is the Art. 9(2) condition for processing it, and how is it given for a child?
+   Messages and photos sent in chat are free input and may also reveal belief, health or
+   family matters: does that change the answer?
 3. **Lawful basis per row.** Every basis in the record of processing is marked "proposed".
    Which stand, and where a minor is involved, when is the parent's consent the basis and
    when is it the parent's contract?
@@ -127,6 +134,26 @@ sentence with no source is cut, not published. The tags are removed at publicati
     the 12 months a rating comment is kept. Neither the family nor the teacher is told that a
     rating was hidden; the person who gave it finds the change in their export. Does counsel
     accept each?
+12. **A parent reading a child's chat.** A linked parent reads the chats of a student under
+    18. What is the basis, and does the child's own privacy limit it by age? The owner has
+    decided that a parent must give a child's birthdate when adding the child, and that
+    parents of existing children are asked for it; this is not built. [owed: id-child-birthdate]
+    An account that still has no birthdate counts as under 18, so a parent's access to its
+    chats has no automatic end: is one needed? (Extends question 9.)
+13. **Groups.** A linked parent of one member under 18 reads every member's messages in the
+    group and sees the members' full names. Is that proportionate, and what must the other
+    families be told?
+14. **The reported person.** They are not told of a report, it is left out of their export,
+    and the refusal to erase their account gives no reason in the product. Is each allowed,
+    and for how long? (Extends question 5.) Staff's notes on a report or a suspension are also
+    left out of the export, which does not say so. Is that enough for the right of access?
+15. **Harm to a child.** When a report shows possible harm to a child, is there a duty to
+    tell an authority, and does the evidence need keeping longer than 12 months?
+16. **Online-safety rules.** Do any apply to chat and photo sharing that includes children,
+    in the countries served?
+17. **Leaderboard consent.** Is consent the right basis for the leaderboard, is a parent's
+    approval given in the product enough proof of it, must the student agree again at 18,
+    and may ended memberships be kept as that proof for the account's lifetime?
 
 ## Gaps found while drafting
 
@@ -138,8 +165,10 @@ These are facts the drafts cannot yet state as controls; most are already public
 - The staff-read log (ADR-0069) does not cover every staff view of personal data yet, and the
   separate admin site records changes, not reads. The drafts do not claim that every read is
   logged.
-- Chat, chat attachments and the leaderboard are named in the record of processing and
-  nothing more: their DPIA addendum and notice text are `msg-privacy-docs`.
+- The real-time chat signal is built and not switched on. The drafts say so, and the text is
+  read again when it is switched on. [A:ADR-0050]
+- An account a parent creates has no birthdate. The rule that a parent gives one is decided
+  and not built. [owed: id-child-birthdate]
 - The error tracker is not configured; scrubbing personal data before it is, is owed
   (`ISSUES.md`).
 
