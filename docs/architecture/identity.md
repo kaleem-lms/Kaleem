@@ -41,7 +41,8 @@ All inter-module calls enter here — no other module may import identity's mode
 | Function | Purpose |
 | --- | --- |
 | `register_user(full_name, email, password, account_type, birthdate=None, language="", timezone="UTC")` | Adult student/parent + initial profile; seeds the locale (the register view passes the request language reduced to its primary subtag, and the browser's zone) |
-| `create_child(parent_user_id, full_name, email, password=None, preferences=None)` | Child User with a **real parent-provided email** + StudentProfile + link; sends an activation email (verification link if a password was set, else a set-password link that also verifies) |
+| `create_child(parent_user_id, full_name, email, password=None, preferences=None, *, birthdate=None)` | Child User with a **real parent-provided email** + StudentProfile + link; sends an activation email (verification link if a password was set, else a set-password link that also verifies) |
+| `set_child_birthdate(parent_user_id, student_profile_id, birthdate)` | A linked parent records a child's birthdate **only while none is recorded** (one conditional update, so of two parents saving at once one gets `ConflictError`). Not the caller's child: `NotFoundError`. See "A child's birthdate" |
 | `set_child_password(parent_user_id, student_profile_id, password)` | Parent sets a child's login password |
 | `set_child_email(...)` / `set_child_preferences(...)` / `resend_child_verification(...)` | Parent manages a child's email (migrates legacy placeholder children + re-sends activation), preferences, or re-sends a pending activation |
 | `create_invite(parent_user_id)` / `accept_invite(student_user_id, code)` | Parent↔child self-linking |
@@ -82,7 +83,7 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
 - URL-path versioned under `/api/v1/` (ADR-0017). Endpoints: `register/`,
   `resend-verification/`, `verify-email/`, `login/`, `logout/`, `me/` (GET+PATCH),
   `me/emails/` (GET+POST), `me/emails/<id>/primary/`, `me/emails/<id>/` (DELETE),
-  `me/student-profile/`, `me/export/` (POST), `me/delete/` (POST), `children/`, `children/<id>/set-password/`,
+  `me/student-profile/`, `me/export/` (POST), `me/delete/` (POST), `children/`, `children/<id>/birthdate/`, `children/<id>/set-password/`,
   `invites/`, `invites/accept/`, and the two staff reads below. Browsable docs at `/api/v1/docs/` (staff-only off local dev).
   `PATCH /me/` updates `full_name` only — it cannot change the email (see below).
 - `GET /me/`, `PATCH /me/` and the login response share one body (`_me_payload`), which
@@ -119,6 +120,27 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   unverified address returns `email_not_verified` (the dashboard's not-verified panel keys on
   it, not on the text) and a bad verify-email key returns `invalid_verification_key`.
 
+## A child's birthdate (id-child-birthdate)
+
+`User.birthdate` (nullable) decides the under-18 rules: messaging, attachments and the
+leaderboard read a missing one as under 18, at request time, so recording one needs no
+event. A parent gives it on the add-child form and can fill it in once for a child who has
+none; a correction is staff's, in the Django admin (the user change form, with its edit
+log). There is no age gate: an adult child may be added, and the adult rules then apply.
+
+- `POST children/` takes `birthdate`, checked by the same rule as sign-up
+  (`api/serializers.validate_birthdate`: not in the future, not more than 120 years ago).
+  The API accepts its absence while a previous dashboard bundle may still be open; it
+  becomes required in a later change (the spec's second landing).
+- `GET children/` returns `has_birthdate` only. No parent, teacher, other-family or staff
+  response returns the date.
+- `POST children/<student_profile_id>/birthdate/` `{birthdate}`: 200; 400 on `birthdate`;
+  404 not the caller's child; 409 `conflict` when a date is already recorded.
+- Personal data (ADR-0023): a child's date of birth, given by their parent, used to apply
+  the under-18 rules; kept for the life of the account (the erase hook clears it); shown on
+  no screen (the person finds it in their own data export; staff can edit it in the admin);
+  never logged or emailed.
+
 ## Language and time zone (ntf-recipient-locale-tz)
 
 `GET /me/` (and `login/`) return `language` and `timezone`; `PATCH /me/` accepts either,
@@ -146,7 +168,7 @@ The dashboard's identity forms (login, register, password reset, account, family
 validate with zod through `zodResolver`. Their messages are not written in the schema:
 `schemas.ts` imports `z` from `@/lib/zod`, whose global error map resolves each issue to a
 key in the lazily loaded `validation` catalogue, in the page's language when validation runs.
-The one refine here (`registerSchema.birthdate`) names its key with `params: { key }`. Server
+The one refine here (`birthdateSchema`, used by sign-up and the two child forms) names its key with `params: { key }`. Server
 field errors are separate and already localized by the backend (ADR-0058). The developer
 guide (`docs/developer-guide/i18n.md`, "Validation messages") has the rules.
 
