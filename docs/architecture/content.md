@@ -506,10 +506,8 @@ deploy and `--existing` after the colour flip to prove a file survives.
 
 Any endpoint or permission check other than the profile photo's, the resource library's and
 assignment's (the other consumers, such as message attachments); the lesson-attachment
-routes, which are curriculum's
-(`docs/architecture/curriculum.md`); replacing a
-file in place, folders, tags, search and pagination of resources; retention purges and the orphan sweep
-
-(`cur-content-retention`); the offsite copy and restore drill (`cur-media-backup`); serving
-through kaleem's domain or a CDN; the bucket's origin in `img-src` (see the profile photo
-section).
+routes, which are curriculum's (`docs/architecture/curriculum.md`); replacing a file in
+place, folders, tags, search and pagination of resources; retention purges of uploads and the
+orphan sweep (`cur-content-retention`); the offsite copy and restore drill
+(`cur-media-backup`); serving through kaleem's domain or a CDN; the bucket's origin in
+`img-src` (see the profile photo section).
