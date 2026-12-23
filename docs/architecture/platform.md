@@ -267,6 +267,10 @@ refuses to import without them (the error names the variable, never its value).
 settings (only `security.W021`, HSTS preload, is silenced, because an API host cannot be
 preloaded), and `ship.sh` step 6c runs the same command against the real environment.
 
+The client address is not per environment: `REST_FRAMEWORK["NUM_PROXIES"]` is `2` everywhere,
+and every per-address control takes the address from DRF's `get_ident`. Which peers may state a
+forwarded address is the gateway's `TRUSTED_PROXY_IPS` (ADR-0080).
+
 ## The API text contract
 
 Spec: `docs/superpowers/specs/2026-10-18-rch-i18n-server-strings-design.md`.
