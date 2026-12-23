@@ -29,6 +29,8 @@ If a step seems to need it, stop and escalate.
    - `a_quiet_heartbeat_alerts_then_resolves` (disk: `ok`, wait, mail; `ok`, resolved mail)
    - `a_failed_disk_push_alerts_at_once`
    - `memory_alerts_only_after_three_failures` (two pushes, no mail; the third, mail)
+   - The three heartbeat cases above cover the monitoring host's own disk and memory as well as
+     staging's, so an alert or interval lost from `monitor.yaml` turns a case red.
    - `no_host_or_address_is_committed` (no `kaleem.academy` name, routable IPv4 address or mail
      address under `infra/monitoring/`; `.invalid` and `.test` names are allowed)
 2. [ ] **The stack (green).** Delete `prometheus/`, `grafana/`, `loki/`. Rewrite
@@ -63,7 +65,7 @@ If a step seems to need it, stop and escalate.
    - `limits_can_be_overridden`
 6. [ ] **`install.sh` and the systemd units, test first** (`ROOT=` fixture, `systemctl` stub, the
    `host-log-retention.sh` pattern): installs both scripts and enables the timer; a second run
-   changes nothing; refuses when not root; never creates or prints `heartbeat.env`; warns if that
+   changes nothing; a changed timer is reloaded and restarted; refuses when not root; never creates or prints `heartbeat.env`; warns if that
    file is readable by others. Run `systemd-analyze verify` on the units where it exists.
    Commit `feat(monitoring): host disk and memory checks and the heartbeat command`.
 7. [ ] **The monitor's watcher, test first** (meta). `.github/scripts/monitor-watch.sh` and
@@ -74,8 +76,8 @@ If a step seems to need it, stop and escalate.
    through `env:`.
 8. [ ] **CI step** (meta). In `ci.yml`'s `security` job, after "The deploy pipeline's scripts and
    service lists", a step "The monitoring stack and its scripts": `test-monitoring.sh`,
-   `check-published-ports.sh` on the monitoring file, `test-monitor-watch.sh`. Keep it under 2
-   minutes; the job's limit is 10. Commit
+   `check-published-ports.sh` on the monitoring file, `test-monitor-watch.sh`. It takes about 2
+   minutes, most of it waiting for quiet heartbeats; the job's limit is 10. Commit
    `ci: test the monitoring stack and watch the monitor from outside`.
 9. [ ] **Mutation checks.** Break, see the named case red, restore: remove a digest; remove
    `security:`; remove the heartbeat interval; set memory's threshold to 1; drop one `:?`; skip the

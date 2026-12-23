@@ -79,4 +79,3 @@ section 1.6. Operating it: `docs/runbook/monitoring.md`.
    alert mail is noticed by the monthly forced alert.
 8. **OpenTelemetry: not in v1.** One backend and two small relays do not need cross-service traces,
    and no store for them is planned. `lb-error-tracking` sets the SDK's trace and profile rates to 0.
-

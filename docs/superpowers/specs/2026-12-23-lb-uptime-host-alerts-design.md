@@ -55,10 +55,14 @@ the real image (v5.38.0) and a local mail catcher:
 | Push with a wrong token | 401 |
 | Heartbeat quiet, then back | "triggered" mail, then "resolved" mail |
 | Text sent with a failed push | **not in the mail** |
-| Readable without signing in | `/health`, and one check's uptime figure and badges for someone who knows its name |
+| Readable without signing in | `/health`, the empty dashboard page, `/api/v1/config`, and each check's uptime, response-time figures (with history and chart) and badges |
+| Refused without signing in (401) | the list of checks, and each check's results and reasons |
 
 Because the mail does not carry the pushed text, disk and memory are separate heartbeats, so the
-subject line alone says which. The public figures hold no address and no personal data.
+subject line alone says which. The check names are public (they are in this repository), so anyone
+who reaches the monitor can read those figures and whether a check is up. In the responses tried
+they held no host name, address or personal data. Results, reasons and the list of checks need the
+sign-in.
 
 ### Monitoring host: `infra/monitoring/`
 
@@ -92,7 +96,9 @@ ride out the container recreations of a deploy; the acceptance steps check it.
   `<env>_memory`.
   - Disk fails when `/` or `/var/lib/docker` is 80% used, has under 15 GiB free (the programme's
     pause line; `ship.sh` refuses at 5), or has 90% of its inodes used.
-  - Memory fails when `MemAvailable` is under 768 MiB; it alerts after 3 failures in a row.
+  - Memory fails when `MemAvailable` is under 768 MiB; it alerts after 3 failures in a row, so a
+    memory heartbeat that goes quiet mails only after about three intervals. The disk heartbeat,
+    sent by the same timer, reports a quiet host first.
   - The limits can be overridden per host. The monitoring host uses 5 GiB free and 384 MiB.
 - `heartbeat.sh`: the interface below. It sends its token only over HTTPS (or to the machine
   itself).

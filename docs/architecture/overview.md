@@ -75,4 +75,3 @@ units: a job that must keep saying it is alive calls
 `/usr/local/lib/kaleem/heartbeat.sh <key> ok|fail [reason]` and declares the key in the
 environment's file under `infra/monitoring/gatus/`; a job with an HTTP endpoint is added there as a
 check. Nothing runs until a monitoring host and its values exist.
-
