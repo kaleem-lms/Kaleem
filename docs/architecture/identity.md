@@ -101,6 +101,20 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   request fails (500) and returns no data. The response serializers are an allow-list: no
   invite code, birthdate, notes or preference field exists in them. The query string is never
   logged (ADR-0053).
+- **Limits** (ADR-0080). Refusals are 429 `throttled` with `Retry-After`.
+
+  | Route (POST) | Scope | Keyed on |
+  | --- | --- | --- |
+  | `login/`, and the Django admin's sign-in | `login`; `login-address` when address limits are on | email and client network; client network |
+  | `register/` | `register-address`, when address limits are on | client network |
+  | `me/password/`, `me/emails/`, `me/emails/<id>/primary/` | `password-check` | user |
+  | `children/`, `children/<id>/email/`, `children/<id>/resend-verification/` | `family-mail` | user |
+  | `invites/accept/` | `invite-accept` | user |
+
+  Only unsuccessful sign-ins stay counted (`identity/throttling.py`; `identity/admin_login.py`
+  wraps `admin.site.login` and is mounted ahead of it). The dashboard turns `Retry-After` into
+  one sentence in the person's language (`useThrottleMessage`) on every form above, and on
+  forgot password, verification resend, data export and account deletion.
 - Login is refused (400) until the email is verified. Authenticated mutations require a
   CSRF token (403 without). Anonymous `register`/`login` are not CSRF-checked — standard
   DRF `SessionAuthentication` behaviour (CSRF is enforced only on session-authenticated

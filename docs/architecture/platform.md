@@ -19,7 +19,7 @@ Decision: `docs/adr/0063-domain-event-bus.md`.
 | DRF exception handler | `drf.py` | Maps those exceptions to HTTP statuses; an unmapped `KaleemError` falls back to 400. Adds a stable `error_code` to every dict body (below) |
 | Pagination | `pagination.py` | `StandardPagination` |
 | Permissions | `permissions.py` | `DocsPermission` for the API docs; `IsStaff`, the server control behind every staff endpoint (authenticated and `is_staff`; imports only DRF; ADR-0057) |
-| Throttling | `throttling.py` | `EmailScopedThrottle`, `FailClosedScopedRateThrottle`, `FailClosedThrottleMixin`; which throttles refuse during a cache outage is below |
+| Throttling | `throttling.py` | `EmailScopedThrottle`, `FailClosedScopedRateThrottle`, `FailClosedThrottleMixin`, `AttemptLimit` with `AttemptThrottle` and `AddressThrottle`, `client_network`; below |
 | Cache | `cache.py` | `ResilientRedisCache` (the `default` alias), `StrictRedisCache` (`throttle-strict`), `CacheUnavailable`; below |
 | Middleware | `middleware.py` | `RequestIDMiddleware` |
 | Logging | `logging.py` | `JSONFormatter` for structured logs |
@@ -241,6 +241,22 @@ a password re-ask or an outbound email use `throttle-strict` (through `FailClose
 and answer **503 `rate_limit_unavailable`** during an outage; every other throttle uses
 `default` and keeps serving, uncounted. A new throttle is open unless it takes the mixin, so
 adding one is a decision to make on purpose. A new cached read follows the rule in ADR-0067.
+
+## Attempt limits
+
+Decision: `docs/adr/0080-rate-limiting.md`, which holds the table of limits.
+
+- `client_network(request)` is the ident of a per-network count: DRF's `get_ident`, with an IPv6
+  address reduced to its /64 and an IPv4-mapped address to IPv4.
+- `AttemptLimit(scope, ident, strict=False)` counts at most N attempts per window. `reserve()`
+  counts one and returns `None`, or the seconds to wait; a refused attempt takes up no place and
+  does not move the end. `release()` gives a reserved attempt back. One instance is one attempt.
+  Rates are read from `DEFAULT_THROTTLE_RATES` at call time, and may name a span (`10/5m`).
+- `AttemptThrottle` puts it in front of a DRF view; `AddressThrottle` does so by client network
+  and does nothing until `ADDRESS_LIMITS_ENABLED`. Startup logs one INFO line while it is off.
+- `strict=True` raises `RateLimitUnavailable` (503) during a cache outage; the default counts
+  nothing and lets the attempt through. Releasing is best effort in both.
+- The first refusal in a window logs `rate_limited scope=<scope>`, with no ident.
 
 ## Access-log policy
 

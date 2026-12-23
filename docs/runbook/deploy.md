@@ -279,6 +279,18 @@ log. `<API>` is the environment's `API_DOMAIN`.
 
 If B fails, unset the variable, run `ship.sh <the live SHA>` again and repeat A.
 
+### The per-address limits
+
+`DJANGO_ADDRESS_LIMITS_ENABLED` (read by `django`; missing means off, "not configured") turns on
+the limits that count by client address (ADR-0080): sign-ins and sign-ups per network. Every
+other limit works without it.
+
+- **On:** only after probe B has passed, or on a host that needs no trusted-proxy list because
+  nothing stands in front of the gateway. Add `DJANGO_ADDRESS_LIMITS_ENABLED=true` to
+  `.env.production` and run `ship.sh <the live SHA>`.
+- **Off:** delete the line and run `ship.sh` the same way. Do this **before** unsetting
+  `TRUSTED_PROXY_IPS`.
+
 ## Checking deploy status
 
 ```bash
