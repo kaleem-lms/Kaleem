@@ -187,7 +187,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
 - **The leaderboard is in the legal drafts; counsel has not reviewed it.** `msg-privacy-docs` added the DPIA assessment and the notice text; index question 17 asks about consent. Before real users (`hg-counsel-review`, `hg-msg-dpia`).
 
-- **Not every staff page that shows personal data writes a `StaffRead` row** (ADR-0069 asks for one per read). Two staff areas are not covered yet, and the Django admin logs changes, not reads. The privacy notice cannot say that every staff read is logged until they are. Found 2026-12-22 by lb-gdpr-governance-docs.
+- **The Django admin logs changes, not reads**, so it writes no `StaffRead` row (ADR-0057 keeps it break-glass only). The staff API is covered and checked in CI (`plat-staff-read-coverage`). The privacy notice cannot say that every staff read is logged without saying this. Found 2026-12-22 by lb-gdpr-governance-docs.
+- **The staff payout-run and absence-report screens refetch on window focus.** `usePayoutRuns`, `usePayoutRun` (`features/billing/payouts/queries.ts`) and `useStaffAbsenceReports` (`features/absence/queries.ts`) keep React Query's default, and each refetch is a real read with its own `StaffRead` row, so one visit can write several. Set `refetchOnWindowFocus: false`, as the other staff queries do. Found 2026-12-22 by plat-staff-read-coverage.
 
 ## Blocks a phase close
 
@@ -325,6 +326,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 ## Someday
 
 - **Closing the rating dialog can still lose keyboard focus in one case.** A save is refused because the window closed, the person closes the dialog before the list has re-read, and the re-read then removes the last row with the focused button. Found 2026-12-23 by content-csp-upload-origin.
+- **A backend test that flushes the database can break a later one.** `reseed_after_transactional_flush` restores the subjects and the site, not the engagement levels (`engagement/0002`) or the resource categories (`content/0003`). Found 2026-12-22 by eng-more-sources.
 - **Dashboard Arabic for a taken-back session reads as "not updated (refunded)" (found 2026-12-22, pay-statement-pdf).** `payouts.json` (`ar`) says غير محدثة (مستردّة) in two places; the statement PDF says فائتة (مستردّة). Correct them at `hg-arabic-review`.
 - **The statement PDF prints empty boxes for names in scripts its fonts lack (pay-statement-pdf, 2026-12-22).** The bundled IBM Plex Sans Arabic covers Latin and Arabic. A name in, for example, Chinese characters shows as boxes. Fonts for every script are large, so the limit was accepted with the spec.
 - **A gettext message without a context can be answered by another installed app's catalogue (found 2026-12-22, pay-statement-pdf).** "Sessions" printed the Arabic of `django.contrib.sessions`. The statement strings use the context `statement`; other short msgids elsewhere in the backend may collide the same way.
@@ -1251,7 +1253,6 @@ proves; all are robustness of an unattended job.
   It is the owner-approved copy, written for the student. A teacher or parent reads it as about
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
 
-- **The course subject stays in English on the teacher's Arabic course pages.** `GET curriculum/courses/` and `courses/<id>/` answer `Accept-Language: ar` with the English subject name, while `curriculum/subjects/` translates it. Found 2026-12-22 by cur-phase-exit-walk; it was there before.
 
 ## Known-good gotchas (not bugs — read before panicking)
 

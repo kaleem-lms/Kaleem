@@ -2,9 +2,9 @@
 name: id-child-birthdate
 phase: v1 (wave 5, identity stream)
 modules: [identity]
-status: draft
+status: shipped
 created: 2026-12-22
-closed: null
+closed: 2026-12-23
 ---
 
 ## Goal

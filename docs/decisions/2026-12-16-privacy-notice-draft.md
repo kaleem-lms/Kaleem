@@ -249,12 +249,12 @@ parents of members under 18. A student under 18 can send a PDF in a one-to-one c
 a photo. A teacher or a parent can send a photo. [C:backend/kaleem/messaging/policy.py] [C:dashboard/src/features/messaging/components/ParentVisibleNotice.tsx] [D:dec-safeguarding-under-18]
 
 **When a parent's reading ends.** For an account with a birthdate, it ends on the 18th
-birthday, earlier messages included. An account with no birthdate counts as under 18, so the
-reading does not end by itself. Today an account a parent creates for a child has no
-birthdate. [C:backend/kaleem/messaging/policy.py] [C:backend/kaleem/identity/services.py] [owed: id-child-birthdate]
-[note: the owner has decided that a parent must give a child's birthdate when adding the
-child, and that parents of existing children will be asked for it. It is not built; this
-paragraph is rewritten when it is. Counsel questions 9 and 12.]
+birthday, earlier messages included. A parent gives the
+child's birthdate when adding the child. If an older account has none, we ask the parent for
+it, and until they give it the account counts as under 18 and the reading does not end by
+itself. A parent can set the date once; after that, ask us to correct it.
+[C:backend/kaleem/messaging/policy.py] [C:backend/kaleem/identity/services.py]
+[note: counsel questions 9 and 12.]
 
 **The leaderboard and children.** A student under 18 joins only by asking, and then only with
 the approval of a linked parent, given in the product. A child with no linked parent cannot

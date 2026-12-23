@@ -2,9 +2,9 @@
 name: cur-phase-exit-walk
 phase: v1 (wave 6, curriculum stream)
 modules: [e2e, curriculum (docs), content (docs)]
-status: approved (conductor, 2026-12-22)
+status: shipped
 created: 2026-12-22
-closed: null
+closed: 2026-12-22
 ---
 
 ## Goal

@@ -87,7 +87,7 @@ status: draft
 
 ### Landing 2: contract (backend only, after landing 1 is live on staging)
 
-16. [ ] Branch `feat/id-child-birthdate-required`. Flip step 2's previous-bundle test to 400 on
+16. [x] Branch `feat/id-child-birthdate-required`. Flip step 2's previous-bundle test to 400 on
     `birthdate` and see it red, make the field required in `ChildCreateSerializer`, and add the
     date to every `POST children/` in `test_api_children_invites.py` and
     `test_password_policy.py` (otherwise their 400s pass for the wrong reason). Full gate.
