@@ -112,8 +112,8 @@ kaleem. [D:dec-cookies] [P:"we do not sell it" is for the owner to confirm befor
 - **A chat between a parent and a teacher** is read by those two. The child does not see it.
   [C:backend/kaleem/messaging/policy.py]
 - **Our staff** read a chat only while it has an open report, and each such read is logged.
-  They see the whole chat, not only the reported message, including words that were unsent
-  and not yet removed. [C:backend/kaleem/messaging/services.py] [C:backend/kaleem/messaging/api/staff_views.py] [A:ADR-0069]
+  They see the whole chat, not only the reported message, including words and files that were
+  unsent and not yet removed. [C:backend/kaleem/messaging/services.py] [C:backend/kaleem/messaging/api/staff_views.py] [A:ADR-0069]
 - **A report.** Anyone who can read a chat can report it or one of its messages, a child or a
   reading parent included. The person who reports sees only whether the report is open or
   closed. The person reported is not told. A person whose sending has been stopped is told so,
@@ -163,11 +163,12 @@ which is published with this notice. [D:lb-dec-retention] [D:dec-retention-new-d
 it up to date.]
 
 **Messages.** You can unsend your own message within 10 minutes. It is hidden from the people
-in the chat at once. Its words are removed after 30 days, or later if the chat has an open
-report; until then our staff can read them if the chat is reported. [C:backend/kaleem/messaging/services.py]
-A file you unsend is deleted at once. A deleted file can stay in our storage provider's older
-versions, and in backups once they run, for up to 30 days before it is gone for good. Nobody
-can open it from kaleem in that time. [C:backend/kaleem/content/services.py] [D:dec-cur-retention] [D:dec-backup-policy] [owed: cur-content-retention]
+in the chat at once, with any file it carries. Its words and its file are removed after 30
+days, or later if the chat has an open report; until then our staff can see them only if the
+chat is reported. [C:backend/kaleem/messaging/services.py]
+A deleted file can stay in our storage provider's older versions, and in backups once they
+run, for up to 30 days before it is gone for good. Nobody can open it from kaleem in that
+time. [C:backend/kaleem/content/services.py] [D:dec-cur-retention] [D:dec-backup-policy] [owed: cur-content-retention]
 [note: the expiry of older versions and of the backup copy of files is not built. This
 sentence, and the same one below, is published only once it is, or is narrowed.]
 A chat, with its messages and files, is deleted 12 months after the latest of
@@ -248,12 +249,12 @@ parents of members under 18. A student under 18 can send a PDF in a one-to-one c
 a photo. A teacher or a parent can send a photo. [C:backend/kaleem/messaging/policy.py] [C:dashboard/src/features/messaging/components/ParentVisibleNotice.tsx] [D:dec-safeguarding-under-18]
 
 **When a parent's reading ends.** For an account with a birthdate, it ends on the 18th
-birthday, earlier messages included. An account with no birthdate counts as under 18, so the
-reading does not end by itself. Today an account a parent creates for a child has no
-birthdate. [C:backend/kaleem/messaging/policy.py] [C:backend/kaleem/identity/services.py] [owed: id-child-birthdate]
-[note: the owner has decided that a parent must give a child's birthdate when adding the
-child, and that parents of existing children will be asked for it. It is not built; this
-paragraph is rewritten when it is. Counsel questions 9 and 12.]
+birthday, earlier messages included. A parent gives the
+child's birthdate when adding the child. If an older account has none, we ask the parent for
+it, and until they give it the account counts as under 18 and the reading does not end by
+itself. A parent can set the date once; after that, ask us to correct it.
+[C:backend/kaleem/messaging/policy.py] [C:backend/kaleem/identity/services.py]
+[note: counsel questions 9 and 12.]
 
 **The leaderboard and children.** A student under 18 joins only by asking, and then only with
 the approval of a linked parent, given in the product. A child with no linked parent cannot
