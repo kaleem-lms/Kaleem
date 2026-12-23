@@ -101,6 +101,8 @@ These are still open. When the owner answers them, they are added here by amendm
   (line 465) against the product spec's per-lesson rating.
 - **The streak definition** (`dec-eng-streak`). It redefines the roadmap's "30-day streak" exit
   criterion (line 575) and the Phase B dashboard streak (line 472).
+  *Amended 2026-12-23 by ADR-0081: the owner answered it on 2026-11-22. That ADR states the
+  definition, weeks and not days, and how it redefines the exit criterion.*
 
 Recorded elsewhere: the admin surface (`dec-admin-surface`) as an ADR-0013 amendment, and the
 Section 3 phase rule and the preview gate in ADR-0045.
