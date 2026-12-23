@@ -147,6 +147,15 @@ not pass. The usual causes are a shallow checkout (the job must use `fetch-depth
 failing inside the container. Do not rerun until green; find out which. A real finding exits
 1; report it privately, never in `ISSUES.md`, and rotate first.
 
+**The daily warning.** `dependency-watch.yml` runs the three dependency audits at 05:23 UTC and
+opens one issue, "Dependency check: action needed before the next merge", when one of them finds
+something or when an allowlist entry ends within 14 days. The run also goes red, so GitHub emails
+whoever last changed its schedule. The issue names the check and never the package, because this
+repository is public and the audited ones are private: run the command it gives to see the list.
+It closes itself once the checks are clean. A check that could not run turns the run red and
+leaves the issue as it was. It does not cover the image scan (`trivy`). Run it by hand from the
+Actions page after a fix lands.
+
 **Allowlisting a finding** is for one case only: the finding is not reachable in what ships.
 Fix everything reachable.
 
