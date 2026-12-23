@@ -6,7 +6,8 @@ student and their linked parent ([Progress UI](#progress-ui-eng-dashboard-ui)).
 
 Specs: `docs/superpowers/specs/2026-11-22-eng-points-levels-design.md`,
 `docs/superpowers/specs/2026-11-22-eng-streaks-design.md`,
-`docs/superpowers/specs/2026-12-16-eng-badges-design.md` · ADR-0063 (the event bus) ·
+`docs/superpowers/specs/2026-12-16-eng-badges-design.md`,
+`docs/superpowers/specs/2026-12-23-eng-streak-upheld-absence-design.md` · ADR-0063 (the event bus) ·
 ADR-0048 (export and erase hooks).
 
 ## Data model
@@ -66,8 +67,9 @@ The handler reads the payload as a plain mapping, so engagement never imports sc
 
 It runs inside the bus's own transaction, so a raise rolls back the ledger line and its
 `HandledEvent` pair together and the bus retries; the close-out is unaffected because it had
-already committed. A taken-back lesson (a later `teacher_absent` ruling) does **not** remove
-points: the student attended.
+already committed. A later `teacher_absent` ruling does **not** remove points already paid
+(owner, 2026-12-22). A lesson that never happened earns no new ones: when the ruling is handled
+first, the handler sees the ruled streak fact (`streaks.is_ruled`) and writes no line.
 
 Lessons delivered before this shipped are credited once, by running
 `replay_events --handler engagement.points_lesson_delivered` after the first deploy. The
@@ -100,7 +102,8 @@ through `identity.services.get_recipient_locale`). Spec:
 **The table holds raw facts, never verdicts.** `StreakLesson` has one row per lesson that
 mattered, keyed by `session_id`, with `starts_at` (when the lesson was *scheduled*, which
 is what places it in a week; the close-out can be a week later, so `PointsEntry.occurred_at`
-cannot be reused) and a `kind`: `held`, `student_absent` or `late_cancellation`. Weeks, runs
+cannot be reused) and a `kind`: `held`, `student_absent` or `late_cancellation`, or one of
+the two a ruling leaves behind, `teacher_absent` and `held_teacher_absent`. Weeks, runs
 and the streak are computed at read time (`engagement/streaks.py`), so a rule change is a
 code change with no data migration, a change of zone re-buckets the history, and nothing
 can drift.
@@ -108,30 +111,44 @@ can drift.
 | Event | Fact | Effect on its week |
 | --- | --- | --- |
 | `session_completed`, `held` | `held` | counts |
-| `session_completed`, `student_absent` | `student_absent` | breaks, unless the week also has a `held` |
-| `session_cancelled`, by the family, not `in_time` | `late_cancellation` | breaks, unless the week also has a `held` |
+| `session_completed`, `student_absent` | `student_absent` | breaks, unless another lesson that week counts |
+| `session_cancelled`, by the family, not `in_time` | `late_cancellation` | breaks, unless another lesson that week counts |
 | `session_cancelled` by the teacher, or `in_time` | nothing written | freezes |
 | a lesson nobody closes out | no event | freezes |
+| `teacher_absence_upheld`, closed as `student_absent` | becomes `teacher_absent` | ignored: freezes unless another lesson that week counts or breaks |
+| `teacher_absence_upheld`, closed as `held` | becomes `held_teacher_absent` | still counts, but earns no streak points by itself |
+| `teacher_absence_upheld`, nobody had closed it | nothing written | freezes |
 
-A week with no facts **freezes**: it neither adds nor breaks, with no limit on how many in a
+A week with no facts (or only `teacher_absent` ones) **freezes**: it neither adds nor breaks, with no limit on how many in a
 row (a long holiday keeps the streak). The **current week** counts as soon as it has a
 `held` lesson, and a miss in it breaks nothing until the week ends. The week is the Saturday
 on or before the lesson's local date: plain `date` arithmetic, never `timedelta` on local
 datetimes and never ISO week numbers (53-week years were the old MVP's year-end bug). An
 unusable zone name falls back to UTC with a warning.
 
-Two subscriptions, separate from the points handler so each has its own `HandledEvent`
-pair: `engagement.streak_lesson_completed` and `engagement.streak_lesson_cancelled`. Both
-write through `get_or_create(session_id=...)`, so a second event for a lesson is a no-op.
-They read payloads as mappings (`starts_at` as an ISO string) and never import scheduling.
+Three subscriptions, separate from the points handler so each has its own `HandledEvent`
+pair: `engagement.streak_lesson_completed`, `engagement.streak_lesson_cancelled` and
+`engagement.streak_teacher_absence`. The first two write through
+`get_or_create(session_id=...)`, so a second event for a lesson is a no-op. All three read
+payloads as mappings (`starts_at` as an ISO string) and never import scheduling.
 
-**Not here yet:** a `student_absent` lesson later upheld as a teacher no-show must freeze its
-week instead of breaking it. `sched-teacher-no-show` shipped the event
-`scheduling.teacher_absence_upheld`, but engagement does not subscribe to it, so that week can
-still break the streak (`ISSUES.md`, ADR-0081). Lessons from before this shipped are credited
-by running `replay_events` once for each streak handler after the first deploy (the log
-reaches back 90 days). [Badges](#badges-eng-badges) and the
-[progress UI](#progress-ui-eng-dashboard-ui) read `get_streak`.
+**A teacher absence upheld by staff** (`eng-streak-upheld-absence`). The handler takes the
+per-student lock and records the ruling (`streaks.record_ruling`): it **updates** the
+lesson's row, never deletes it, or writes the ruled kind when there is no row yet. The bus
+orders nothing, so a close-out handled after the ruling finds the row and changes nothing,
+and both orders give the same streak. A second ruling is a no-op. If anything changed, the
+handler pays the continuing weeks not yet paid (a ruling can join two runs; the lines are
+dated when staff ruled) and evaluates badges, in the same transaction. It takes nothing
+back.
+
+Lessons from before this shipped are credited by running `replay_events` once for each
+streak handler after the first deploy (the log reaches back 90 days); rulings made before
+this shipped are applied by `replay_events --handler engagement.streak_teacher_absence`.
+[Badges](#badges-eng-badges) and the [progress UI](#progress-ui-eng-dashboard-ui) read
+`get_streak`.
+
+**Deploy.** `0007` changes `choices` only and runs no SQL. Until the old colour stops, and
+after a code rollback, the previous release reads both ruled kinds as misses; no row is lost.
 
 ## Course lessons and streak points (`eng-more-sources`)
 
@@ -141,7 +158,7 @@ Spec: `docs/superpowers/specs/2026-12-22-eng-more-sources-design.md`.
 | --- | --- | --- | --- | --- |
 | `lesson_delivered` | 10 | the session id | `engagement.points_lesson_delivered` | yes |
 | `course_lesson_completed` | 2 | the curriculum lesson id | `engagement.points_course_lesson_completed` | no |
-| `streak_week_continued` | 5 | the week's Saturday, `date.toordinal()` | `engagement.streak_lesson_completed` | no |
+| `streak_week_continued` | 5 | the week's Saturday, `date.toordinal()` | `engagement.streak_lesson_completed`, `engagement.streak_teacher_absence` | no |
 
 All three count toward the total and the level, and so toward which "My level" board a
 member is on. No line is ever taken back.
@@ -155,11 +172,13 @@ per-student lock (`streaks.lock_student`, below) before it writes its line, so t
 student's lessons handled at the same moment cannot each count the course lesson badge
 without the other's.
 
-**Streak weeks.** A week that continues a run (a counting week from the run's second on)
-earns 5, so a 10-week run earns 45. `streaks.continuing_weeks` reads the same walk over the
-facts as the streak itself (`streaks._judge`): there is one statement of the rule. The close-out handler
-pays, in the fact's own transaction, **every** continuing week of the student not yet paid,
-so a late close-out that makes a week count or joins two runs pays what it made true.
+**Streak weeks.** A week that continues a run (a week with a `held` lesson, from the run's
+second counting week on) earns 5, so a 10-week run earns 45. A week that counts only through a
+`held_teacher_absent` lesson keeps the run going and earns nothing. `streaks.continuing_weeks`
+reads the same walk over the facts as the streak itself (`streaks._judge`): there is one
+statement of the rule. The close-out and ruling handlers pay, in the fact's own transaction,
+**every** continuing week of the student not yet paid, so a late close-out that makes a week
+count or joins two runs pays what it made true.
 `points.award_streak_weeks` is one `INSERT ... ON CONFLICT DO NOTHING`.
 
 - Before recording a fact, the streak handlers take `pg_advisory_xact_lock` on the student
@@ -168,6 +187,8 @@ so a late close-out that makes a week count or joins two runs pays what it made 
 - A week is paid on the facts known then. A miss that arrives after a later week was paid
   does not take it back, even though the other order of arrival would not have paid it. A
   `teacher_absent` ruling removes nothing.
+- A `held` lesson ruled before its close-out was handled was never paid, and is not paid
+  later. The same ruling after the close-out leaves the points in place.
 - Weeks from before this shipped are paid on the student's next delivered lesson.
 - A week is the week in the student's zone, so a change of zone can move a lesson near the
   week's edge into the next week, which may then be paid on its own.
@@ -203,7 +224,8 @@ changed. Its tests may not import scheduling or identity's models either: they p
 through `events.registry.type_named(...).cls` and build users through `identity.services`.
 The real close-out-to-points path is wired and tested once, in
 `backend/tests/test_engagement_points_wiring.py`, and the close-out-and-cancellation-to-streak
-path in `backend/tests/test_engagement_streak_wiring.py`.
+path (with the upheld-report-to-streak path) in
+`backend/tests/test_engagement_streak_wiring.py`.
 
 ## Leaderboard (`eng-leaderboards`)
 
@@ -308,9 +330,10 @@ erDiagram
   reads the four criteria, then makes one `bulk_create(..., ignore_conflicts=True)` for the
   badges reached and not held, so two workers racing for one student cannot duplicate an
   award or raise. It is called at the end of `on_session_completed` and
-  `on_course_lesson_completed` (after the ledger line) and of `on_session_completed_streak`
-  (after a `held` fact and the streak points, and only when the student exists), in the
-  handler's own transaction. The bus orders nothing, but each handler
+  `on_course_lesson_completed` (after the ledger line), of `on_session_completed_streak`
+  (after a `held` fact and the streak points, and only when the student exists) and of
+  `on_teacher_absence_upheld` (after a ruling that changed something), in the handler's own
+  transaction. The bus orders nothing, but each handler
   commits on its own, so whichever runs second sees both writes. A miss and a cancellation
   evaluate nothing. A raise from evaluation is not caught: it rolls back that handler's
   write and its `HandledEvent` pair and the bus retries. No new subscription, task or beat
