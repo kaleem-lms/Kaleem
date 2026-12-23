@@ -139,11 +139,11 @@ sentence with no source is cut, not published. The tags are removed at publicati
     rating was hidden; the person who gave it finds the change in their export. Does counsel
     accept each?
 12. **A parent reading a child's chat.** A linked parent reads the chats of a student under
-    18. What is the basis, and does the child's own privacy limit it by age? The owner has
-    decided that a parent must give a child's birthdate when adding the child, and that
-    parents of existing children are asked for it; this is not built. [owed: id-child-birthdate]
+    18. What is the basis, and does the child's own privacy limit it by age? A parent
+    gives a child's birthdate when adding the child, and a parent of a child added before that
+    is asked for it. [C:backend/kaleem/identity/api/serializers.py]
     An account that still has no birthdate counts as under 18, so a parent's access to its
-    chats has no automatic end: is one needed? (Extends question 9.)
+    chats has no automatic end until the date is given: is one needed? (Extends question 9.)
 13. **Groups.** A linked parent of one member under 18 reads every member's messages in the
     group and sees the members' full names. Is that proportionate, and what must the other
     families be told?
@@ -181,8 +181,9 @@ These are facts the drafts cannot yet state as controls; most are already public
   logged.
 - The real-time chat signal is built and not switched on. The drafts say so, and the text is
   read again when it is switched on. [A:ADR-0050]
-- An account a parent creates has no birthdate. The rule that a parent gives one is decided
-  and not built. [owed: id-child-birthdate]
+- A child a parent added before 2026-12-23 may have no birthdate. The parent is asked for it on
+  each visit, and the account counts as under 18 until it is given.
+  [C:backend/kaleem/identity/services.py]
 - The error tracker is not configured; scrubbing personal data before it is, is owed
   (`ISSUES.md`).
 

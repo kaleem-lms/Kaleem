@@ -142,10 +142,8 @@ event. A parent gives it on the add-child form and can fill it in once for a chi
 none; a correction is staff's, in the Django admin (the user change form, with its edit
 log). There is no age gate: an adult child may be added, and the adult rules then apply.
 
-- `POST children/` takes `birthdate`, checked by the same rule as sign-up
+- `POST children/` requires `birthdate`, checked by the same rule as sign-up
   (`api/serializers.validate_birthdate`: not in the future, not more than 120 years ago).
-  The API accepts its absence while a previous dashboard bundle may still be open; it
-  becomes required in a later change (the spec's second landing).
 - `GET children/` returns `has_birthdate` only. No parent, teacher, other-family or staff
   response returns the date.
 - `POST children/<student_profile_id>/birthdate/` `{birthdate}`: 200; 400 on `birthdate`;
