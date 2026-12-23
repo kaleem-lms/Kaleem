@@ -56,7 +56,9 @@ that touches this text is the real-time chat signal.
 
 The resource rights, report and takedown text added on 2026-12-23 by unit
 `cur-content-moderation` was written against that unit's `backend` and `dashboard` branches;
-its tags resolve once the unit lands.
+its tags resolve once the unit lands. Its follow-up, `cur-content-moderation-followup` (a
+report is kept while its resource stays removed, and the purge runs nightly), changed the
+retention text against its own `backend` branch; those tags resolve once it lands.
 
 ## Placeholders
 
