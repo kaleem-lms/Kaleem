@@ -54,6 +54,10 @@ read at `backend` 4512be291f77, `dashboard` 9cfdf82177dd and `infra` 3f0ea674e1f
 tags resolve there. Since the commits in the table, the change to those three repositories
 that touches this text is the real-time chat signal.
 
+The resource rights, report and takedown text added on 2026-12-23 by unit
+`cur-content-moderation` was written against that unit's `backend` and `dashboard` branches;
+its tags resolve once the unit lands.
+
 ## Placeholders
 
 One token per unknown, defined once, here. The drafts use the token and never a guess. The
@@ -154,6 +158,16 @@ sentence with no source is cut, not published. The tags are removed at publicati
 17. **Leaderboard consent.** Is consent the right basis for the leaderboard, is a parent's
     approval given in the product enough proof of it, must the student agree again at 18,
     and may ended memberships be kept as that proof for the account's lifetime?
+
+18. **Resource rights and takedown.** Is the confirmation a teacher gives before uploading a
+    sufficient licence and warranty? Is a tick covering one visit's files enough proof, and
+    which language's text prevails? Do notice-and-action rules, such as the EU Digital
+    Services Act, apply, and do they require telling the reporter the outcome, a formal
+    statement of reasons, or an appeal route?
+19. **A reported teacher.** They are told of a removal but not of a report, reports are left
+    out of their export (as is a file they deleted while it was reported), and account deletion
+    is refused without a reason while one is open. Is each allowed here? (Extends question
+    14.)
 
 ## Gaps found while drafting
 

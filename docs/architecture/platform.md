@@ -31,6 +31,7 @@ Decision: `docs/adr/0063-domain-event-bus.md`.
 | Staging pool | `staging_pool.py`, `management/commands/seed_staging_pool.py` | the pool address scheme, the staging check and the seed orchestrator; below |
 | Personal-data registry | `personal_data.py`, `personal_data_contract.py` | below |
 | Teaching-link port | `teaching.py` | below |
+| Staff-queue count port | `staff_queues.py` | below |
 | Domain event bus | `events.py`, `models.py`, `tasks.py`, `event_probe.py`, `events_personal_data.py`, `management/commands/replay_events.py`, `event_bus_probe.py` | below |
 | Staff-read audit log | `staff_reads.py`, `staff_reads_personal_data.py`, `models.py` (`StaffRead`), `tasks.py` (`purge_expired_staff_reads`) | below |
 
@@ -324,6 +325,15 @@ Decision: `docs/adr/0049-teaching-link-port-and-content-curriculum-edges.md`.
 Parents are not part of it (`identity.services.is_parent_of`). import-linter cannot see this
 runtime dependency, so `scheduling/tests/test_read_api.py` proves the real registration
 against the database. No caller exists yet.
+
+## The staff-queue count port
+
+`kaleem/platform/staff_queues.py` answers "how many of these wait for staff?" for `analytics`,
+which has no import edge to some of the modules that hold a queue (ADR-0070). A module calls
+`staff_queues.register(name, count)` from `AppConfig.ready()`; `count(name)` calls it. A count
+is one number that names nobody. An unregistered name raises, never answers 0. Registered:
+`resource_reports` (`content`) and `message_reports` (`messaging`), both open reports only
+(`cur-content-moderation`).
 
 ## The personal-data registry
 

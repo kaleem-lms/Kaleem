@@ -70,7 +70,7 @@ service, decorates it, lists it in `__all__`, and mounts a section (below).
 
 ## The staff overview (`adm-overview`)
 
-`get_admin_overview(*, now=None) -> AdminOverview` returns a frozen dataclass of five counts,
+`get_admin_overview(*, now=None) -> AdminOverview` returns a frozen dataclass of seven counts,
 each one global and measured at `now` (default: the present). It reads `scheduling`,
 `assessment` and `billing` through `services` only, the edges ADR-0070 opened.
 
@@ -81,22 +81,26 @@ each one global and measured at `now` (default: the present). It reads `scheduli
 | `unclosed_lessons` | lessons still `scheduled` whose window has ended (`starts_at + 7d <= now`) | `scheduling.staff_queue_counts` |
 | `unreported_lessons` | lessons `held`, window still open, with no `SessionReport` | `scheduling.held_session_ids_in_window` minus `assessment.reported_session_ids` |
 | `open_billing_incidents` | `BillingIncident` rows with `resolved_at` null | `billing.count_open_incidents` |
+| `open_resource_reports` | `ResourceReport` rows with status `open` | `platform.staff_queues` (registered by `content`) |
+| `open_message_reports` | `MessageReport` rows with status `open` | `platform.staff_queues` (registered by `messaging`) |
 
 - **Unreported is the teacher's open work, counted across all teachers.** A held lesson whose
   window has ended can no longer get a report, and counting those would take a lifetime join
-  across two modules. The query count is 6 with at least one held lesson and 5 with none (Django
+  across two modules. The query count is 8 with at least one held lesson and 7 with none (Django
   sends no query for an empty `__in`); tests pin both.
 - **The open-request count can run behind `/staff/matching`.** That page reconciles requests
   (a write) before it lists them; analytics may not write, so it counts what the last
   reconcile opened. It catches up on the next load of Home.
 - **Route:** `GET /api/v1/analytics/staff/overview/`, `IsStaff`, mounted on
   `config.api_router`. A non-staff or signed-out caller gets 403 with the platform
-  `error_code`. The serializer lists the five fields by hand, so a field added to the service
+  `error_code`. The serializer lists the seven fields by hand, so a field added to the service
   reaches the wire only on purpose.
 - **No `StaffRead` row is written.** ADR-0069 section 2: a read that returns nobody's data has
   no subject, and `record` refuses an empty subject list. The pages the tiles link to keep
   their own audit.
-- **Personal data:** none. The response is five integers; nothing is stored.
+- **The two report counts** (`cur-content-moderation`) come through `kaleem.platform.staff_queues`
+  (see `platform.md`), so no import edge to `content` or `messaging` was opened.
+- **Personal data:** none. The response is seven integers; nothing is stored.
 
 ## The student dashboard (`ana-student-dashboard`)
 
@@ -316,10 +320,11 @@ entry is `{ id, titleKey, shows(me), profile?, lead?, Panel? }`.
   "home.sections.staff", shows: (me) => me.is_staff === true, Panel: StaffOverviewPanel }`.
   It is appended last, so it claims no Shortcuts tile. Only a literal `true` shows it, so a
   bundle talking to an older API fails closed. Its copy is the lazy `staffOverview` namespace,
-  which the Home route's loader fetches for staff only. Two of its five tiles link:
-  Waiting students to `/staff/matching`, Teacher no-show reports to `/staff/absence-reports`.
-  Billing incidents live in Django admin and the two lesson counts have no staff page, so those
-  tiles are not links.
+  which the Home route's loader fetches for staff only. Five of its seven tiles link:
+  Waiting students to `/staff/matching`, Teacher no-show reports to `/staff/absence-reports`,
+  Sessions waiting for a report to `/staff/assessment`, and the two report counts to
+  `/staff/resource-reports` and `/staff/reports`. Billing incidents live in Django admin and
+  unclosed sessions have no staff page, so those two tiles are not links.
 - **The teacher dashboard is mounted:** the Teaching entry's `Panel` is `TeacherDashboardPanel`
   (above); the Home loader fetches its `teacherDashboard` copy only when `me.profiles` includes
   `teacher`.
@@ -355,7 +360,7 @@ exclusion, paging past 100, constant query count, the write guard), `test_studen
 also a parent, which lessons count as next, the constant query count, a due credit writes
 nothing), `test_family_overview_api.py` (the exact keys, ISO UTC times, no `@` in the body, 403
 for a student, a teacher and a signed-out caller, 405 for a write),
-`test_staff_overview_api.py` (the five keys, 403 for a teacher, a parent and a signed-out visitor,
+`test_staff_overview_api.py` (the seven keys, 403 for a teacher, a parent and a signed-out visitor,
 no `StaffRead` row), `test_readonly.py` (the guard: passes a `SELECT` and a savepoint; refuses
 `INSERT`, `UPDATE`, `DELETE`, DDL, every row lock and a second statement; removed on exit
 whether the body returns or raises), `test_services_contract.py`, `test_boundaries.py` (a

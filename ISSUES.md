@@ -321,6 +321,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   (`docs/runbook/stripe-billing.md` section 3e).
 
 - **Chat images cannot be sent on staging until the uploads bucket exists and `img-src` names it (keeps Phase D open, ADR-0081).** Phase D's first exit criterion is a conversation with image attachments. It closes when, in the setup-and-deployment step, the bucket is configured and its origin is set as `UPLOADS_ORIGIN` (`docs/runbook/deploy.md`), and the staging walk then passes: a teacher sends a photo and it draws in the student's thread with no policy violation, the student opens it and answers, and an adult student sends one back.
+- **A standing takedown can outlive every report that leads to it.** Staff reach Restore only through a report's review page, and a report is purged 12 months after it is resolved while a takedown stays as long as the resource stays removed. Settle before the follow-up release schedules `content.tasks.purge_moderation_records`: keep the newest report while its resource has a standing takedown, or list standing takedowns under Closed. Found 2026-12-23 by cur-content-moderation.
 
 ## Someday
 
