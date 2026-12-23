@@ -1,0 +1,32 @@
+name: Monitor watch
+
+# Who watches the monitor (lb-uptime-host-alerts, ADR-0006 amendment): the monitoring host mails
+# when kaleem is down, and this notices when the monitoring host is down. A red run makes GitHub
+# mail. Green and "not configured" until the MONITOR_HEALTH_URL secret exists.
+#
+# GitHub can delay or drop a scheduled run, and disables schedules after 60 days without activity
+# in the repository. The monitor's own health says nothing about its mail: the runbook's monthly
+# forced alert does.
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Ask the monitor for its health
+        env:
+          MONITOR_HEALTH_URL: ${{ secrets.MONITOR_HEALTH_URL }}
+        run: .github/scripts/monitor-watch.sh

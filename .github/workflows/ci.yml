@@ -946,6 +946,16 @@ jobs:
           .github/scripts/test-check-staging-host-key.sh
           .github/scripts/check-staging-host-key.sh
 
+      # The monitoring host is not deployed from here, so this is the only place its stack is
+      # run: the committed Gatus configuration in the pinned images beside a mail catcher, the
+      # host scripts against stubs, the published ports, and the script that watches the monitor.
+      # Nothing outside the runner is contacted beyond the image registries.
+      - name: The monitoring stack and its scripts
+        run: |
+          infra/monitoring/test-monitoring.sh
+          .github/scripts/check-published-ports.sh infra/monitoring/docker-compose.monitoring.yml
+          .github/scripts/test-monitor-watch.sh
+
       # Known historical findings are allowlisted by fingerprint in `.gitleaksignore`,
       # one annotated line each, so a NEW secret in a NEW commit still fails here.
       # The image is pinned: an unpinned scanner changes what "green" means without a
