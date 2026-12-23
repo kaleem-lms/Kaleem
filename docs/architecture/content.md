@@ -30,7 +30,8 @@ erDiagram
 
 - **UserUpload** — `owner` (FK to the user model, `PROTECT`, `related_name="+"`), `kind`
   (an `UploadKind` value, plain text), `key` (unique, `u/<uuid4 hex>`), `original_name`,
-  `content_type`, `size`, `created_at`. The FK is `PROTECT` so a row, and its object, goes
+  `content_type`, `size`, `created_at`, `held_at` (null; set when the owner took the file back
+  and its consumer keeps it for a limited time). The FK is `PROTECT` so a row, and its object, goes
   only through `delete_upload` or the erase hook, never as a silent cascade.
 
 `key` is a `CharField`, not a `FileField`: a `FileField` resolves its storage once at
@@ -45,6 +46,7 @@ no migration.
 | `upload_user_file(owner, kind, file, original_name)` | Checks the file (below), then writes the object and the row. Removes the object if the insert fails. `ValueError` for an unknown kind, `UploadRefused` for a file that fails a check. There is no `content_type` parameter: the type is read from the bytes. |
 | `get_upload(id)` | `UploadInfo` (a frozen dataclass; never the model). |
 | `download_url(id)` | A signed URL, 300 seconds, `attachment` disposition, the stored type. |
+| `hold_upload(id)` | Sets `held_at`, once; the row and object stay. The file moves to the owner's held allowance ("Quota" below). The consumer decides who may still read it and deletes it when its time is up. |
 | `delete_upload(id)` | Deletes the row now and the object once the transaction commits. |
 
 `UploadThrottle` is also exported from `content.services`; see "The throttle" below. The
@@ -54,7 +56,7 @@ An unknown id raises `NotFoundError("File", id)` (code `not_found`, with an Arab
 entry). Deleting an already-deleted id is the same not-found.
 
 **The access rule.** The upload functions never decide who may read a file. `download_url`,
-`get_upload` and `delete_upload` trust their caller, and every consumer checks access
+`get_upload`, `hold_upload` and `delete_upload` trust their caller, and every consumer checks access
 (chat membership, the teaching link, ownership) first. Its own spec states the check. The
 resource services are one such consumer, and their check is ownership.
 `content` imports `kaleem.platform` and, of the business modules, only the public APIs of
@@ -106,7 +108,10 @@ refusal.
   resolution are not carried over. CMYK becomes RGB. Pillow's own global pixel limit is left
   alone.
 - **Quota.** 1 GiB stored per owner across all kinds, counted on the stored size (after a
-  re-encode). Exactly reaching it is allowed.
+  re-encode). Exactly reaching it is allowed. A held file (`hold_upload`) does not count
+  against it: held files have an allowance of their own, also 1 GiB
+  (`policy.HELD_ALLOWANCE_BYTES`), and only what goes over that counts, so storage per account
+  stays bounded. The one consumer today is an unsent message's file (messaging, 30 days).
 - **Name** (`naming.py`). Only the last path segment, with control and direction-override
   characters removed, cut to 255 characters, and ending in the sniffed type's canonical
   extension (`.jpg .png .webp .pdf .mp3 .m4a`), so a PDF cannot be saved as `x.html`.
@@ -399,7 +404,8 @@ the upload's id and deletes it with `delete_upload` when its own row goes.
 - A failed object delete is logged and skipped, never raised: the row is already gone, and a
   surviving object is an unreachable orphan that `cur-content-retention` sweeps.
 - Retention: the row and object live until a consumer deletes them or the user is erased; a
-  non-current version stays in the bucket for up to 30 days (`dec-cur-retention`).
+  non-current version stays in the bucket for up to 30 days (`dec-cur-retention`). A held file
+  is exported and erased like any other.
 
 ## Operator command
 
