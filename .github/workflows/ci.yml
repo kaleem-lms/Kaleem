@@ -159,13 +159,21 @@ jobs:
           DATABASE_URL: postgres://kaleem:kaleem@localhost:5432/kaleem_test
         run: mypy .
 
-  backend-test:
+  # Four shards since 2026-12-23: the suite in one job had reached 12-16 of its 20
+  # minutes. Each shard is its own runner with its own Postgres and Redis, and runs the
+  # tests `--shard` gives it (backend `conftest.py`). The required check is still named
+  # `backend-test`: it is the aggregator job below, so branch protection did not change.
+  # To change the number of shards, change the matrix and nothing else.
+  backend-test-shard:
+    name: backend-test (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    # 20, not 10: the suite grew to ~7,500 tests and takes 8-10 min (9m40s on
-    # 2026-12-14), so a green run was cancelled at the ceiling on 2026-12-15.
-    # This is a job ceiling, not a quality gate; the coverage floor is unchanged.
-    timeout-minutes: 20
+    # A job ceiling, not a quality gate; a shard is expected to take under 7 minutes.
+    timeout-minutes: 15
     needs: triage
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # `verified != 'true'` and not `== 'false'`: the guard step is skipped on
     # pull_request events, so this output is the EMPTY STRING there, not "false".
     #
@@ -237,17 +245,104 @@ jobs:
       # change that shipped without one. This can.
       - name: Check for missing migrations
         run: python manage.py makemigrations --check --dry-run
+      # This shard's part of the D3 coverage run. One shard covers only part of the
+      # code, so there is no report and no floor here: `backend-test` combines the
+      # shards' data and applies both.
+      #
+      # --cov=kaleem --cov=signaling --cov=inbox: signaling and inbox are separate
+      # services in the same repo (ADR-0035, ADR-0050) and must be inside the
+      # coverage gate, not beside it. Never a bare `--cov`: it falls back to the
+      # `include` filter and omits files no test imports, reading ~0.55 high -- which
+      # set a false floor once already (see pyproject.toml).
+      - name: Run this shard's tests with coverage
+        env:
+          # No leading dot: upload-artifact leaves hidden files out.
+          COVERAGE_FILE: coverage.${{ matrix.shard }}
+        run: >-
+          pytest --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --ran-file=ran-${{ matrix.shard }}.txt
+          --cov=kaleem --cov=signaling --cov=inbox --cov-report= --cov-fail-under=0 -v
+      # Test ids and line numbers, which this job's log already prints; no source.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-shard-${{ matrix.shard }}
+          path: |
+            backend/coverage.${{ matrix.shard }}
+            backend/ran-${{ matrix.shard }}.txt
+          if-no-files-found: error
+          # A re-run of this shard replaces its artifact.
+          overwrite: true
+          retention-days: 7
+
+  # The required `backend-test` check. Like `e2e`, it is skipped when the shards were
+  # skipped (a docs-only change, a verified tree, Dependabot), and `always()` makes a
+  # red or cancelled shard report here as red rather than as a skip that branch
+  # protection would accept. Green means three things: every shard passed, the tests
+  # they ran are this job's own full collection, each exactly once, and their combined
+  # coverage meets the floor.
+  backend-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    needs: backend-test-shard
+    if: always() && needs.backend-test-shard.result != 'skipped'
+    defaults:
+      run:
+        working-directory: backend
+    # The shards' settings, because collection imports them. There is no database or
+    # Redis in this job and nothing connects: the URLs only have to parse.
+    env:
+      DATABASE_URL: postgres://kaleem:kaleem@localhost:5432/kaleem_test
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      DJANGO_SETTINGS_MODULE: config.settings.test
+    steps:
+      - name: Every shard passed
+        working-directory: .
+        run: |
+          echo "backend-test shards: ${{ needs.backend-test-shard.result }}"
+          test "${{ needs.backend-test-shard.result }}" = success
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULE_TOKEN }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: pip install -r requirements/local.txt
+      - name: Self-test the shard list checker
+        working-directory: .
+        run: bash .github/scripts/test-check-test-shards.sh
+      # A plain collection, without `--shard`, in a process and on a runner of its own,
+      # so a mistake in the sharding code cannot also hide the tests it lost. To a file
+      # first: in a pipe, a collection error would be lost. The ids end at the first
+      # blank line; the counts and warnings follow it.
+      - name: Collect the whole suite
+        run: |
+          pytest --collect-only -q >collected.txt || { cat collected.txt; exit 1; }
+          sed -n '/^$/q;p' collected.txt >full.txt
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: backend-shard-*
+          path: backend
+          merge-multiple: true
+      - name: Every test ran in exactly one shard
+        run: ../.github/scripts/check-test-shards.sh full.txt ran-*.txt
       # D3 coverage gate. The floor lives in backend/pyproject.toml
-      # ([tool.coverage.report] fail_under), NOT here, so the gate runs
-      # identically on a developer's machine and on this runner. It is a ratchet
-      # floor set to the measured value, not the 100% target — see ADR-0026.
-      - name: Run tests with coverage
-        # --cov=kaleem --cov=signaling --cov=inbox: signaling and inbox are separate
-        # services in the same repo (ADR-0035, ADR-0050) and must be inside the
-        # coverage gate, not beside it. Never a bare `--cov`: it falls back to the
-        # `include` filter and omits files no test imports, reading ~0.55 high -- which
-        # set a false floor once already (see pyproject.toml).
-        run: pytest --cov=kaleem --cov=signaling --cov=inbox --cov-report=term-missing -v
+      # ([tool.coverage.report] fail_under), NOT here, so it is the same number on a
+      # developer's machine and on this runner. It is a ratchet floor set to the
+      # measured value, not the 100% target — see ADR-0026.
+      #
+      # One data file is named for each shard list, so a shard's missing data is an
+      # error here and not a quietly lower figure.
+      - name: Combined coverage meets the floor
+        run: |
+          data=()
+          for ran in ran-*.txt; do
+            shard="${ran#ran-}"
+            data+=("coverage.${shard%.txt}")
+          done
+          coverage combine --keep "${data[@]}"
+          coverage report
 
   dashboard-lint:
     runs-on: ubuntu-latest

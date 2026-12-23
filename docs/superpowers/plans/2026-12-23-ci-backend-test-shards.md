@@ -10,19 +10,19 @@ backend worktree exists, is clean, and needs `origin/main` merged first.
 
 ### Backend
 
-1. [ ] **The order-dependent test.** See it red:
+1. [x] **The order-dependent test.** See it red:
    `backend-gate.sh <wt> kaleem/platform/tests/test_events_publish.py::test_outside_atomic_raises
    kaleem/messaging/tests/test_services.py::test_two_simultaneous_opens_make_one_chat` (in that
    order; `Subject.DoesNotExist`). Then in `kaleem/messaging/tests/conftest.py`, `assign()`:
    `subject, _ = Subject.objects.get_or_create(slug=subject_slug)`, with a comment saying why.
    Do not import scheduling's `reseed_after_transactional_flush`: `lint-imports` refuses it.
-2. [ ] **The shard function.** `tests/test_sharding.py` first, then `tests/sharding.py`:
+2. [x] **The shard function.** `tests/test_sharding.py` first, then `tests/sharding.py`:
    `parse_shard("2/4") -> (2, 4)` and `in_shard(nodeid, index, total)`, using
    `zlib.crc32(nodeid.encode())` (never `hash()`, which differs per process).
    - every id of a few hundred samples, some non-ASCII, is in exactly one of four shards;
    - one pinned id has a pinned shard;
    - `0/4`, `5/4`, `1/0`, `x/4`, `4` and an empty string are refused.
-3. [ ] **The options.** In `tests/test_sharding.py`, subprocess runs in the style of
+3. [x] **The options.** In `tests/test_sharding.py`, subprocess runs in the style of
    `tests/test_marker_deselection.py`, on `signaling/tests/test_tokens.py` (no database):
    - the four `--shard=N/4 --collect-only -q` lists partition the plain list, each in its order;
    - `--ran-file` holds exactly the ids that ran;
@@ -34,19 +34,19 @@ backend worktree exists, is clean, and needs `origin/main` merged first.
    ids and `pytest_sessionfinish` writes them, one per line.
    Mutations, each red: `% total` replaced by `% (total + 1)`; `--ran-file` writing the selected ids
    without running them (use a run stopped by `--maxfail`, or assert on a deselected id).
-4. [ ] One paragraph in the `pyproject.toml` coverage comment: CI measures in shards and combines;
+4. [x] One paragraph in the `pyproject.toml` coverage comment: CI measures in shards and combines;
    the floor is compared with the combined figure. `fail_under` is not touched.
 
 ### Meta
 
-5. [ ] **The list checker.** `.github/scripts/test-check-test-shards.sh` first, then
+5. [x] **The list checker.** `.github/scripts/test-check-test-shards.sh` first, then
    `check-test-shards.sh <full-list> <ran-file>...`: refuse an empty or missing full list, no ran
    files, or any empty ran file; then compare `LC_ALL=C sort` of both sides with `diff`, without
    `uniq`, so a repeated id fails too. Print the differing ids and the count per shard.
    Cases: equal; missing id; extra id; id in two shards; empty shard; empty full list; no files; ids
    with spaces. Mutations: `sort -u` turns the repeated-id case red; dropping the empty-file check
    turns that case red.
-6. [ ] **`ci.yml`.** Rename today's job to `backend-test-shard` and add the aggregator:
+6. [x] **`ci.yml`.** Rename today's job to `backend-test-shard` and add the aggregator:
 
    ```yaml
    backend-test-shard:
@@ -88,12 +88,23 @@ backend worktree exists, is clean, and needs `origin/main` merged first.
    - Keep the comment on `--cov=` versus a bare `--cov`, move the floor comment to the aggregator,
      and replace the old 20-minute note.
    - Do not edit `record-verified-tree`, `deploy-staging` or `deploy-outcome`.
-7. [ ] **`docs/runbook/ci.md`:** a short section: reading a red `backend-test`, reproducing a shard
+7. [x] **`docs/runbook/ci.md`:** a short section: reading a red `backend-test`, reproducing a shard
    (`--create-db`, because a shard can end on a flushed database), changing the shard count (the
    matrix only), and the rule for a new `transaction=True` test: it creates or reseeds the rows it
    needs, checked by running it after another transactional test.
 8. [ ] For the conductor at landing: backend merges first (the options do nothing until used), then
    the meta PR pins it with the workflow change. ci.yml units merge one at a time.
+
+## As built
+
+- Step 2 pins four ids, one per shard: with one, a change to the built-in `hash()` passed by luck
+  one time in four.
+- Step 3's "selected but not run" case uses `--collect-only`, which needs no failing sample.
+- Step 5's tests close stdin: without its no-files guard the checker would wait for input rather
+  than fail.
+- The coverage step names one data file for each shard list, so missing data is an error.
+- Local run of the four shards: 9,014 tests together, the same as one full run; combined
+  coverage 99.27%, as the full run, over the same 17,337 statements (one line apart).
 
 ## Risks
 
