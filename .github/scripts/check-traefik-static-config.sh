@@ -16,6 +16,10 @@
 # Every `${VAR:?...}` is given a dummy value, and ACME_EMAIL a recognisable probe, so the
 # check needs no secrets. The values never leave this process.
 #
+# The trusted proxies (ADR-0080) are read twice: with TRUSTED_PROXY_IPS unset the gateway
+# trusts no peer, and with a probe value of two documentation networks it trusts exactly
+# those, on websecure only.
+#
 # Exit codes: 0 the configuration is as expected   1 it is not   2 could not run the check
 set -euo pipefail
 
@@ -45,36 +49,45 @@ trap cleanup EXIT
 cp "$file" "$tmp/docker-compose.yml"
 : >"$tmp/.env.production"
 
-json="$(env "${env_args[@]}" docker compose -f "$tmp/docker-compose.yml" config --format json 2>"$tmp/err")" || {
-	echo "docker compose could not resolve $file:" >&2
-	cat "$tmp/err" >&2
-	exit 2
-}
-image="$(jq -r '.services.traefik.image // empty' <<<"$json")"
-[ -n "$image" ] || { echo "no traefik service (with an image) in $file" >&2; exit 2; }
-mapfile -t flags < <(jq -r '.services.traefik.command // [] | .[]' <<<"$json")
-[ "${#flags[@]}" -gt 0 ] || { echo "the traefik service in $file has no command: flags" >&2; exit 1; }
+# load_static [VAR=value ...]: sets `static` to the configuration Traefik loads when the file
+# is resolved with those values added. The caller's own TRUSTED_PROXY_IPS is never read.
+static=""
+load_static() {
+	local json image logs flags
+	json="$(env -u TRUSTED_PROXY_IPS "${env_args[@]}" "$@" docker compose -f "$tmp/docker-compose.yml" config --format json 2>"$tmp/err")" || {
+		echo "docker compose could not resolve $file:" >&2
+		cat "$tmp/err" >&2
+		exit 2
+	}
+	image="$(jq -r '.services.traefik.image // empty' <<<"$json")"
+	[ -n "$image" ] || { echo "no traefik service (with an image) in $file" >&2; exit 2; }
+	mapfile -t flags < <(jq -r '.services.traefik.command // [] | .[]' <<<"$json")
+	[ "${#flags[@]}" -gt 0 ] || { echo "the traefik service in $file has no command: flags" >&2; exit 1; }
 
-# A later --log.level wins (verified against v3.7), so DEBUG is appended rather than the INFO
-# flag being rewritten. Debug level is what prints the loaded static configuration.
-docker run -d --network none --name "$name" "$image" "${flags[@]}" --log.level=DEBUG >/dev/null
+	# A later --log.level wins (verified against v3.7), so DEBUG is appended rather than the INFO
+	# flag being rewritten. Debug level is what prints the loaded static configuration.
+	docker rm -f "$name" >/dev/null 2>&1 || true
+	docker run -d --network none --name "$name" "$image" "${flags[@]}" --log.level=DEBUG >/dev/null
 
-# Wait for the configuration line, or for Traefik to give up (a bad flag exits at once).
-logs=""
-for _ in $(seq 1 40); do
+	# Wait for the configuration line, or for Traefik to give up (a bad flag exits at once).
+	logs=""
+	for _ in $(seq 1 40); do
+		logs="$(docker logs "$name" 2>&1 || true)"
+		grep -q 'Static configuration loaded' <<<"$logs" && break
+		[ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)" = true ] || break
+		sleep 0.5
+	done
 	logs="$(docker logs "$name" 2>&1 || true)"
-	grep -q 'Static configuration loaded' <<<"$logs" && break
-	[ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)" = true ] || break
-	sleep 0.5
-done
-logs="$(docker logs "$name" 2>&1 || true)"
 
-static="$(grep 'Static configuration loaded' <<<"$logs" | head -n 1 | jq -c '.staticConfiguration' 2>/dev/null || true)"
-if [ -z "$static" ] || [ "$static" = null ]; then
-	echo "FAIL: Traefik printed no static configuration; it refused the flags or never started:"
-	grep -v '^$' <<<"$logs" | tail -n 8 | sed 's/^/    /'
-	exit 1
-fi
+	static="$(grep 'Static configuration loaded' <<<"$logs" | head -n 1 | jq -c '.staticConfiguration' 2>/dev/null || true)"
+	if [ -z "$static" ] || [ "$static" = null ]; then
+		echo "FAIL: Traefik printed no static configuration; it refused the flags or never started:"
+		grep -v '^$' <<<"$logs" | tail -n 8 | sed 's/^/    /'
+		exit 1
+	fi
+}
+
+load_static
 
 rc=0
 expect() { # <label> <jq expression that must be true>
@@ -104,6 +117,19 @@ expect "websecure graceTimeOut is not 30s" '.entryPoints.websecure.transport.lif
 expect "providers.docker.exposedByDefault is not false" \
 	'(.providers.docker.exposedByDefault // false) == false'
 expect "the dashboard API is exposed insecurely" '(.api.insecure // false) == false'
+
+# Forwarded headers: never taken from anyone, and from no peer at all unless a list is given.
+not_insecure='[.entryPoints.web, .entryPoints.websecure] | all((.forwardedHeaders.insecure // false) == false)'
+expect "forwarded headers are accepted from any peer (insecure)" "$not_insecure"
+expect "a trusted-proxy list is set with TRUSTED_PROXY_IPS unset" \
+	'[.entryPoints.web, .entryPoints.websecure] | all((.forwardedHeaders.trustedIPs // []) == [])'
+
+load_static "TRUSTED_PROXY_IPS=192.0.2.0/24,2001:db8::/32"
+expect "forwarded headers are accepted from any peer (insecure) with a list set" "$not_insecure"
+expect "the websecure entrypoint does not take its trusted proxies from TRUSTED_PROXY_IPS" \
+	'.entryPoints.websecure.forwardedHeaders.trustedIPs == ["192.0.2.0/24", "2001:db8::/32"]'
+expect "the web entrypoint trusts a proxy; only websecure takes the list" \
+	'(.entryPoints.web.forwardedHeaders.trustedIPs // []) == []'
 
 if [ "$rc" -eq 0 ]; then
 	echo "OK: Traefik loaded the expected static configuration from $(basename "$file")'s command: flags"

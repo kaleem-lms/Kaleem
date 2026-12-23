@@ -131,9 +131,22 @@ staff_reads.record(request.user.pk, "identity.staff_family_viewed", [parent_id, 
   Erase deletes every row that names the person as subject or as actor.
 - **Who reads it:** nobody in the app. There is no endpoint; the owner reads it through the
   Django shell on request.
-- **Writers so far:** `identity.staff_family_search`, `identity.staff_family_viewed`,
-  `billing.staff_family_billing_viewed`. Later staff units add an action name and a test, not
-  a table.
+- **The rule (ADR-0069 section 2):** every staff `GET` whose body holds a person's data
+  writes one row, after the data is loaded and before the response is built. A staff write
+  that answers with the same body as such a `GET` records the same read, so a failed audit
+  write undoes the write too. The row names everyone whose data the body holds, once; a staff
+  member who appears only as who did something is not named; a list of totals names the
+  people behind them; a body about nobody, and a 400, 403 or 404, write nothing. A new staff
+  unit adds an action name and a test, not a table.
+- **CI checks it:** `backend/tests/test_staff_reads_cover_every_staff_get.py` walks the
+  resolved URLconf. A staff `GET` is a DRF view that answers `GET` and either lists `IsStaff`
+  or is mounted under a `staff/` path segment. It passes when its handler, or a helper in the
+  same class or module, calls `staff_reads.record`; anything the test cannot follow counts as
+  not recorded. It reads code, so it proves the call is there, not that it names the right
+  people (each route's tests do), and it covers `GET` only.
+- **Allowlist** (in that test, each with its reason): `analytics.StaffOverviewView` (counts
+  only) and `curriculum.StaffQuestionsView` (the application form's questions). Only a route
+  that returns nobody's data belongs there; a stale entry fails the test.
 
 **Subjects with no account (amendment 2026-12-06).** `StaffRead` also holds `subject_refs`, an
 array of `"<app_label>.<model>:<id>"` strings (a GIN index), for a read that names someone who
@@ -266,6 +279,10 @@ refuses to import without them (the error names the variable, never its value).
 `tests/settings/test_check_deploy.py` pins `manage.py check --deploy` clean under production
 settings (only `security.W021`, HSTS preload, is silenced, because an API host cannot be
 preloaded), and `ship.sh` step 6c runs the same command against the real environment.
+
+The client address is not per environment: `REST_FRAMEWORK["NUM_PROXIES"]` is `2` everywhere,
+and every per-address control takes the address from DRF's `get_ident`. Which peers may state a
+forwarded address is the gateway's `TRUSTED_PROXY_IPS` (ADR-0080).
 
 ## The API text contract
 
