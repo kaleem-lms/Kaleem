@@ -25,9 +25,9 @@ logrotate stanzas. `infra/scripts/host-log-retention.sh` sets and checks the hos
 Traefik's access-log field `ClientHost` holds a client address, and the forwarded chain when the
 peer is a trusted proxy (ADR-0080). It is kept as long as the rest of the journal.
 
-The monitoring skeleton (`infra/monitoring/`) is not started by `ship.sh`. If it is ever run, its
-retention is `lb-uptime-host-alerts`'s job, and it must read the journal, not
-`/var/lib/docker/containers`.
+The monitoring stack (`infra/monitoring/`, `monitoring.md`) runs on its own host, not on this one.
+Its containers log to that host's journal, so the same script and bound apply there. On a watched
+host the monitoring adds only a systemd timer, whose lines are in the journal.
 
 ## Reading logs
 
@@ -113,7 +113,7 @@ can stay (it only shortens retention). The swept rotated copies are not restorab
 ## What this does not cover
 
 - Database-held logs (call diagnostics 90 days, notification log 90 days): `lb-gdpr-retention-jobs`.
-- Loki/promtail and any future monitoring or error-tracking store: `lb-uptime-host-alerts`,
-  `lb-error-tracking`.
+- What the monitor itself stores (check results, no personal data; ADR-0006 amendment) and any
+  error-tracking store (`lb-error-tracking`).
 - GitHub Actions run logs (a GitHub setting; the deploy output carries no personal data).
 - The local load-test and dev compose files (developer machines, not the server).

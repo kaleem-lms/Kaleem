@@ -65,3 +65,13 @@ offline screen and wiped on sign-out, deletion, a lost session, an account switc
 switch. `requireAuth` throws `OfflineError` instead of redirecting when there is no connection. Code:
 `dashboard/src/sw/` (the worker), `src/lib/offline/` (projection and store), `src/lib/sw/service-worker.ts`
 (lazy registration), `src/features/shell/OfflineScreen.tsx`. Operating it: `docs/runbook/service-worker.md`.
+
+## Monitoring and heartbeats
+
+Not a Django module: `infra/monitoring/` runs on its own host and watches the others from outside
+(ADR-0006, amendment 2026-12-23; `docs/runbook/monitoring.md`). ntf-core's email channel is
+deliberately not used, because it runs on the machine being watched. The one interface for other
+units: a job that must keep saying it is alive calls
+`/usr/local/lib/kaleem/heartbeat.sh <key> ok|fail [reason]` and declares the key in the
+environment's file under `infra/monitoring/gatus/`; a job with an HTTP endpoint is added there as a
+check. Nothing runs until a monitoring host and its values exist.
