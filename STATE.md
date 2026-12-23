@@ -1,8 +1,8 @@
 ---
-current_phase: "v1 parallel programme (ADR-0045). About 130 of 183 planned units have landed on master and staging. Phase D stays open (ADR-0081)."
+current_phase: "v1 parallel programme (ADR-0045). About 140 of 185 planned units have landed on master and staging. Every remaining unit waits on an owner input."
 active_spec: "No single active spec: each unit carries its own spec and plan (D1/D2). Plan: docs/superpowers/plans/2026-10-17-v1-parallel-programme.md."
-active_branch: "In build: cur-content-moderation, rch-ratelimit-drf, eng-streak-upheld-absence, content-csp-upload-origin."
-last_green_ci: "meta#401 -> master 2026-12-23: CI run success."
+active_branch: "None open."
+last_green_ci: "meta#412 -> master 2026-12-23: CI run success."
 ---
 
 # kaleem Project State
@@ -19,10 +19,12 @@ brand (#375, #382), the marketing Home, About, Subjects and Pricing pages (#376,
 the teacher report form (#378), badges (#379), lesson ratings (#381), student achievements (#385),
 the Teachers page (#386), staff oversight of reports and ratings (#387), points for course
 lessons and streaks (#389), the legal drafts (#391, #396), real-time chat, switched off (#392),
-the pay statement PDF (#393) and a child's date of birth (#398). Journals: `2026-W51`, `2026-W52`.
+the pay statement PDF (#393) a child's date of birth (#398, #405), unsent files kept for
+staff review (#403), a record of every staff read (#397), resource reports and takedown (#409,
+#411) and attempt limits (#410). Journals: `2026-W51`, `2026-W52`.
 
-**Phase D has two open criteria** (ADR-0081): chat photos (the uploads bucket, its origin in the
-dashboard's content policy, a staging walk) and the streak freeze after an upheld absence.
+**Phase D has one open criterion** (ADR-0081): chat photos. The code is in place; it waits on the
+uploads bucket, its origin in `UPLOADS_ORIGIN` and one staging walk.
 
 **`pip-audit` carries one exception until 2027-01-21** (ADR-0078, pillow CVE-2026-137940, not
 reachable, no fixed release). After that date CI blocks every merge: pin a fixed pillow and
