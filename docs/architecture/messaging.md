@@ -457,9 +457,10 @@ focus back on Attach. `MessageItem` draws a photo inline (`alt` "Image: name", l
 than the bubble) or a PDF as a link row; both go to the API's redirect, so a thread left open
 for an hour still loads. A photo that fails to load becomes the file row, named as an image. Refusals are worded by
 `error_code`. The staff review shows each file as a link to the audited staff route and never
-loads one by itself. The dashboard's `img-src` names the API's origin (the unit carries that entry; it is
-identical to `cur-profile-photo`'s); the stored object's own origin follows the credentials
-step (the setup checklist, row 11).
+loads one by itself. The dashboard's `img-src` names the API's origin, and, when
+`KALEEM_UPLOADS_ORIGIN` is set, the object store's origin, where the redirect ends
+(`docs/architecture/content.md`, profile photo). Its value is set with the bucket's
+credentials (the setup checklist, row 11).
 
 ### Tests
 

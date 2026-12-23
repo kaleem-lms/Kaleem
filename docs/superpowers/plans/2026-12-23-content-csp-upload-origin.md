@@ -10,7 +10,7 @@ migration, no dependency change. Steps 1 to 5 are independent of each other.
 
 ### Dashboard
 
-1. [ ] **The hook.** In `docker/test-runtime-config.sh`, after the inbox block, with
+1. [x] **The hook.** In `docker/test-runtime-config.sh`, after the inbox block, with
    `UPLOADS=https://kaleem-test-uploads.s3.eu-central-1.amazonaws.com`:
    - `expect_csp`: an empty `KALEEM_UPLOADS_ORIGIN` gives `POLICY` unchanged. The existing cases,
      which do not set it, cover "unset"; do not edit their expected lines.
@@ -24,11 +24,11 @@ migration, no dependency change. Steps 1 to 5 are independent of each other.
    is), and the `img-src` comment that says the store's origin is not known yet.
    Mutations, each red: drop the origin from `policy`; drop it from `apply_policy`; drop the
    `check_optional` line; add it to `connect-src`.
-2. [ ] **The comment guard.** `RateSessionDialog.test.tsx`, "keeps the stars but never fills in a
+2. [x] **The comment guard.** `RateSessionDialog.test.tsx`, "keeps the stars but never fills in a
    comment somebody else wrote": give the fixture `comment: "Too fast"`; assert the box is empty
    and the text is nowhere in the document. No production change.
    Mutation: `row.rating?.comment ?? ""` turns it red (it is green today).
-3. [ ] **Focus.** Tests first:
+3. [x] **Focus.** Tests first:
    - `page-header.test.tsx`: with `headingRef` the `<h1>` can be focused from code; without it the
      `<h1>` has no `tabindex`.
    - `RateSessions.test.tsx`, "keeps the server's refusal on screen when the row it was about
@@ -43,7 +43,7 @@ migration, no dependency change. Steps 1 to 5 are independent of each other.
    Prototyped while planning: focus moved from `<body>` to the `<h1>`.
    Mutations, each red: remove the fallback in `RateSessions`; do not pass the ref in
    `ReportsSection`; put the fallback before the section heading.
-4. [ ] **The late refusal.** `realtime.test.tsx`, no production change:
+4. [x] **The late refusal.** `realtime.test.tsx`, no production change:
    - "when it tries again", for a late 500 and a late 401: the first ticket hangs past
      `CONNECT_TIMEOUT_MS`, the second connects and is ready, then the first rejects. After a
      further minute the live socket is not closed, one socket was made and two tickets were asked.
@@ -53,7 +53,7 @@ migration, no dependency change. Steps 1 to 5 are independent of each other.
 
 ### Infra
 
-5. [ ] `scripts/test-deploy-lib.sh`: `compose_uploads_origin_is_optional_and_dashboard_only`, added
+5. [x] `scripts/test-deploy-lib.sh`: `compose_uploads_origin_is_optional_and_dashboard_only`, added
    to the `for c in` list (a case missing from that list never runs). It asserts that the
    `dashboard` block has `- KALEEM_UPLOADS_ORIGIN=${UPLOADS_ORIGIN:-}`, that no other service names
    it, that `UPLOADS_ORIGIN:?` appears nowhere, and that `.env.production.example` has it commented
@@ -63,7 +63,7 @@ migration, no dependency change. Steps 1 to 5 are independent of each other.
 
 ### Meta
 
-6. [ ] Docs:
+6. [x] Docs:
    - `docs/architecture/content.md` (the profile photo's policy paragraph and the "not covered"
      list), `docs/architecture/messaging.md` (the photo paragraph) and
      `docs/architecture/assessment.md` (where focus goes).
