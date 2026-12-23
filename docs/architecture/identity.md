@@ -116,9 +116,15 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   one sentence in the person's language (`useThrottleMessage`) on every form above, and on
   forgot password, verification resend, data export and account deletion.
 - Login is refused (400) until the email is verified. Authenticated mutations require a
-  CSRF token (403 without). Anonymous `register`/`login` are not CSRF-checked — standard
-  DRF `SessionAuthentication` behaviour (CSRF is enforced only on session-authenticated
-  requests).
+  CSRF token (403 without). The signed-out posts (`register/`, `resend-verification/`,
+  `verify-email/`, `login/`, `password/reset/`, `password/reset/confirm/`) carry no token and
+  check the request's `Origin` instead (`platform.permissions.TrustedOrigin`): 403
+  `permission_denied` from an origin that is not this host or in `CSRF_TRUSTED_ORIGINS`.
+- **Parent links.** An invite code makes one link: accepting locks the invite and the student's
+  row. An invite is not accepted from the parent who issued it or from a staff account, and
+  `children/<id>/set-password/`, `email/` and `resend-verification/` answer 404 for the
+  caller's own account and for staff. A changed child address gets a new `EmailAddress` row, so
+  an older confirmation key confirms nothing.
 - **Credential links.** Email links that carry a single-use credential put it in the URL
   fragment, never the query string: `{FRONTEND_URL}/verify-email#key=…` and
   `{FRONTEND_URL}/reset-password#uid=…&token=…` (password reset and child activation). The
