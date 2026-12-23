@@ -180,11 +180,21 @@ state after the image unmounts and a removed photo left an empty circle.
 
 **Content-Security-Policy.** The photo is an `<img>` whose address is signed for the API's
 own host, so the dashboard's `img-src` names the API origin (`docker/40-kaleem-runtime-config.sh`,
-derived from `KALEEM_API_URL`; no new variable). `e2e/profile-photo.spec.ts` runs under the
+derived from `KALEEM_API_URL`). `e2e/profile-photo.spec.ts` runs under the
 enforced policy, and with the directive reverted the image is blocked (`naturalWidth` 0).
-**Owed at the setup-and-deployment step:** once uploads live in an object store the signed
-address is on the store's origin, which `img-src` does not name yet; it needs the bucket's
-origin passed to the dashboard container (a new optional variable, so `hg-vps-env`).
+
+Once uploads live in an object store the signed address is on the store's own origin. The
+optional `KALEEM_UPLOADS_ORIGIN` (compose passes `UPLOADS_ORIGIN` to the `dashboard` service
+only) names it: an `https://` origin with no path, trailing slash or wildcard, added to
+`img-src` in both policy files and to no other directive. Profile photos and chat photos need
+it (a chat photo's API address redirects to the signed one, and the policy is checked again
+after the redirect). Downloads are navigations, uploads go to the API, and the service worker
+answers same-origin requests only. Unset or empty, the policy is the same as without the
+variable; a malformed value stops the dashboard container at start.
+**Owed at the setup-and-deployment step:** the value itself, set together with the bucket's
+credentials (`hg-vps-env`), and a staging check that a profile photo and a chat photo draw
+with no violation in the browser console. CI stores uploads on local disk, so no test loads
+from a bucket origin.
 
 ## The storage alias
 
@@ -416,5 +426,5 @@ routes, which are curriculum's
 file in place, folders, tags, search and pagination of resources; retention purges and the orphan sweep
 
 (`cur-content-retention`); the offsite copy and restore drill (`cur-media-backup`); serving
-through kaleem's domain or a CDN; the bucket's origin in `img-src` (see the profile photo
+through kaleem's domain or a CDN; the live value of `UPLOADS_ORIGIN` (see the profile photo
 section).
