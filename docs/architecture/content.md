@@ -7,7 +7,8 @@ share with the students they teach. The store is one table, the service function
 storage alias, the upload policy, the personal-data hooks and one operator command. The
 library adds two tables, its services, its routes under `/api/v1/content/` and a
 **Resources** screen (see "Teacher resources" below); sharing adds one more table and
-five services (see "Assigning resources"). Every other consumer (`msg-attachments`) adds
+five services (see "Assigning resources"); moderation adds two more, for a family's
+reports and staff takedowns (see "Rights, reports and takedown"). Every other consumer (`msg-attachments`) adds
 its own endpoint and its own access check.
 
 Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md`,
@@ -15,8 +16,10 @@ Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md`,
 `docs/superpowers/specs/2026-11-22-cur-profile-photo-design.md` (the profile photo),
 `docs/superpowers/specs/2026-11-22-cur-resources-library-design.md` (the library),
 `docs/superpowers/specs/2026-12-14-cur-lesson-resources-design.md` (lesson attachments, served
-by curriculum) and
-`docs/superpowers/specs/2026-12-14-cur-resource-assignment-design.md` (sharing) ·
+by curriculum),
+`docs/superpowers/specs/2026-12-14-cur-resource-assignment-design.md` (sharing) and
+`docs/superpowers/specs/2026-12-23-cur-content-moderation-design.md` (rights, reports and
+takedown) ·
 
 ADR-0062 (storage and file serving) · ADR-0049 (the edges to curriculum) · ADR-0048 (export and erase hooks).
 
@@ -221,8 +224,8 @@ own routes (curriculum checks the student holds the lesson, then calls
 `resource_download_url` as the owner; content's routes stay owner only). And once the teacher
 shares it with a student they teach (see "Assigning resources"), that student and their
 linked parents can see and download it through content's student routes. Deleting a resource
-removes it from every lesson and every student at once. No staff view exists until
-`cur-content-moderation`.
+removes it from every lesson and every student at once. Staff see a resource only while it
+is reported or removed, through the audited review (see "Rights, reports and takedown").
 
 ```mermaid
 erDiagram
@@ -239,9 +242,11 @@ erDiagram
 - **Resource** — `owner` (FK, `CASCADE`, `related_name="+"`), `kind` (`file` or `link`,
   fixed at creation), `title` (200), `description` (2,000), `category` (nullable FK,
   `PROTECT`), `upload` (nullable one-to-one to `UserUpload`, `PROTECT`), `url` (2,000),
-  `created_at`, `updated_at`. A `CheckConstraint` makes a file row carry an upload and no
+  `rights_version` (the rights wording confirmed at upload, `""` when none was recorded),
+  `deleted_at` (null; set only when deleted while reported), `created_at`, `updated_at`. A `CheckConstraint` makes a file row carry an upload and no
   URL, and a link row a URL and no upload. The index `(owner, -created_at)` serves the list.
-  `Resource` is **not** in the admin: staff cannot see a teacher's titles.
+  `Resource`, `ResourceReport` and `ResourceTakedown` are **not** in the admin, which
+  records no reads.
 
 The services (`content.services`) return frozen dataclasses, never models:
 
@@ -253,7 +258,7 @@ The services (`content.services`) return frozen dataclasses, never models:
 | `create_link_resource(owner_id, title, url, ...)` | Validates and writes a link. The server never fetches the address. |
 | `update_resource(owner_id, id, ...)` | A partial update; `category=None` clears it; `url` is refused for a file. |
 | `get_resources(owner_id, ids)` | The owner's resources among `ids`, as `{id: ResourceInfo}`, in one query. An id that is absent, deleted or someone else's is simply missing, so the caller cannot tell the three apart. Used by `curriculum` to resolve a lesson's attachments. |
-| `delete_resource(owner_id, id)` | Deletes the row and its upload row in one transaction; the object goes on commit. |
+| `delete_resource(owner_id, id)` | Deletes the row and its upload row in one transaction; the object goes on commit. With an open report, the row and file are kept for staff instead (below). |
 | `resource_download_url(owner_id, id)` | The upload's signed URL. A link has none (404). |
 
 Every query filters on `owner_id`, so another teacher's id is the same `not_found` as an id
@@ -271,7 +276,7 @@ otherwise), errors carry `error_code`:
 | --- | --- |
 | `GET resource-categories/` | `[{slug, name}]` |
 | `GET resources/` | the caller's resources |
-| `POST resources/files/` | 201; multipart, throttled with `UploadThrottle` |
+| `POST resources/files/` | 201; multipart, throttled with `UploadThrottle`; `rights_version` (an unknown one is a 400; optional for one release) |
 | `POST resources/links/` | 201; JSON, not throttled. `category` is a slug or absent: `null` is refused |
 | `PATCH resources/<id>/` | 200; `category` may be `null` to clear it |
 | `DELETE resources/<id>/` | 204 |
@@ -282,7 +287,8 @@ unchanged and the local store's `/media/...` becomes an API-origin URL the dashb
 navigate to without building one itself.
 
 **Personal data (`content.resources`).** Export: kind, title, description, category slug, URL,
-the file's original name and `created_at`, in id order. Erase: removes the rows at
+the file's original name, `rights_version` and `created_at`, in id order; a resource deleted
+while reported is left out. Erase: removes the rows at
 `order=800`, before `content.uploads` (900) removes their uploads and objects, so no
 `ProtectedError`. The category table is reference data, listed as such in the
 personal-data coverage guard.
@@ -360,6 +366,94 @@ first, then the shared list under it. A file has **Download**, a link **Open**; 
 **e2e.** `seed_e2e_resource_assignment` (DEBUG only, listed after `seed_e2e_resources` in `config/e2e_seeds.txt`)
 empties `e2e.teacher@kaleem.test`'s library; `e2e/resource-assignment.spec.ts` drives assign,
 the student's list and download, the parent's read-only view and withdraw.
+
+## Rights, reports and takedown (`cur-content-moderation`)
+
+Teachers keep ownership of what they share (`dec-cur-copyright`). A teacher confirms, before
+uploading a file, that they may share it; a student or linked parent can report a resource they
+were given; staff review it, remove it from everyone and can restore it, and the teacher is
+told why. Code: `content/reports.py` (reporting and the visibility rule; imports no
+`services`), `content/moderation.py` (staff review, takedown, retention) and
+`content/api/staff_views.py`.
+
+**Rights confirmation.** `policy.RIGHTS_VERSIONS` is a set of the wording versions the server
+accepts, so new wording deploys beside the old. The dashboard's picker is off until the box is
+ticked (`features/resources`, `RIGHTS_VERSION`; a test pins the English wording to it). Links
+have no box: only an address is stored.
+
+```mermaid
+erDiagram
+    Resource ||--o{ ResourceReport : "is reported as"
+    Resource ||--o{ ResourceTakedown : "is removed by"
+```
+
+- **ResourceReport** — `resource` (null once the resource is gone), `teacher`, `reporter`,
+  `title`, `url` and `kind` as they were when reported, `reason`, `note` (1,000), `status`
+  (`open`, `dismissed`, `removed`), `staff_note`, `created_at`, `resolved_at`, `resolved_by`.
+  One open report per reporter and resource.
+- **ResourceTakedown** — a row over time, never a flag: `resource`, `teacher`, `title`,
+  `reason`, `message` (500, what the teacher reads), `staff_note`, `created_by`, `created_at`,
+  `restored_at`, `restored_by`, `restore_note`. At most one per resource without
+  `restored_at`; a resource is **removed** while such a row exists.
+
+**One rule.** `reports.visible_resources()` leaves out removed and deleted resources, and every
+read that shows or serves a resource goes through it: `get_resources` (so lessons follow with
+no change in curriculum), both download calls, the student's list, and the teacher's edit,
+assign, withdraw and roster calls, which answer 404. Only `list_resources` keeps removed ones,
+marked `removed: {at, reason, message}`, so the teacher can read why and delete it.
+A download address already issued stops working within five minutes (its signature's life).
+
+**Order of writes.** Report, delete, dismiss, remove and restore each lock the `Resource` row
+first and read the state in a later statement (`reports.lock_resource`), so a report either
+lands before a delete and keeps the file, or gets the 404 (a two-connection test,
+`tests/test_resource_report_race.py`).
+
+**Delete while reported.** The resource is gone for the teacher and students at once, with the
+same 204. The row and the file are kept (`deleted_at`, `hold_upload`) until the last open report
+is resolved, then deleted.
+
+**Public calls.** `report_student_resource(reporter_id, student_id, resource_id, reason, note)`
+and `report_resource(reporter_id, owner_id, resource_id, reason, note)` (for curriculum, after
+it has checked the student holds the lesson) return `(ReportState, created)`;
+`my_resource_reports(reporter_id)` gives the newest per resource as `open` or `closed`.
+`ResourceReportThrottle` (`resource-report`, 10 an hour) is one budget for both report routes.
+
+| Route (under `/api/v1/content/` unless said) | Who | Result |
+| --- | --- | --- |
+| `POST students/<sid>/resources/<rid>/reports/` | the student or a linked parent | 201, or 200 for a repeat of an open report |
+| `POST /api/v1/curriculum/students/<sid>/lessons/<lid>/resources/<rid>/reports/` | the same, and the student holds the lesson | same |
+| `GET resource-reports/mine/` | signed in | the caller's own reports' state |
+| `GET staff/resource-reports/?status=open\|closed` | `IsStaff` | queue: open oldest first; closed = resolved in 90 days or still removed |
+| `GET staff/resource-reports/<id>/` | `IsStaff` | report, other open reports, the resource now, the takedown; 404 unless open or removed |
+| `GET staff/resource-reports/<id>/download/` | `IsStaff` | `{url}`, `Cache-Control: no-store` |
+| `POST staff/resource-reports/<id>/resolve/` | `IsStaff` | `dismissed` closes one; `removed` closes all open ones and tells the teacher; 409 if already resolved or the teacher deleted it |
+| `POST staff/resource-takedowns/<id>/restore/` | `IsStaff` | needs a note; 409 if already restored or deleted |
+
+A request by someone who does not hold the resource answers the same 404 body as an unknown id,
+before the body is validated. Each staff `GET` writes its `StaffRead` row first
+(`content.staff_report_queue_viewed`, `content.staff_report_viewed`,
+`content.staff_reported_file_opened`), naming every teacher and reporter shown; an empty queue
+names nobody and writes none.
+
+**Notices** (`content/notices.py`): the teacher gets `content.resource_removed` (in app and
+email, mandatory) and `content.resource_restored`; every active staff user gets
+`content.resource_reported` per new report. None carries a title, reason, note or name. The
+open-report count is registered with `kaleem.platform.staff_queues` for the staff Home.
+
+**Personal data (`content.moderation`).** What: who reported which resource and why, their
+note, the resource's title and link at that time; what staff removed and why. A reporter may be
+a child. Export: the reports the person filed and, for a teacher, their takedowns; reports about
+a person and staff notes are left out. Erase (`order=100`): refused with `erasure_on_hold`
+while a report on the teacher's resource is open; otherwise the reporter's notes and, on the
+teacher's closed records, titles, links and messages are blanked. **Retention**
+(`moderation.purge_moderation_records`, 365 days): a report after it is resolved; a takedown
+after its restore, or after the removal once the resource is gone. The Celery task
+`content.tasks.purge_moderation_records` has **no beat entry yet**: the name deploys one release
+before anything enqueues it, and the same follow-up makes `rights_version` required.
+
+**Screens.** `/resources` (the box, the removed row), Report on a student's or parent's resource
+rows and lesson resources, and `/staff/resource-reports` with its review. `e2e/
+resource-moderation.spec.ts` drives rights, report, takedown and restore.
 
 ## Bucket and IAM setup
 

@@ -292,6 +292,11 @@ hour); `unread_count` stops counting unsent messages. Staff audit actions:
 in the request's transaction, and fails with no body if it cannot (ADR-0069 rule 7). The
 reported person is never told, and the reporter sees only a status.
 
+**Staff alert and count** (`cur-content-moderation`). Each new report also alerts every active
+staff user (`messaging.chat_reported`, in app and email, linking to `/staff/reports/<id>`, no
+name, reason or text; see `notifications.md`), and `count_open_reports` is registered with
+`kaleem.platform.staff_queues` for the staff Home.
+
 ### Personal data (ADR-0023)
 
 - **What:** who reported whom, about which message, the reason and note, a copy of the reported

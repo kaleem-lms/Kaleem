@@ -151,6 +151,14 @@ list and download a file or open a link. Spec:
   20 resources."). Attaching one already on the lesson is a no-op. A resource that is not
   the teacher's and one that does not exist are the same 404 "Resource not found.". A
   reorder whose ids are not exactly the lesson's current set is a 409 and writes nothing.
+- **Removed by staff** (`cur-content-moderation`). `get_resources` leaves a removed resource
+  out, so it leaves the student's lessons and the teacher's tree and cannot be attached, and it
+  returns on restore unless the teacher changed that lesson's resources meanwhile (the dead
+  link is pruned on that write).
+- **Reporting from a lesson.** `report_lesson_resource(...)` and `POST
+  students/<user id>/lessons/<lesson id>/resources/<resource id>/reports/` check the student
+  holds the lesson (the same check as the download), then call
+  `content.services.report_resource`. See `content.md`.
 - **Deleting a resource** removes it from every lesson at once, with no in-use refusal and
   no copy kept. `content` cannot see curriculum's links (ADR-0049), so a link whose resource
   no longer resolves is left out of every read and pruned, with the rest renumbered, on the
