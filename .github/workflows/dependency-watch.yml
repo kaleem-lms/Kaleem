@@ -1,0 +1,75 @@
+name: Dependency watch
+
+# The dependency checks of ci.yml's `security` job, once a day. They block every merge the
+# day an advisory is published, and until now the first sign was a landing that failed
+# (2026-12-22 and 2026-12-23). This finds it in the morning instead, and opens one issue.
+#
+# Not a gate and not a second policy: it runs the same scripts and the same allowlists.
+# Not covered: the image scan (trivy), which needs the three production images built.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dependency-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULE_TOKEN }}
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Audit both frontends
+        id: pnpm
+        run: |
+          for app in dashboard marketing; do
+            rc=0
+            .github/scripts/pnpm-audit.sh "$app" || rc=$?
+            case "$rc" in 0) state=clean ;; 5) state=findings ;; *) state=error ;; esac
+            echo "$app=$state" >>"$GITHUB_OUTPUT"
+          done
+
+      - name: Audit the backend
+        id: pip
+        run: |
+          python -m venv /tmp/prodenv
+          /tmp/prodenv/bin/pip install --quiet -r backend/requirements/production.txt
+          pip install --quiet pip-audit
+          rc=0
+          .github/scripts/pip-audit.sh /tmp/prodenv/lib/python3.13/site-packages >/tmp/pip-audit.txt 2>&1 || rc=$?
+          # pip-audit exits 1 for a finding and for a failed lookup alike; its text decides.
+          if [ "$rc" -eq 0 ]; then state=clean
+          elif grep -qE '^Found [0-9]+ known vulnerabilit' /tmp/pip-audit.txt; then state=findings
+          else state=error; fi
+          echo "backend: $state"
+          echo "backend=$state" >>"$GITHUB_OUTPUT"
+
+      - name: Open, update or close the issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          .github/scripts/dependency-watch.sh \
+            "${{ steps.pnpm.outputs.dashboard || 'error' }}" \
+            "${{ steps.pnpm.outputs.marketing || 'error' }}" \
+            "${{ steps.pip.outputs.backend || 'error' }}"
