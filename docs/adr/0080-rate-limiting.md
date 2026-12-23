@@ -64,7 +64,7 @@ from an unlisted peer.
 - Never read `X-Real-Ip`, `X-Forwarded-Host` or the first `X-Forwarded-For` entry.
 - Keep `USE_X_FORWARDED_HOST` off.
 - Leave `ALLAUTH_TRUSTED_PROXY_COUNT` unset. allauth raises when the chain is shorter than the
-  count, the API mounts no allauth view, and kaleem calls no allauth code that limits by address.
+  count, and the API mounts no allauth view.
 
 ## Alternatives considered
 

@@ -68,8 +68,7 @@ chain's shape is tested, not assumed (see Test plan).
 **Rules for later code (in the ADR).** Take the address from DRF's `get_ident` only. Never read
 `X-Real-Ip`, `X-Forwarded-Host` or the first `X-Forwarded-For` entry, and keep
 `USE_X_FORWARDED_HOST` off. `ALLAUTH_TRUSTED_PROXY_COUNT` stays unset: allauth raises when the
-chain is shorter than the count, the API mounts no allauth view, and kaleem calls no allauth code
-that limits by address.
+chain is shorter than the count, and the API mounts no allauth view.
 
 Verified locally on 2026-12-22 against `traefik:v3` (3.7.19) and `v3.8.0`: an empty value behaves
 as no flag, a listed peer yields the first row, an unlisted peer the second, and a malformed entry
