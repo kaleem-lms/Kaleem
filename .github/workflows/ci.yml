@@ -822,7 +822,9 @@ jobs:
       # (the test-classify-changes.sh precedent): a gitleaks that scanned nothing prints
       # "no leaks found" too, and the guard against that is code that can rot.
       - name: Self-test the scan wrappers
-        run: .github/scripts/test-security-scripts.sh
+        run: |
+          .github/scripts/test-security-scripts.sh
+          .github/scripts/test-dependency-watch.sh
 
       # ADR-0056. The production compose publishes exactly the ports the deploy runbook
       # lists, so a debug port added to the gateway fails here instead of being open on the

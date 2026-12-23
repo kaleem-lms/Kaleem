@@ -1,7 +1,8 @@
 # messaging — architecture
 
 Direct chats between a teacher and a student, or a teacher and a parent, and a teacher's
-**groups**: one teacher and 1 to 20 of the students they actively teach (ADR-0072). Text only.
+**groups**: one teacher and 1 to 20 of the students they actively teach (ADR-0072). A message
+is text; in a direct chat it can also carry one photo or PDF (see "Attachments" below).
 The dashboard polls (ADR-0050). Since `msg-realtime` it is also told when a chat has something
 new, over a socket held by a separate process, `inbox`; Django itself holds no socket. See
 "Real time" below.
@@ -79,7 +80,8 @@ Every one of them answers a chat the caller may not read exactly like an unknown
   tolerates (`scheduling.services -> billing.services`) and a mirror forbids
   `scheduling.models`.
 - `content.services` (ADR-0074): `upload_user_file`, `download_url`, `delete_upload`,
-  `UploadThrottle`. Nothing else of `content`; a mirror contract forbids its models.
+  `UploadThrottle`, and the types `UploadKind` and `UploadInfo`. Nothing else of `content`; a
+  mirror contract forbids its models.
 - `platform`: `exceptions`, `pagination` (`NewestFirstCursorPagination`, new, for history),
   `personal_data`.
 - `notifications.services`: `register_kind` and `notify`, for the notice below. The edge is
@@ -96,8 +98,8 @@ not mandatory, no params), from `MessagingConfig.ready()`. `send_message` calls
 `notify_new_message(chat, message)` inside its own `transaction.atomic()`, so a rolled-back
 send notifies nobody and the email goes out only on commit.
 
-- **Who is told:** the other member of the chat, and only them. Never the author, never a parent
-  who can read their child's chat, never staff. A parent is told about their own
+- **Who is told:** the other member of a direct chat, or every other current member of a group,
+  and only them. Never the author, never a parent who can read their child's chat, never staff. A parent is told about their own
   `parent_teacher` chats like any member. An under-18 student is told like anyone else.
 - **How often:** one notice per chat per run of unread messages. The dedupe key is
   `chat:<id>:after:<the recipient's last_read_message_id>`: it stays fixed until the recipient
@@ -313,10 +315,10 @@ reported person is never told, and the reporter sees only a status.
 ### Tasks
 
 `messaging.blank_unsent_messages` (30 days) and `messaging.purge_moderation_records` (12
-months) are idempotent and batched. **They ship without beat entries**: the blue-green rule
-deploys a task name one release before anything enqueues it, so the entries follow in a stacked
-release (`ISSUES.md`). `messaging.purge_expired_chats` (below) ships the same way: the task in
-`msg-retention` part 1, its beat entry one release later (04:37 UTC, landed in meta #366 on 2026-12-15).
+months) are idempotent and batched. Both have daily beat entries (03:53 and 04:29 UTC), added
+after the task names had deployed, as the blue-green rule requires.
+`messaging.purge_expired_chats` (below) shipped the same way: the task in `msg-retention` part 1,
+its beat entry one release later (04:37 UTC, landed in meta #366 on 2026-12-15).
 
 ### Retention of whole chats (`msg-retention`)
 
@@ -378,8 +380,9 @@ read-only for every other spec.
 Spec: `2026-11-22-msg-attachments-design.md` · ADR-0074 · decisions `dec-msg-attachments`,
 `dec-safeguarding-under-18` (option 1), `dec-msg-retention`. The owner approved the spec and
 Q1 to Q5 as recommended on 2026-11-22; Q2 and Q4 were widened when `msg-moderation` landed
-(staff open a reported chat's files; an unsend deletes the file). The privacy-notice addendum
-naming attachments is owed (legal deferred) and recorded in `ISSUES.md`.
+(staff open a reported chat's files; an unsend deletes the file). The legal drafts name
+attachments (`msg-privacy-docs`); counsel's review is owed (`hg-counsel-review`, `hg-msg-dpia`;
+`ISSUES.md`).
 
 One photo or PDF per message, with an optional caption, in a **direct** chat. A group has no
 attachments in this release: its summary lists no `attachment_types`, an attach is a 403, and a
