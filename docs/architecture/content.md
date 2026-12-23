@@ -252,7 +252,8 @@ erDiagram
 - **Resource** — `owner` (FK, `CASCADE`, `related_name="+"`), `kind` (`file` or `link`,
   fixed at creation), `title` (200), `description` (2,000), `category` (nullable FK,
   `PROTECT`), `upload` (nullable one-to-one to `UserUpload`, `PROTECT`), `url` (2,000),
-  `rights_version` (the rights wording confirmed at upload, `""` when none was recorded),
+  `rights_version` (the rights wording confirmed at upload; `""` for a link, and for a file
+  uploaded before the confirmation existed),
   `deleted_at` (null; set only when deleted while reported), `created_at`, `updated_at`. A `CheckConstraint` makes a file row carry an upload and no
   URL, and a link row a URL and no upload. The index `(owner, -created_at)` serves the list.
   `Resource`, `ResourceReport` and `ResourceTakedown` are **not** in the admin, which
@@ -286,7 +287,7 @@ otherwise), errors carry `error_code`:
 | --- | --- |
 | `GET resource-categories/` | `[{slug, name}]` |
 | `GET resources/` | the caller's resources |
-| `POST resources/files/` | 201; multipart, throttled with `UploadThrottle`; `rights_version` (an unknown one is a 400; optional for one release) |
+| `POST resources/files/` | 201; multipart, throttled with `UploadThrottle`; `rights_version` (required: a missing, blank or unknown one is a 400 on that field) |
 | `POST resources/links/` | 201; JSON, not throttled. `category` is a slug or absent: `null` is refused |
 | `PATCH resources/<id>/` | 200; `category` may be `null` to clear it |
 | `DELETE resources/<id>/` | 204 |
@@ -457,9 +458,15 @@ a person and staff notes are left out. Erase (`order=100`): refused with `erasur
 while a report on the teacher's resource is open; otherwise the reporter's notes and, on the
 teacher's closed records, titles, links and messages are blanked. **Retention**
 (`moderation.purge_moderation_records`, 365 days): a report after it is resolved; a takedown
-after its restore, or after the removal once the resource is gone. The Celery task
-`content.tasks.purge_moderation_records` has **no beat entry yet**: the name deploys one release
-before anything enqueues it, and the same follow-up makes `rights_version` required.
+after its restore, or after the removal once the resource is gone. **A report is kept while its
+resource is removed**, dismissed ones too, because its review page is where staff restore it;
+after a restore it goes 365 days after its resolution or the last restore, whichever is later,
+so a report resolved
+before the restore leaves with the takedown. Once the resource is deleted there is nothing to restore and the
+report counts from its resolution again. An open report and a standing takedown are never
+purged. The Celery task `content.tasks.purge_moderation_records` runs nightly at 03:41 UTC
+(beat entry `content-purge-moderation-records`); it is idempotent, so both colours' beats
+dispatching it is harmless.
 
 **Screens.** `/resources` (the box, the removed row), Report on a student's or parent's resource
 rows and lesson resources, and `/staff/resource-reports` with its review. `e2e/
