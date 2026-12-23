@@ -143,6 +143,8 @@ Resource (+)                    ResourceReport                    ResourceTakedo
 - *Export* (`content.moderation`): reports the person filed (title, reason, note, dates, open or
   closed) and, for a teacher, their takedowns (title, reason, message, dates). Reports about a
   person and staff notes are left out, as in chat. `content.resources` gains `rights_version`.
+  A resource deleted while reported appears in neither `content.resources` nor, as a file, in
+  `content.uploads`: naming it would tell the teacher there is a report.
 - *Erase* (order 100): refused with `erasure_on_hold`, giving no reason, while a report on the
   teacher's resource is open, as in chat. Otherwise it blanks the note on reports the person
   filed, and the titles, links and messages on closed reports and takedowns about their resources.
@@ -225,8 +227,8 @@ in the index, at the next free numbers:
   notice-and-action rules, such as the EU Digital Services Act, apply, and do they require telling
   the reporter the outcome, a formal statement of reasons, or an appeal route?
 - **A reported teacher.** They are told of a removal but not of a report, reports are left out of
-  their export, and account deletion is refused without a reason while one is open. Is each
-  allowed here? (Extends question 14.)
+  their export (as is a file they deleted while it was reported), and account deletion is refused
+  without a reason while one is open. Is each allowed here? (Extends question 14.)
 
 ## Out of scope
 

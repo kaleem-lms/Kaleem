@@ -489,7 +489,9 @@ the upload's id and deletes it with `delete_upload` when its own row goes.
   surviving object is an unreachable orphan that `cur-content-retention` sweeps.
 - Retention: the row and object live until a consumer deletes them or the user is erased; a
   non-current version stays in the bucket for up to 30 days (`dec-cur-retention`). A held file
-  is exported and erased like any other.
+  is exported and erased like any other, with one exception: the file of a resource deleted
+  while reported is left out of the export (as is the resource in `content.resources`), so the
+  export never tells a teacher there is a report.
 
 ## Operator command
 
@@ -505,8 +507,7 @@ deploy and `--existing` after the colour flip to prove a file survives.
 Any endpoint or permission check other than the profile photo's, the resource library's and
 assignment's (the other consumers, such as message attachments); the lesson-attachment
 routes, which are curriculum's
-(`docs/architecture/curriculum.md`); a staff view, reports and takedown
-(`cur-content-moderation`); replacing a
+(`docs/architecture/curriculum.md`); replacing a
 file in place, folders, tags, search and pagination of resources; retention purges and the orphan sweep
 
 (`cur-content-retention`); the offsite copy and restore drill (`cur-media-backup`); serving

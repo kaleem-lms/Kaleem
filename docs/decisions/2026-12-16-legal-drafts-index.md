@@ -165,8 +165,9 @@ sentence with no source is cut, not published. The tags are removed at publicati
     Services Act, apply, and do they require telling the reporter the outcome, a formal
     statement of reasons, or an appeal route?
 19. **A reported teacher.** They are told of a removal but not of a report, reports are left
-    out of their export, and account deletion is refused without a reason while one is open.
-    Is each allowed here? (Extends question 14.)
+    out of their export (as is a file they deleted while it was reported), and account deletion
+    is refused without a reason while one is open. Is each allowed here? (Extends question
+    14.)
 
 ## Gaps found while drafting
 
