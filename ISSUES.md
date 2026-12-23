@@ -1076,6 +1076,9 @@ proves; all are robustness of an unattended job.
   be. A bare 403 reads as the app being broken rather than the page not being yours.
 - `parseApiError` lives in `features/identity/api.ts`; promote it to `src/lib` so other
   features don't cross-import identity.
+- `parseApiError`'s message for a failure with no response is hardcoded English, so dialogs
+  that show `parsed.message` (e.g. `ChangeChildEmailDialog`) show English in Arabic on a
+  network failure. Found during id-child-birthdate (whose dialog uses its own catalogue).
 - ~~The child-create/preferences payload still sends `time_preferences: []` (harmless).~~
   **WRONG, and the reality was silent data loss. FIXED 2026-09-13** (dashboard #69).
   `EditChildPreferencesDialog` rendered a FULL preferred-times editor — fieldset, day/start/end
