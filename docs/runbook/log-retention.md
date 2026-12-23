@@ -22,6 +22,9 @@ logrotate stanzas. `infra/scripts/host-log-retention.sh` sets and checks the hos
 | Host: `wtmp`/`btmp`, apt/dpkg, ufw, fail2ban, any other logrotate-managed file | `/var/log` | every stanza at 29 days worst case or less |
 | Files under `/opt/kaleem` | `ship.sh` writes state files only (`.active-color`, `.deploy-history`, `.coturn-conf-sha`) | `check` fails on a log file 30 days old or more |
 
+Traefik's access-log field `ClientHost` holds a client address, and the forwarded chain when the
+peer is a trusted proxy (ADR-0080). It is kept as long as the rest of the journal.
+
 The monitoring skeleton (`infra/monitoring/`) is not started by `ship.sh`. If it is ever run, its
 retention is `lb-uptime-host-alerts`'s job, and it must read the journal, not
 `/var/lib/docker/containers`.

@@ -208,6 +208,77 @@ A missing or malformed value stops the container at start (it logs `kaleem-runti
 and the variable name). `ship.sh` does not health-gate the static frontends, so this `curl`
 is the check; a crash-looping `dashboard` container is what a bad value looks like.
 
+## Trusted proxies
+
+Decision: `docs/adr/0080-rate-limiting.md`. The API counts per-address limits against the client's
+own address. The gateway believes a forwarded address only from the networks listed here.
+
+| Variable | Read by | Missing means |
+| --- | --- | --- |
+| `TRUSTED_PROXY_IPS` | `traefik` | nothing fails: no peer is trusted and the connecting address is the client's |
+
+Comma-separated networks with no spaces: the edge provider's published IPv4 and IPv6 ranges. IPv4
+is `a.b.c.d/8` to `/32`, IPv6 is written `<groups>::/n` with n from 16 to 128. `ship.sh` step 0b
+refuses any other value before anything is pulled or stopped, and names only the position of the
+entry. The ranges are never committed.
+
+**Set, refresh, remove.** Edit `TRUSTED_PROXY_IPS` in `.env.production`, then run
+`bash scripts/ship.sh <the live SHA>`. Refresh it each quarter, and when the provider announces a
+change. To remove it, delete the line or leave the value empty, and run `ship.sh` the same way.
+
+**Order.** Set it only once the live release has `NUM_PROXIES` (ADR-0080). Unset it before rolling
+back to a release without it.
+
+**What is recreated.** Editing `.env.production` makes compose recreate every service that reads
+the file, `signaling` and `postgres` among them, and a changed value recreates `traefik`. Do it
+with no lesson in progress.
+
+### Live probe
+
+Record pass or fail. Never paste an address, a key or a header into a PR, the journal or a public
+log. `<API>` is the environment's `API_DOMAIN`.
+
+**A. After the release that introduces this lands, variable unset**
+
+1. Before the merge, on the host:
+   `docker inspect -f '{{.Name}} {{.Created}}' kaleem-traefik-1 kaleem-signaling-1`. Repeat after
+   the deploy: Traefik's time has changed, and `signaling`'s matches the deploy log's line.
+2. `curl -s -o /dev/null -w '%{http_code}\n'` for `https://<API>/health/live/`, the dashboard's
+   `/login` and the marketing home: 200 each. Signing in works, and a chat still updates.
+3. On the host, in the live colour:
+   `docker exec kaleem-django-$(cat /opt/kaleem/.active-color)-1 python -c "import django; django.setup(); from rest_framework.settings import api_settings; print(api_settings.NUM_PROXIES)"`
+   prints `2`.
+
+**B. After the variable is set**
+
+1. With no lesson in progress and A passed, add `TRUSTED_PROXY_IPS` to `.env.production` from the
+   provider's published IPv4 and IPv6 lists (commas, no spaces), then run `ship.sh <the live SHA>`.
+   A refusal at step 0b names the bad entry's position and changes nothing.
+2. From your machine note your public address: `curl -4 -s https://<API>/cdn-cgi/trace | grep '^ip='`.
+   No such line means the host is not behind the edge; take the address another way. The probe is
+   the same.
+3. Send four requests, each with a different first entry. The body is empty, so nothing is stored
+   and no mail is sent. Expect 400 or 503 each time, never 201:
+
+   ```bash
+   for n in 1 2 3 4; do
+     curl -4 -s -o /dev/null -w '%{http_code}\n' -X POST \
+       -H "X-Forwarded-For: 198.51.100.$n" "https://<API>/api/v1/curriculum/teacher-applications/"
+   done
+   ```
+
+4. On the host:
+   `docker exec kaleem-redis-cache-1 redis-cli --scan --pattern '*throttle_teacher-application_*'`.
+   **Pass:** one new key, ending in your address, and none containing `198.51.100.`.
+5. Repeat step 3 once from a second network (a phone hotspot). **Pass:** a second key, ending in
+   that network's address.
+6. Send two more from the first network. **Pass:** the second is the sixth and answers 429 with
+   `Retry-After`; the second network still does not get 429.
+7. Delete only the keys this probe made: `redis-cli del <key>` for each, and the matching
+   `*throttle_upload_<address>`.
+
+If B fails, unset the variable, run `ship.sh <the live SHA>` again and repeat A.
+
 ## Checking deploy status
 
 ```bash
