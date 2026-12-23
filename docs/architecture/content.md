@@ -461,7 +461,8 @@ teacher's closed records, titles, links and messages are blanked. **Retention**
 after its restore, or after the removal once the resource is gone. **A report is kept while its
 resource is removed**, dismissed ones too, because its review page is where staff restore it;
 after a restore it goes 365 days after its resolution or the last restore, whichever is later,
-so it leaves with the takedown. Once the resource is deleted there is nothing to restore and the
+so a report resolved
+before the restore leaves with the takedown. Once the resource is deleted there is nothing to restore and the
 report counts from its resolution again. An open report and a standing takedown are never
 purged. The Celery task `content.tasks.purge_moderation_records` runs nightly at 03:41 UTC
 (beat entry `content-purge-moderation-records`); it is idempotent, so both colours' beats

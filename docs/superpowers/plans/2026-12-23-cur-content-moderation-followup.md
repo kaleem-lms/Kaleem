@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-23-cur-content-moderation-followup-design.md
-status: draft
+status: approved
 ---
 
 Size S. Repos: backend and meta (docs). Worktrees `backend-cur-content-moderation-followup` and

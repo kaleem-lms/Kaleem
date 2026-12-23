@@ -2,7 +2,7 @@
 name: cur-content-moderation-followup
 phase: v1 (wave 5, content stream)
 modules: [content]
-status: draft
+status: approved (retention rule confirmed by the owner 2026-12-23)
 created: 2026-12-23
 closed: null
 ---
@@ -38,7 +38,8 @@ is not finished while the resource is removed.
 
 - **The rule covers every resolved report on the resource**, dismissed ones too: each opens the
   same review page while the resource is removed.
-- **After a restore** the report and the takedown leave on the same night, because both count from
+- **After a restore** a report resolved before the restore leaves on the
+  same night as the takedown, because both count from
   `restored_at`.
 - **After a deletion** there is nothing to restore, so the ordinary clock applies again. It counts
   from the report's resolution, not from the deletion: no deletion date is stored, and the
