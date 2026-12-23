@@ -69,7 +69,7 @@ subject line alone says which. The public figures hold no address and no persona
   `gatus/monitor.yaml`: this host's own disk and memory. Gatus merges the directory, so production
   is one more file (`lb-prod-ops-apply`).
 - `up.sh`: checks `.env`, starts the stack, waits for `/health` over HTTPS. Prints names, never
-  values.
+  values. It also refuses a value holding a single quote, which would break the YAML.
 - `.env.example`: names only.
 
 Staging checks, every 60 s through the public names, alert after 3 failures:
@@ -94,7 +94,8 @@ ride out the container recreations of a deploy; the acceptance steps check it.
     pause line; `ship.sh` refuses at 5), or has 90% of its inodes used.
   - Memory fails when `MemAvailable` is under 768 MiB; it alerts after 3 failures in a row.
   - The limits can be overridden per host. The monitoring host uses 5 GiB free and 384 MiB.
-- `heartbeat.sh`: the interface below.
+- `heartbeat.sh`: the interface below. It sends its token only over HTTPS (or to the machine
+  itself).
 - `install.sh`: puts both in `/usr/local/lib/kaleem/`, installs and starts the timer. Run by hand
   from the conductor's machine, as `host-log-retention.sh` is. The deploy does not carry these files.
 - Settings are in `/etc/kaleem/heartbeat.env` (root, 600), **not** `.env.production`: editing that
@@ -112,7 +113,8 @@ It pushes out. No metrics port is opened on the watched host.
 
 or, without the script, `POST ${MONITOR_URL}/api/v1/endpoints/<key>/external?success=true|false`
 with `Authorization: Bearer ${HEARTBEAT_TOKEN}`. To add one, add a block to the environment's YAML
-with its `heartbeat.interval`. It alerts on `fail`, and between one and two intervals after the last
+with its `heartbeat.interval` and `failure-threshold: 1` (the mail default of 3 would report a quiet job
+only after three intervals). It alerts on `fail`, and between one and two intervals after the last
 push. "Not configured", "unreachable" and "refused" are printed and exit 0, so they never fail the
 backup that called it; only a malformed key or state exits non-zero. One token per watched host, so
 a new heartbeat needs no new value. The reason must carry no personal data and no secret.

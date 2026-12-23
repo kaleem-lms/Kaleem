@@ -1,0 +1,210 @@
+# Runbook: monitoring
+
+Uptime checks, heartbeats and alert mail by Gatus on a separate monitoring host, and a disk and
+memory check on every host (ADR-0006, amendment 2026-12-23). The files are in `infra/monitoring/`.
+The deploy carries none of them: everything here is done by hand, from a checkout on the
+operator's machine. `<monitor>` and `<staging>` below are the SSH names of the two hosts. No host
+name, address or value belongs in this repository.
+
+Until a monitoring host exists, nothing is monitored and the deploy behaves as before.
+
+## What is watched
+
+| Alert subject | What it means | First thing to do |
+| --- | --- | --- |
+| `staging/api` | `/health/ready/` is not 200 with `status: ok` (API or database), or its certificate has under 14 days left | open the address; on the host, `docker ps` and `journalctl -t kaleem-django-<colour>-1 --since -30m` |
+| `staging/dashboard` | `/login` is not 200, or the certificate | `docker ps`, `journalctl -t kaleem-traefik-1 --since -30m` |
+| `staging/marketing` | `/` is not 200, or the certificate | as above |
+| `staging/signaling` | `/health/live/` is not `healthy`, or the certificate | `journalctl -t kaleem-signaling-1 --since -30m` |
+| `staging/turn` | TCP 3478 does not accept a connection (this says nothing about media relaying) | `docker ps`, `journalctl -t kaleem-coturn-1 --since -30m` |
+| `<env>/disk` | `/` or `/var/lib/docker` is 80% used, has under 15 GiB free or 90% of its inodes used (the monitoring host: 5 GiB), **or** the host stopped reporting | the status page says which; `df -h`, `df -i`, `docker system df`, `journalctl --disk-usage` |
+| `<env>/memory` | under 768 MiB of memory available three times in a row (the monitoring host: 384), or quiet | `free -h`, `docker stats --no-stream` |
+| a red "Monitor watch" run (mail from GitHub) | the monitoring host or its monitor does not answer | the sections "Looking at the monitor" and "Rebuild" below |
+
+A check mails after three failures in a row (about three minutes), reminds every 6 hours while it
+stays down, and mails once when it recovers. A disk heartbeat mails on the first failure. A
+heartbeat alerts when it says `fail`, or between one and two intervals after the last push.
+
+**The mail never carries the reason.** It is on the status page: `https://<monitor domain>/`,
+signed in with the UI user. A quiet heartbeat says `heartbeat: no update received`: check
+`systemctl status kaleem-host-check.timer` and `journalctl -u kaleem-host-check --since -1h` on
+that host, and that it can reach the monitor.
+
+Three failures a minute apart should ride out the container recreations of a deploy. If a deploy
+does mail, look at the deploy first (`deploy.md`).
+
+## Build the monitoring host
+
+Size: 2 CPUs, 4 GB of memory, 40 GB of disk, in the EU, in another location than what it watches
+(the amendment has the budget). A current Ubuntu or Debian with Docker and compose.
+
+1. Create the host. In the provider's firewall open only 22, 80 and 443 inbound. (Ports that Docker
+   publishes pass a host firewall such as ufw, so do not rely on one.)
+2. Point a DNS name at it. It must resolve before step 6, or no certificate can be issued.
+3. Bound the logs first, as on any host (`log-retention.md`): run
+   `infra/scripts/host-log-retention.sh` with `apply` on `<monitor>`.
+4. Copy the files. `.env` stays on the host and is never copied from the checkout.
+
+   ```bash
+   tar -C infra/monitoring --exclude=.env -cz . |
+     ssh <monitor> 'sudo mkdir -p /opt/kaleem-monitoring && sudo rm -f /opt/kaleem-monitoring/gatus/*.yaml && sudo tar -xz --no-same-owner -C /opt/kaleem-monitoring'
+   ```
+
+5. On the host, in `/opt/kaleem-monitoring`: `sudo install -m 600 .env.example .env`, then fill it
+   (next section). Keep a copy in the password manager: it is the only thing on this host that is
+   not in git.
+6. `sudo ./up.sh`. It names anything missing and starts nothing; otherwise it starts the stack and
+   waits for `/health` over HTTPS, with the certificate checked. It ends with
+   `alert email: configured` or `not configured`.
+7. Install the host check on the monitoring host and on staging (below) straight away. Until a host
+   reports, its disk and memory heartbeats are quiet and will mail.
+8. Set the repository secret `MONITOR_HEALTH_URL` to `https://<monitor domain>/health`
+   (meta repository, Settings, Secrets and variables, Actions), then run the "Monitor watch"
+   workflow once by hand: green, and the log shows `status 200`.
+
+### The values
+
+| Name | What to put |
+| --- | --- |
+| `MONITOR_DOMAIN` | the DNS name of this host |
+| `ACME_EMAIL` | the contact address for the certificate authority |
+| `MONITOR_UI_USER` | the sign-in name of the status page |
+| `MONITOR_UI_PASSWORD_BCRYPT_B64` | the bcrypt hash of a long random password, base64 encoded (command below) |
+| `STAGING_API_HOST`, `STAGING_DASHBOARD_HOST`, `STAGING_MARKETING_HOST`, `STAGING_WS_HOST`, `STAGING_TURN_HOST` | staging's host names, without `https://` |
+| `STAGING_HEARTBEAT_TOKEN`, `MONITOR_HEARTBEAT_TOKEN` | two different outputs of `openssl rand -hex 32` |
+| `ALERT_SMTP_HOST`, `ALERT_SMTP_USERNAME`, `ALERT_SMTP_PASSWORD`, `ALERT_FROM`, `ALERT_TO` | the mail account and the operator's address. All five, or none |
+| `ALERT_SMTP_PORT` | leave empty for 587 (STARTTLS) |
+
+```bash
+# in bash: type the password at the silent prompt
+read -rs pw; printf '%s' "$pw" |
+  docker run --rm -i httpd:2.4-alpine htpasswd -niBC 10 x | cut -d: -f2 | tr -d '\n' | base64 -w0; echo
+unset pw
+```
+
+Single-quote a value that holds `$` or `#`. No value may hold a single quote (`up.sh` says so).
+The mail values come with the mail credentials. Until then the checks run and the status page shows
+them, but **nothing is mailed**.
+
+## Install the host check on a watched host
+
+It touches no container. From the checkout:
+
+```bash
+tar -C infra/monitoring/host -cz . |
+  ssh <staging> 'd=$(mktemp -d) && tar -xz -C "$d" && sudo bash "$d/install.sh"; rc=$?; rm -rf "$d"; exit $rc'
+```
+
+Then write its settings in a local file outside the repository, `heartbeat.env`:
+
+```ini
+MONITOR_URL=https://<monitor domain>
+HEARTBEAT_TOKEN=<that environment's token>
+HOST_CHECK_ENV=staging
+```
+
+Send it on stdin, so the token is on no command line, and run the check once:
+
+```bash
+ssh <staging> 'sudo install -D -m 600 /dev/stdin /etc/kaleem/heartbeat.env' < heartbeat.env
+ssh <staging> 'sudo systemctl start kaleem-host-check.service && journalctl -u kaleem-host-check -n 5 --no-pager'
+```
+
+The journal shows `heartbeat: staging_disk ok sent` and the same for memory. Delete the local file.
+
+On the monitoring host itself: `HOST_CHECK_ENV=monitor`, `MONITOR_HEARTBEAT_TOKEN`, and add
+`DISK_MIN_FREE_GB=5` and `MEM_MIN_AVAILABLE_MB=384`. The other two limits that can be overridden
+are `DISK_MAX_USED_PERCENT` and `INODE_MAX_USED_PERCENT`.
+
+**Do not put these settings in `.env.production`:** editing that file recreates `signaling` and
+`postgres` at the next deploy.
+
+The files do not travel with the deploy: after they change, run the install command again (it
+changes nothing when nothing changed).
+
+## Add a check or a heartbeat
+
+**A heartbeat** (a job must keep saying it is alive: backups, a scheduler). On the watched host:
+
+```bash
+/usr/local/lib/kaleem/heartbeat.sh <key> ok|fail [short reason]
+```
+
+or, without the script,
+`POST <monitor>/api/v1/endpoints/<key>/external?success=true|false` with
+`Authorization: Bearer <token>`. Declare it under `external-endpoints` in that environment's file in
+`infra/monitoring/gatus/`, in the same change as the job that sends it:
+
+```yaml
+  - name: backup          # the key is <group>_<name>: staging_backup
+    group: staging
+    token: '${STAGING_HEARTBEAT_TOKEN}'
+    heartbeat:
+      interval: 26h       # longer than the job's own period
+    alerts:
+      - type: email
+        failure-threshold: 1   # without it, a quiet job is reported after three intervals
+```
+
+The script never fails its caller: "not configured", "unreachable" and "refused" are printed and
+exit 0; only a malformed key or state exits 2. The reason is shown on the status page: no personal
+data, no secret.
+
+**A page to poll** (the job already answers HTTP): add it under `endpoints` in the same file, with
+`conditions` and `alerts: [{type: email}]`.
+
+Then copy the files (step 4 above) and on the host
+`sudo ./up.sh && sudo docker compose -f docker-compose.monitoring.yml restart gatus`.
+A new watched environment is one more file in `gatus/`, its host variables in the compose file,
+`.env.example` and `up.sh`, and its own token.
+
+## Looking at the monitor
+
+In `/opt/kaleem-monitoring`: `sudo docker compose -f docker-compose.monitoring.yml ps` and
+`... logs --since 30m gatus` (or `journalctl -t kaleem-monitoring-gatus-1`). A mail that could not
+be sent is logged as `Failed to send an alert` and tried again at the next failure.
+An unusable mail setting is not an error to Gatus: it logs `ignoredProviders=[... email ...]` at
+start and sends nothing.
+
+## Monthly check
+
+1. Newer releases of Gatus and Traefik? Change the version **and** digest in
+   `docker-compose.monitoring.yml` by PR (CI runs the tests against the new images), copy the files,
+   `sudo ./up.sh`. Within 7 days for a security release. Rolling back is the previous pin.
+2. Force one alert, which proves that mail still works: on staging,
+   `sudo /usr/local/lib/kaleem/heartbeat.sh staging_disk fail test`. The mail arrives; the next
+   timer run (within 5 minutes) resolves it, with a second mail.
+3. Run the install command again on each watched host.
+
+The watcher has two limits: GitHub can delay or drop a scheduled run, and it disables schedules
+after 60 days without activity in the repository.
+
+## Rebuild after a loss
+
+Nothing is backed up: configuration is in git, history is disposable, `.env` is in the password
+manager. New host, DNS, then "Build the monitoring host" from step 1. The tokens stay the same, so
+the watched hosts need no change.
+
+## Remove
+
+- From a watched host: `sudo systemctl disable --now kaleem-host-check.timer`, then delete
+  `/etc/systemd/system/kaleem-host-check.*`, `host-check.sh` and `heartbeat.sh` in
+  `/usr/local/lib/kaleem/`, and `/etc/kaleem/heartbeat.env`, and run `sudo systemctl daemon-reload`.
+- The monitor: `sudo docker compose -f docker-compose.monitoring.yml down` (`-v` also deletes the
+  history and certificates), and remove the `MONITOR_HEALTH_URL` secret.
+
+Neither touches a container of the application.
+
+## Acceptance (once, when the host exists)
+
+1. Build it by this runbook alone. A gap in the runbook is a defect.
+2. `up.sh` succeeds; the five staging checks stay green for an hour, across one deploy. If the edge
+   provider refuses the checks, allow the monitor's address there.
+3. On staging, `docker inspect -f '{{.Name}} {{.State.StartedAt}}'` for `signaling`, `postgres` and
+   `traefik` before and after the install: identical. Both heartbeats arrive.
+4. A forced alert (monthly check, step 2): the mail reaches a real inbox and resolves.
+5. A forced down, seen from the other machine: set `STAGING_MARKETING_HOST` to a name that does not
+   resolve, `up.sh`; a mail within 5 minutes; restore. Staging itself stays up.
+6. With `MONITOR_HEALTH_URL` set, run "Monitor watch": green. Stop Gatus
+   (`docker compose -f docker-compose.monitoring.yml stop gatus`), run it again: red, and GitHub
+   mails. Start it.
