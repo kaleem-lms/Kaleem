@@ -737,7 +737,7 @@ jobs:
 
       - name: Install Playwright chromium
         working-directory: dashboard
-        run: pnpm exec playwright install --with-deps chromium
+        run: ../.github/scripts/install-chromium.sh
       - name: Run e2e
         working-directory: dashboard
         run: pnpm e2e --shard=${{ matrix.shard }}/3
@@ -1212,7 +1212,7 @@ jobs:
       # The e2e suite runs against `astro preview` of the build above, so it must come
       # after it. No backend, database or secrets: the site is static.
       - name: Install Playwright chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: ../.github/scripts/install-chromium.sh
       - name: Run e2e
         run: pnpm e2e
       # A red e2e step with no artefact is a guessing game. The name differs from the
