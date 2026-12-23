@@ -305,7 +305,7 @@ erDiagram
   lists them) but reads leave them out. Raising a target keeps existing awards. Nothing in
   the code deletes an award except erasure.
 - **Evaluation** is `badges.evaluate(student_id, *, now)`, internal like `award_points`. It
-  reads the three criteria, then makes one `bulk_create(..., ignore_conflicts=True)` for the
+  reads the four criteria, then makes one `bulk_create(..., ignore_conflicts=True)` for the
   badges reached and not held, so two workers racing for one student cannot duplicate an
   award or raise. It is called at the end of `on_session_completed` and
   `on_course_lesson_completed` (after the ledger line) and of `on_session_completed_streak`

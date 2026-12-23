@@ -22,7 +22,7 @@ overturn it, and it runs before the ADR is written.
    | --- | --- | --- |
    | 1, CI | All `messaging.spec.ts` and `msg-attachments.spec.ts` flows show a tick in the e2e log | one is missing, skipped, or passed only on retry |
    | 1, under-18 rule | `attachment_families` in `kaleem/messaging/policy.py`; `test_who_can_attach_and_open` passed | an under-18 student may send an image |
-   | 1, staging | The conductor's record. Do not contact staging | the bucket is configured and the walk is recorded: the verdict becomes met |
+   | 1, staging | The conductor's record. Do not contact staging | the bucket is configured, its origin is in `img-src` and the walk is recorded: the verdict becomes met |
    | 2 | Both `achievements.spec.ts` flows; `test_the_tenth_delivered_lesson_earns_lessons_10`; "event bus probe ok" | any is absent |
    | 3, zones | `test_week_of_lesson_matches_local_date` (8 zones), `test_weekly_same_local_time_across_year` (6 cases) and `test_engagement_streak_wiring.py` passed | any is absent |
    | 3, gap | `git grep -n -i upheld <backend pin> -- kaleem/engagement` finds only a test about points, no subscription | a handler subscribes: the gap is closed and the verdict becomes met as redefined |

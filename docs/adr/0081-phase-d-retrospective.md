@@ -61,7 +61,9 @@ depends on are merged: `msg-attachments`, `msg-realtime`, `eng-dashboard-ui`, `e
   deployed, healthy and switched off.
 - **Staging has not shown** any attachment. There is no uploads bucket yet, and without one the
   API refuses an upload with `storage_not_configured`. A person therefore cannot attach an
-  image there.
+  image there. The bucket's origin is not in the dashboard's Content-Security-Policy `img-src`
+  either, so under the enforced policy a photo would not draw in the thread even with a bucket:
+  it would fall back to a file row. That small change is still owed.
 
 **The agreed form of this criterion is narrower than the roadmap's words.** In a chat with a
 student under 18, the student can send a PDF and never an image; only the teacher sends images
@@ -157,7 +159,7 @@ The redefinition is ADR-0026: coverage is a ratchet floor, not 100%.
 
 | Gap | Closed by |
 | --- | --- |
-| Images on staging (criterion 1) | The uploads bucket, in the final setup-and-deployment step, then a staging walk: a teacher sends a photo, the student opens it and answers, and an adult student sends one back |
+| Images on staging (criterion 1) | In the final setup-and-deployment step: the uploads bucket, **and** its origin in the dashboard's CSP `img-src` (a small dashboard and infra change; setup checklist row 11, `ISSUES.md`). Then a staging walk: a teacher sends a photo and it draws in the student's thread with no policy violation in the browser console, the student opens it and answers, and an adult student sends one back |
 | The upheld-absence streak (criterion 3) | A new small backend unit, proposed as `eng-streak-upheld-absence`, for the conductor to add to the programme |
 
 When both are closed, a short follow-up amends this ADR and closes the phase.
@@ -177,9 +179,11 @@ chat attachments.
   one `ISSUES.md` line under "Someday", and once that unit had shipped, no unit owned the rule.
 - **A green CI run did not mean the criteria were met.** The run above is fully green while two
   criteria are not met: one because CI stores files on local disk, where staging needs a bucket,
-  the other because no test covers the missing rule.
+  the other because no test covers the missing rule. Local disk also hides the `img-src` gap:
+  local files are served from the API's origin, which the policy names.
 - **Deferring every credential to the end has a price.** Criterion 1 cannot close before the
-  setup-and-deployment step, although its code is merged.
+  setup-and-deployment step. The feature's code is merged, but the `img-src` change that goes
+  with the bucket is not written yet.
 
 ## Alternatives considered
 
@@ -193,5 +197,6 @@ chat attachments.
 
 - Phase D is not closed. `launch-go-no-go` depends on all four phase exits (ADR-0046), so it
   waits on the two gaps above. Other work goes on, because phases overlap (ADR-0045).
-- The programme gains one small unit, and the setup-and-deployment step gains one staging walk.
+- The programme gains one small unit. The setup-and-deployment step gains one staging walk; the
+  `img-src` change is already on its checklist.
 - CI logs expire. The figures and test names above stand without the run link.

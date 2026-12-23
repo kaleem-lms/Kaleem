@@ -35,7 +35,7 @@ was already verified. Staging facts are the conductor's records of 2026-12-22 an
 
 | # | Criterion (roadmap, Phase D) | Verdict | Evidence |
 | --- | --- | --- | --- |
-| 1 | Student and teacher have a real conversation with image attachments | **Not met** | Text chat works in CI (`messaging.spec.ts`) and on staging, by polling every 10 s. In CI, a photo sent by the teacher is decoded in the student's browser (`msg-attachments.spec.ts`). On staging a file cannot be sent: there is no uploads bucket, so the API answers `storage_not_configured` |
+| 1 | Student and teacher have a real conversation with image attachments | **Not met** | Text chat works in CI (`messaging.spec.ts`) and on staging, by polling every 10 s. In CI, a photo sent by the teacher is decoded in the student's browser (`msg-attachments.spec.ts`). On staging a file cannot be sent: there is no uploads bucket, so the API answers `storage_not_configured`. The bucket's origin is also not yet in the dashboard's CSP `img-src`, which the enforced policy would need to draw the photo |
 | 2 | Student earns a badge after completing their 10th session (verified end-to-end) | **Met** | `achievements.spec.ts`: a teacher closes the tenth lesson, the real worker awards the badge, and it is there after a reload. The first nine are seeded there; `test_engagement_badges_wiring.py` closes out all ten. Staging showed the 14 badges and a different one being earned, not this one |
 | 3 | A 30-day streak is detected correctly across timezones | **Redefined; not met in one case** | Below |
 | 4 | A teacher sees their earnings for completed sessions, exported as PDF | **Met** | `earnings.spec.ts`: the lines, and the PDF read back. On staging: the PDF in English and Arabic for a paid month, refused for others. Only a paid month has a PDF |
@@ -62,7 +62,7 @@ therefore cannot exist. ADR-0046 left this open and no ADR records it yet, so th
 
 | Gap | Closed by |
 | --- | --- |
-| Images on staging (1) | The uploads bucket, in the final setup-and-deployment step, then a staging walk: a teacher sends a photo, the student opens it and answers, and an adult student sends one back |
+| Images on staging (1) | In the final setup-and-deployment step: the uploads bucket and its origin in the dashboard's CSP `img-src` (a small dashboard and infra change). Then a staging walk: a teacher sends a photo and it draws in the student's thread with no policy violation, the student opens it and answers, and an adult student sends one back |
 | The upheld-absence streak (3) | A new small backend unit, proposed as `eng-streak-upheld-absence`. The conductor adds it to the programme |
 
 **Phase D items that shipped differently.** The ADR lists each with its source:
@@ -94,7 +94,8 @@ None. No code, migration, endpoint or screen changes.
 - `docs/adr/0046-v1-roadmap-reconciliation.md`: under "Not settled by this ADR", the streak line
   points to the new ADR.
 - `ISSUES.md`: the upheld-absence entry moves to "Blocks a phase close" and names the proposed
-  unit; one new entry there for attachments on staging.
+  unit; one new entry there for attachments on staging, and the existing `img-src` entry moves up
+  beside it.
 - `docs/architecture/engagement.md`: "Not here yet" still waits for a unit that has shipped
   without that change, and calls badges and the streak screen future work. The leaderboard's
   privacy text is described as owed; the draft is written and counsel's review is owed.
