@@ -42,6 +42,7 @@ and the processor line stands until counsel says otherwise.]
 | --- | --- |
 | The self-hosted error tracker, metrics and log stack | it runs on kaleem's own servers, so no third party receives the data [D:lb-dec-monitoring-services] [A:ADR-0006] [C:infra/monitoring/docker-compose.monitoring.yml] |
 | coturn (the TURN relay) and the signaling service | kaleem's own hosts: signaling holds no database and the relay carries media between the two participants [A:ADR-0035] [C:infra/coturn/turnserver.conf] |
+| The chat notifier (the real-time signal for chat, built and not switched on) | it runs on kaleem's own servers, is told a chat id and member ids, holds no database and is given no message [C:backend/inbox/app.py] [C:infra/docker-compose.production.yml] [A:ADR-0050] |
 | Let's Encrypt | it receives an operator's contact address for the certificates, and nothing about a user [C:infra/.env.production.example] |
 | GitHub and its container registry | they hold the source and the built images, and no user data [C:infra/docker-compose.production.yml] |
 

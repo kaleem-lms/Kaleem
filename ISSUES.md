@@ -179,32 +179,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   the older payload shape, so a `dahlia`-only regression in the parsers would not be
   caught here before real users.
 
-- **Chat attachments are not yet named in the privacy texts (owed, legal deferred).** `msg-attachments`
-  stores photos and PDFs sent in direct chats, children's chats included (a photo can show a child).
-  The `msg-privacy-docs` addendum that names them (what is stored, why, for how long, who sees it)
-  is OWED; the owner deferred legal work, so the unit merged without it (`dec-msg-attachments`
-  originally required it). Before real users: counsel confirms it with the privacy texts
-  (`hg-counsel-review`). Also on the programme's setup-and-deployment checklist.
+- **Chat attachments are in the legal drafts; counsel has not reviewed them.** `msg-privacy-docs` added what is stored, why, for how long and who sees it (privacy notice, record of processing, retention schedule, DPIA Part 3). Before real users: counsel review and DPIA sign-off (`hg-counsel-review`, `hg-msg-dpia`). Also on the setup-and-deployment checklist.
 
-- **Counsel has not reviewed the moderation retention and erasure rules (msg-moderation, owner
-  question Q5).** Staff may read a chat while it has an open report (every read audited,
-  ADR-0069), reports and their text snapshots are kept 12 months after resolution, a reported
-  chat is held from the messaging purge for as long, and erasing an account is refused while an
-  open report names it as the reported person. The legal basis for each is for counsel to
-  confirm together with the privacy texts (`msg-privacy-docs`, `hg-counsel-review`). Legal work
-  is deferred by the owner, so the unit ships without it; **before real users**, counsel's answer
-  is recorded here. If counsel rejects the erasure refusal, the contained change is
-  `messaging/personal_data_reports.py::erase_reports`: keep the reports and blank only the
-  person's notes.
+- **Counsel has not reviewed the moderation retention and erasure rules (msg-moderation, Q5).** The drafts now describe them; index questions 5, 14 and 15 ask counsel. Before real users, the answer is recorded here. If counsel rejects the erasure refusal, the contained change is `messaging/personal_data_reports.py::erase_reports`: keep the reports and blank only the person's notes.
 - **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
   2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
   DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
-- **The privacy notice and DPIA do not yet cover the leaderboard (found 2026-11-22,
-  eng-leaderboards).** Students who opt in are shown to each other under a generated alias with
-  their month's points, and a minor joins only with a parent's recorded approval. The data, who
-  sees it and how long it is kept are in `docs/architecture/engagement.md`. The owner deferred
-  legal work, so the unit merges without it: `msg-privacy-docs` adds a DPIA addendum and the
-  notice text, counsel reviews them (`hg-counsel-review`). Before real users.
+- **The leaderboard is in the legal drafts; counsel has not reviewed it.** `msg-privacy-docs` added the DPIA assessment and the notice text; index question 17 asks about consent. Before real users (`hg-counsel-review`, `hg-msg-dpia`).
 
 - **Not every staff page that shows personal data writes a `StaffRead` row** (ADR-0069 asks for one per read). Two staff areas are not covered yet, and the Django admin logs changes, not reads. The privacy notice cannot say that every staff read is logged until they are. Found 2026-12-22 by lb-gdpr-governance-docs.
 
@@ -340,6 +321,9 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Dashboard Arabic for a taken-back session reads as "not updated (refunded)" (found 2026-12-22, pay-statement-pdf).** `payouts.json` (`ar`) says غير محدثة (مستردّة) in two places; the statement PDF says فائتة (مستردّة). Correct them at `hg-arabic-review`.
+- **The statement PDF prints empty boxes for names in scripts its fonts lack (pay-statement-pdf, 2026-12-22).** The bundled IBM Plex Sans Arabic covers Latin and Arabic. A name in, for example, Chinese characters shows as boxes. Fonts for every script are large, so the limit was accepted with the spec.
+- **A gettext message without a context can be answered by another installed app's catalogue (found 2026-12-22, pay-statement-pdf).** "Sessions" printed the Arabic of `django.contrib.sessions`. The statement strings use the context `statement`; other short msgids elsewhere in the backend may collide the same way.
 - **Three near-identical "for whom" pickers (found 2026-12-14 by cur-resource-assignment).** `LessonsForPicker` (curriculum) and `ResourcesForPicker` (resources) differ only in their label key, and the schedule has a third shape. Fold them into one `@/ui` primitive taking the label as a prop. Kept separate in that unit so students and parents meet one behaviour while each feature shipped.
 - **billing `get_session_allowance` writes inside a read (found 2026-12-14, ana-parent-dashboard).** It applies a due `SessionCredit` to the cycle with an insert (`_credits_for_cycle`), so `scheduling.get_quota` can write. Analytics reads run under `read_only` and cannot call it, so the parent's Home reads each child's quota from the scheduling endpoint instead. A side-effect-free quota read in billing would let analytics batch it; that changes billing semantics, so it is its own unit.
 - **Arabic word for "resource" differs between backend and dashboard (found 2026-12-14, cur-lesson-resources).** The backend catalogs say الموارد ("manage resources", the 500-resource limit, "Resource not found."), the dashboard's `resources.json` and `curriculum.json` say المصادر. Pick one at the Arabic review (`hg-arabic-review`) and make both agree.
