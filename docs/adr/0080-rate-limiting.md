@@ -66,6 +66,54 @@ from an unlisted peer.
 - Leave `ALLAUTH_TRUSTED_PROXY_COUNT` unset. allauth raises when the chain is shorter than the
   count, and the API mounts no allauth view.
 
+### Limits
+
+| Scope | Counts | Per | Limit | While the cache is away |
+| --- | --- | --- | --- | --- |
+| `login` | unsuccessful sign-ins, API and Django admin together | email and client network | 10 in 5 minutes | keeps serving |
+| `login-address` | unsuccessful sign-ins | client network | 100 in 15 minutes | keeps serving |
+| `register-address` | sign-ups | client network | 30 an hour | 503 |
+| `password-check` | change password, add an email, set the primary email, together | user | 10 an hour | 503 |
+| `family-mail` | add a child, change a child's email, resend an activation, together | user | 20 an hour | 503 |
+| `invite-accept` | entering a parent's invite code | user | 10 an hour | keeps serving |
+
+The last column follows ADR-0067: a limit that guards a password re-ask or an outbound email
+refuses during an outage. Sign-in does not, so a cache outage never means that nobody can sign
+in. The limits that already existed keep their rates and keys.
+
+**The two `*-address` limits are off until an operator turns them on.** Until the gateway trusts
+the right peers, many visitors can share one address. `DJANGO_ADDRESS_LIMITS_ENABLED` (default
+off) says that the list above is in place, or that the host needs none. Off, they neither count
+nor refuse. Every other limit works without it.
+
+**Sign-in is counted per email and network together, with a short wait.** A count on the account
+alone would let one person's attempts decide whether another can sign in. The wait is at most
+five minutes, runs from the first counted attempt and is not extended by refused ones. There is
+no lock state, nothing to unlock and no staff action.
+
+**Only unsuccessful sign-ins count.** An attempt is counted before the password is checked and
+given back when the password was right, so attempts made at the same moment are counted
+correctly. A family or a class on one connection is not slowed by signing in correctly.
+
+**The answer is the same for every address.** The key comes from the submitted email, normalised,
+never from a looked-up account, and the refusal comes before the password check. The key holds a
+keyed digest, so no email or address is stored in the clear.
+
+**An IPv6 client is its /64 network.** That is what one home or phone is given, and devices
+change address inside it constantly. An IPv4 address is itself, and an IPv4-mapped IPv6 address
+is its IPv4 address. A /48 would join unrelated customers.
+
+**A refusal is 429 with `Retry-After`** and `error_code: "throttled"`. The header is exposed to
+the dashboard's origin (`CORS_EXPOSE_HEADERS`), which shows the wait in the person's language.
+
+### Rules for later limits
+
+- Count attempts with `platform.throttling.AttemptLimit` (atomic, fixed window, can be given
+  back) or one of its DRF adapters. `client_network` is the per-network ident.
+- A limit by address is an `AddressThrottle`, so it waits for the operator's setting.
+- Choose open or strict for a cache outage on purpose (ADR-0067).
+- A new scope ships its `local.py` and `test.py` values in the same change.
+
 ## Alternatives considered
 
 - **`forwardedHeaders.insecure=true`.** It accepts the headers from every peer, so the gateway
@@ -77,6 +125,10 @@ from an unlisted peer.
   no case where another number is right.
 - **Committing the ranges.** A list in the repository goes stale without a deploy, and it would
   have to differ per environment.
+- **A lasting account lock.** It needs an unlock path, and someone else can cause it.
+- **A delay inside the request.** It holds a worker for the length of the delay.
+- **A security check after some failures, or recognising a returning browser.** Each needs a
+  provider or a new cookie and its privacy text. A later unit may add one.
 
 ## Consequences
 
@@ -88,4 +140,6 @@ from an unlisted peer.
   before rolling back to a release without it.
 - A second proxy layer between the edge and the API would change the position of the client's
   entry; adding one means revisiting the count.
-- IPv6 grouping and the limits themselves are `rch-ratelimit-drf`'s.
+- A sign-in from one email and network can be delayed by up to five minutes after ten wrong
+  passwords from that same place.
+- A rate is one line in `base.py`; rolling a limit back is a revert with no data to undo.
