@@ -2,7 +2,7 @@
 
 ## What it is
 
-`ci.yml` (meta repo) runs the eleven-job suite — `backend-lint`, `backend-test`,
+`ci.yml` (meta repo) runs the eleven-job suite — `backend-lint`, `backend-test` (split into shards, below),
 `dashboard-lint`, `dashboard-build`, `marketing-build`, `e2e`, `security`, `image-scan`,
 `sast`, `deploy-staging`, `deploy-outcome` —
 only when a change can actually break something, and only once per proven tree. ADR-0038
@@ -121,6 +121,48 @@ The guard is only useful if it can both hit and miss correctly. Check both direc
 
 Do not trust one direction alone: a guard hard-wired to always report `true` would look
 identical to a working one if you only ever check the hit case.
+
+## `backend-test` and its shards
+
+The backend suite runs as four jobs, `backend-test (shard N/4)`, each on its own runner with its
+own Postgres and Redis. `backend-test` is the required check and runs after them. A shard holds
+the tests whose id hashes to it (`pytest --shard=N/4`, the backend's `conftest.py`), so adding a
+test moves no other test.
+
+**Reading a red `backend-test`.** The first red step says which of the three it is.
+
+- *Every shard passed*: a shard is red or was cancelled. Read that shard's log.
+- *Every test ran in exactly one shard*: it names each id that did not run, or that ran twice or
+  is not in the collection. An id that differs from run to run (built from a set, a clock or a
+  random value in `parametrize`) does this: make the id stable. An empty or missing list means a
+  shard ran no tests.
+- *Combined coverage meets the floor*: the coverage table lists the missing lines. The figure is
+  the four shards' data combined; a shard's own log has no coverage table and no floor. The floor
+  is still `fail_under` in `backend/pyproject.toml`.
+
+**Re-run failed jobs** reuses the artifacts of the shards that passed. They are kept for 7 days;
+after that `backend-test` is red, and the fix is to re-run all jobs.
+
+**Reproducing a shard locally:**
+
+```sh
+pytest --create-db --shard=2/4
+```
+
+`--create-db` matters: a shard can end on a database that a `transaction=True` test has flushed,
+and `--reuse-db` would start the next run on it.
+
+**Changing the number of shards** is the `shard:` list of the `backend-test-shard` matrix and
+nothing else. Add one when a shard passes 7 minutes.
+
+**A new `transaction=True` test** flushes every table when it ends, the rows that migrations seed
+included, and it can run before or after any other such test. It creates or reseeds the rows it
+needs itself (`get_or_create`, or scheduling's `reseed_after_transactional_flush`). Check it by
+running it after another transactional test:
+
+```sh
+pytest kaleem/platform/tests/test_events_publish.py::test_outside_atomic_raises <your test id>
+```
 
 ## Reading the security scans (ADR-0030, amended by ADR-0047)
 
