@@ -1,6 +1,6 @@
 ---
 spec: ../specs/2026-12-23-ci-backend-test-shards-design.md
-status: draft
+status: approved
 ---
 
 Branch `feat/ci-backend-test-shards` in backend and meta. No migration, no dependency change. The

@@ -2,7 +2,7 @@
 name: ci-backend-test-shards
 phase: D
 modules: []
-status: draft
+status: approved (conductor, 2026-12-23)
 created: 2026-12-23
 closed: null
 ---
