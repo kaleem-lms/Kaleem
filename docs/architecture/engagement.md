@@ -125,11 +125,13 @@ pair: `engagement.streak_lesson_completed` and `engagement.streak_lesson_cancell
 write through `get_or_create(session_id=...)`, so a second event for a lesson is a no-op.
 They read payloads as mappings (`starts_at` as an ISO string) and never import scheduling.
 
-**Not here yet:** a lesson later upheld as a teacher no-show must freeze its week instead of
-breaking it. That is `sched-teacher-no-show`'s handler change (`ISSUES.md`). Lessons from
-before this shipped are credited by running `replay_events` once for each streak handler
-after the first deploy (the log reaches back 90 days). Badges and any streak UI read
-`get_streak` and are other units.
+**Not here yet:** a `student_absent` lesson later upheld as a teacher no-show must freeze its
+week instead of breaking it. `sched-teacher-no-show` shipped the event
+`scheduling.teacher_absence_upheld`, but engagement does not subscribe to it, so that week can
+still break the streak (`ISSUES.md`, ADR-0081). Lessons from before this shipped are credited
+by running `replay_events` once for each streak handler after the first deploy (the log
+reaches back 90 days). [Badges](#badges-eng-badges) and the
+[progress UI](#progress-ui-eng-dashboard-ui) read `get_streak`.
 
 ## Course lessons and streak points (`eng-more-sources`)
 
@@ -178,8 +180,9 @@ only. There is no backfill for course lessons.
 
 ## Personal data
 
-Two hook pairs: `engagement.points` over `engagement.PointsEntry`, and `engagement.streaks`
-over `engagement.StreakLesson`.
+This section covers two hook pairs: `engagement.points` over `engagement.PointsEntry`, and
+`engagement.streaks` over `engagement.StreakLesson`. The leaderboard and the badges have their
+own, below.
 
 - **Export:** the total, the level number and each line as `{reason, amount, occurred_at}`.
   No ids.
@@ -254,8 +257,9 @@ erDiagram
 Export, as a student: each stint as `{status, alias, requested_at, consented_at, ended_at,
 ended_reason}`; as a parent: the consents given as `{alias, consented_at}`. No ids. Erase:
 deletes the person's own rows and nulls `consented_by` where they were the consenting parent.
-Retention is the account's lifetime. The privacy-notice and DPIA text is owed
-(`msg-privacy-docs`, `hg-counsel-review`); see `ISSUES.md`.
+Retention is the account's lifetime. The privacy-notice and DPIA text is drafted
+(`msg-privacy-docs`); counsel's review is owed (`hg-counsel-review`, `hg-msg-dpia`); see
+`ISSUES.md`.
 
 **Nothing else changed.** No events published or subscribed, no Celery task, no beat slot, no
 import contract. The migration (`0004_leaderboardmembership`) only adds a table, so the old
