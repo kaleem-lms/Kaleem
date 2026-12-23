@@ -737,7 +737,7 @@ jobs:
 
       - name: Install Playwright chromium
         working-directory: dashboard
-        run: pnpm exec playwright install --with-deps chromium
+        run: ../.github/scripts/install-chromium.sh
       - name: Run e2e
         working-directory: dashboard
         run: pnpm e2e --shard=${{ matrix.shard }}/3
@@ -845,6 +845,8 @@ jobs:
           .github/scripts/check-shipsh-services.sh infra/docker-compose.production.yml infra/scripts/ship.sh
           .github/scripts/test-check-traefik-static-config.sh
           .github/scripts/check-traefik-static-config.sh infra/docker-compose.production.yml
+          .github/scripts/test-check-client-address-chain.sh
+          .github/scripts/check-client-address-chain.sh infra/docker-compose.production.yml
           .github/scripts/test-deploy-outcome.sh
           .github/scripts/test-check-staging-host-key.sh
           .github/scripts/check-staging-host-key.sh
@@ -1210,7 +1212,7 @@ jobs:
       # The e2e suite runs against `astro preview` of the build above, so it must come
       # after it. No backend, database or secrets: the site is static.
       - name: Install Playwright chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: ../.github/scripts/install-chromium.sh
       - name: Run e2e
         run: pnpm e2e
       # A red e2e step with no artefact is a guessing game. The name differs from the
