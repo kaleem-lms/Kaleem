@@ -1,8 +1,8 @@
 ---
 name: cur-content-moderation
 phase: v1 (wave 4, content stream)
-modules: [content, curriculum (one route), dashboard resources + curriculum + staff]
-status: draft
+modules: [content, curriculum (one route), messaging (one alert), analytics (two counts), platform (one port), dashboard resources + curriculum + staff]
+status: approved
 created: 2026-12-23
 closed: null
 ---
@@ -17,6 +17,9 @@ Teachers share their own files and links with students (`cur-resources-library`,
 2. **Reports.** A student, or a linked parent, can report a resource they were given.
 3. **Takedown.** Staff review a reported resource, can remove it from everyone, and can restore
    it. The teacher is told why.
+
+**Approved by the owner on 2026-12-23**, as written with one addition: staff are alerted to new
+reports ("Staff alerts" below). It replaces the earlier "staff get no alert".
 
 Decisions applied: `dec-cur-copyright` option 1 (owner, 2026-12-22: the teacher keeps ownership),
 `dec-cur-ownership`, `dec-cur-parent-visibility`, `dec-admin-surface` (ADR-0057), ADR-0069 (staff
@@ -60,6 +63,18 @@ reads are logged), ADR-0023. The report and review patterns are `msg-moderation`
 10. **Restore** needs a staff-only reason. The resource returns to every student it was shared
     with. It also returns to lessons, unless the teacher changed that lesson's resources while it
     was removed; then they attach it again.
+
+**Staff alerts** (owner's addition, 2026-12-23), for resource reports and for chat reports
+(`msg-moderation` had neither):
+
+11. Each new report sends every active staff user one alert, in the app and by email, through
+    `notifications.services.notify`, as the 72-hour unmatched-request alert does. It says only
+    that a report was made ("A resource was reported", "A chat was reported") and links to the
+    staff page of that report. No name, title, reason or note. A repeat of an open report sends
+    nothing. Staff may switch it off like their other alerts. It is written with the report and
+    emailed after the commit, so a failed send never blocks the family's report.
+12. The staff Home section shows the number of open resource reports and the number of open chat
+    reports beside its other numbers, each linking to its list.
 
 **Errors.** 404 for a resource the caller does not hold, exactly as for an unknown id; 400 for a
 bad reason, a long note or an unknown wording version; 409 when a report is already resolved; 429
@@ -163,6 +178,11 @@ Under `/api/v1/`, session auth and CSRF. Authorisation runs before validation.
 - **Notices.** `content.resource_removed` (in app and email, cannot be switched off) and
   `content.resource_restored` (can be).
 - **Task.** `content.purge_moderation_records`, idempotent and batched.
+- **Staff alert kinds.** `content.resource_reported` (link `/staff/resource-reports/<id>`, one
+  per report id) and `messaging.chat_reported` (link `/staff/reports/<id>`, one per report id).
+  No parameters, so neither can carry personal data.
+- **`GET analytics/staff/overview/`** gains `open_resource_reports` and `open_message_reports`.
+  Still counts only, so it stays on the staff-read allowlist and writes no `StaffRead` row.
 
 **Expand/contract.** Everything is additive. Two things follow one release later, in one small
 backend PR, per the blue-green rule: the task's beat entry, and `rights_version` becoming
@@ -179,6 +199,8 @@ accepts a set of known versions, so a later wording change deploys the same way.
   `staff/resource-reports/{-$reportId}.tsx` under the existing staff guard, and a card on
   `StaffHomePage`. Staff queries never refetch on their own, because each read is logged.
 - States: loading, empty ("No open reports"), error with retry, not available, resolved.
+- The staff Home panel gains the two report numbers, linking to `/staff/resource-reports` and
+  `/staff/reports`.
 - Copy: family and teacher text in `resources` (also loaded by `/curriculum`), staff text in a new
   lazy `staffResources` catalogue, English and Arabic. No nav change.
 - Tokens only, logical properties, WCAG 2.2 AA, 44 px targets, reflow at 320 px.
@@ -187,8 +209,10 @@ accepts a set of known versions, so a later wording change deploys the same way.
 
 `content` owns the tables, services, staff routes and notices. It calls `identity.services`,
 `notifications.services` and `platform`, all existing edges. `curriculum` checks that the student
-holds the lesson, then calls `content.services`, also an existing edge. No import-linter change,
-no event, no ADR.
+holds the lesson, then calls `content.services`, also an existing edge. `analytics` has no edge to
+`content` or `messaging`, and none is added: each registers its open-report count with
+`kaleem.platform.staff_queues` from its `AppConfig.ready()`, and `analytics` reads the number from
+there (the pattern of `platform.teaching`). No import-linter change, no event, no ADR.
 
 ## Legal drafts
 
@@ -208,7 +232,8 @@ in the index, at the next free numbers:
 
 - Chat files (`msg-moderation`), profile photos, teacher applications, and lesson text.
 - A staff list of all resources, or a screen for a complaint from someone outside kaleem.
-- Alerting staff to a new report; telling a family the outcome or that a resource was removed.
+- Telling a family the outcome or that a resource was removed. Any other change to
+  `msg-moderation` than the alert and its count.
 - An in-app appeal, limits on a teacher's uploads, automated scanning.
 - Terms acceptance for the whole service (`rch-legal-terms-acceptance`); the general purge of
   uploads (`cur-content-retention`).
@@ -222,10 +247,14 @@ Takedown: hidden from every read listed above, and from lessons; restored; the t
 row; one notice each; concurrent resolve is a 409; delete while reported holds the file, resolve
 then deletes it. Staff: 403s, each `GET`'s audit row and subjects, a failed audit write returns no
 data. Hooks contract, erase refusal and blanking, retention boundaries, Arabic catalogue.
+Staff alerts, for both kinds of report: one per new report to each active staff user and nobody
+else; none for a repeat or a refused report; no name, title, reason or note in the feed row or the
+email; nothing on rollback; a send that raises still leaves the report filed. Counts: each follows
+open reports only, the overview answers them to staff alone, and no `StaffRead` row is written.
 
 **Dashboard.** The gate on the picker, the wording pinned to its version, the report dialog and
-its errors, the removed row, both staff pages and their dialogs, no refetch on focus, locale
-parity, axe and RTL renders.
+its errors, the removed row, both staff pages and their dialogs, no refetch on focus, the two new
+Home tiles and their links, locale parity, axe and RTL renders.
 
 **e2e** (`e2e/resource-moderation.spec.ts`, serial, budget 45 s; `teacher`, `booked`, `guardian`,
 `staff`; no new account):
@@ -233,7 +262,7 @@ parity, axe and RTL renders.
 1. The picker is off until the box is ticked; an uploaded worksheet is assigned to the student.
 2. The parent reports it and still sees "Reported" after a reload. The parent's session gets 403
    from the staff endpoints.
-3. Staff open the report, fetch the file, and remove the resource. The review page is axe-clean in
+3. Staff see the open-report number on Home, follow it, open the report, fetch the file, and remove the resource. The review page is axe-clean in
    Arabic at 320 px in both themes.
 4. **The student no longer sees it after a reload**, and its download address is refused. The
    teacher sees the reason and message after a reload, and the notice in the bell.
@@ -241,19 +270,21 @@ parity, axe and RTL renders.
 
 `/staff/resource-reports` joins the Arabic, axe and reflow sweeps; the review route goes in
 `NOT_SWEPT`, covered by flow 3. Four existing specs that upload a file tick the box first.
-**Not covered by e2e:** the audit rows, the emails, the purge, reporting from a lesson (backend
+`home-staff.spec.ts` checks the two new numbers against the endpoint.
+**Not covered by e2e:** the audit rows, the emails (the staff alerts included), the purge, reporting from a lesson (backend
 and vitest), and the real bucket.
 
 ## Open questions
 
-For the owner (`dec-spec-approval`: children's data, legal text, new product behaviour). The flows
+All answered on 2026-12-23: approved as written, with the staff alerts added. They were for the owner (`dec-spec-approval`: children's data, legal text, new product behaviour). The flows
 above are written to these recommendations.
 
 1. **Wording and scope.** The draft above; asked for files, not links; one tick per visit; not
    asked again for files already uploaded.
 2. **Who may report:** the student, children included, and a linked parent, with the five reasons.
 3. **Who is told.** The teacher only when something is removed, and never that a family reported
-   it. The family sees "Reported" or "Closed", not the outcome. Staff check the queue; no alert.
+   it. The family sees "Reported" or "Closed", not the outcome. Staff are alerted and see the
+   number on Home (the owner's addition, replacing "staff check the queue; no alert").
 4. **The removal notice cannot be switched off.** This adds one kind to `D-ntf-mandatory-kinds`.
 5. **Staff access:** a teacher's file opens to staff only while it is reported or removed, and
    every view is logged.

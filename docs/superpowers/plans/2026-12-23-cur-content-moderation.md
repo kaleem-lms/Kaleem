@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-23-cur-content-moderation-design.md
-status: draft
+status: approved
 ---
 
 Size M. Repos: backend, dashboard, meta (docs). Worktrees per runbook section 1:
@@ -67,7 +67,20 @@ Each step: write the test, see it red, write the code, see it green. Focused run
 10. [ ] **Arabic catalogues** (`content/locale/ar`, and curriculum's if a string is added), then
     the full backend gate.
 
+10a. [ ] **Staff alerts** (owner's addition). `tests/test_moderation_notices.py` and
+    `messaging/tests/test_report_alerts.py`: one alert per new report to every active staff user,
+    in app and email, none for a repeat or a refused report, nothing but the fixed title and the
+    link in the row and the email, nothing on rollback, and a raising email dispatch still answers
+    201. `content/notices.py`, `messaging/notices.py`; the call sits in the report's transaction.
+10b. [ ] **Open-report counts.** `platform/tests/test_staff_queues.py`,
+    `analytics/tests/test_admin_overview.py` and `test_staff_overview_api.py`:
+    `open_resource_reports` and `open_message_reports` count open reports only; staff only; no
+    `StaffRead` row. `platform/staff_queues.py`, registered from the two `AppConfig.ready()`.
+
 ### Dashboard
+
+10c. [ ] **Home tiles.** `StaffOverviewPanel.test.tsx`, `api.test.ts`: the two numbers and their
+    links, en and ar. `home-staff.spec.ts` gains the two keys.
 
 11. [ ] **Rights box.** `RightsConfirm.test.tsx`, `ResourceUpload.test.tsx`: the picker is
     disabled until ticked, the upload body carries `rights_version`, unticking disables again. A
@@ -97,7 +110,8 @@ Each step: write the test, see it red, write the code, see it green. Focused run
     slot, with its line in `tests/test_beat_schedule_followups.py`; and `rights_version` required
     (400 when missing).
 
-**Mutation checks** (revert, see red, restore): the holder check on both report routes; the
+**Mutation checks** (revert, see red, restore): the two staff-alert calls; the open-only filter of
+each count; the holder check on both report routes; the
 removed filter in `get_resources` and in `student_resource_download_url` (e2e flow 4 must go red
 with the list filter off); the row lock in delete; each `staff_reads.record` call; the erase
 refusal; the picker's `disabled`.
