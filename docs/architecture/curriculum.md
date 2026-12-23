@@ -284,9 +284,11 @@ Teacher applications (the form's own endpoints and the staff screens call these)
 | `approve_application(id, *, staff_user_id)` / `reject_application(...)` / `erase_application(id, *, actor_id)` | Staff decisions |
 | `purge_expired_applications(*, now=None)` | The retention purge |
 
-`subject_display_name` is how a subject name reaches a client in Arabic. Services keep returning the
-stored name (scheduling hands one to the video provider); the serializers of curriculum and of
-scheduling (`SubjectNameField`) translate at the edge. The three seeded names are marked with
+`subject_display_name` is how a subject name reaches a client in Arabic. The services that build
+course answers (`list_courses`, the course tree and `get_student_curriculum`) return the
+translated name, so course reads and writes answer in the request's language. Elsewhere the
+stored name is kept (scheduling hands one to the video provider) and the serializers of
+curriculum and of scheduling (`SubjectNameField`) translate at the edge. The three seeded names are marked with
 `pgettext_lazy` in `services.py` so `makemessages` finds them; a subject an admin adds shows its
 stored name until a catalog entry ships (ADR-0058).
 

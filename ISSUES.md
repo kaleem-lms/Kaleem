@@ -187,7 +187,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
 - **The leaderboard is in the legal drafts; counsel has not reviewed it.** `msg-privacy-docs` added the DPIA assessment and the notice text; index question 17 asks about consent. Before real users (`hg-counsel-review`, `hg-msg-dpia`).
 
-- **Not every staff page that shows personal data writes a `StaffRead` row** (ADR-0069 asks for one per read). Two staff areas are not covered yet, and the Django admin logs changes, not reads. The privacy notice cannot say that every staff read is logged until they are. Found 2026-12-22 by lb-gdpr-governance-docs.
+- **The Django admin logs changes, not reads**, so it writes no `StaffRead` row (ADR-0057 keeps it break-glass only). The staff API is covered and checked in CI (`plat-staff-read-coverage`). The privacy notice cannot say that every staff read is logged without saying this. Found 2026-12-22 by lb-gdpr-governance-docs.
+- **The staff payout-run and absence-report screens refetch on window focus.** `usePayoutRuns`, `usePayoutRun` (`features/billing/payouts/queries.ts`) and `useStaffAbsenceReports` (`features/absence/queries.ts`) keep React Query's default, and each refetch is a real read with its own `StaffRead` row, so one visit can write several. Set `refetchOnWindowFocus: false`, as the other staff queries do. Found 2026-12-22 by plat-staff-read-coverage.
 
 ## Blocks a phase close
 
@@ -1251,7 +1252,6 @@ proves; all are robustness of an unattended job.
   It is the owner-approved copy, written for the student. A teacher or parent reads it as about
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
 
-- **The course subject stays in English on the teacher's Arabic course pages.** `GET curriculum/courses/` and `courses/<id>/` answer `Accept-Language: ar` with the English subject name, while `curriculum/subjects/` translates it. Found 2026-12-22 by cur-phase-exit-walk; it was there before.
 
 ## Known-good gotchas (not bugs — read before panicking)
 
