@@ -295,7 +295,9 @@ exempted from the two mirrors because they build users and lessons directly. No 
   optional comment with its counter and "Only kaleem staff read comments."; it warns when a
   save replaces someone else's rating. The dialog is owned by the list, not the row, so a
   409 (the window closed while it was open) keeps its sentence on screen after the list
-  refetches and the row leaves. `RatingSummaryCard` shows a teacher's average, or, below
+  refetches and the row leaves. On close, focus goes to the button that opened the dialog,
+  else to the list's heading, else (the last row left, so the section is gone) to the page's
+  heading, which `ReportsSection` hands in as `fallbackFocus`. `RatingSummaryCard` shows a teacher's average, or, below
   three students, one sentence and no number.
 
 **Staff oversight** (asm-admin-oversight) lives in `dashboard/src/features/admin/assessment/`

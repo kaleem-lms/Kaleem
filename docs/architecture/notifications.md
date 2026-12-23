@@ -211,7 +211,22 @@ opens has the child picker. Withdrawing sends nothing.
 | `content.resource_assigned` | the student | in-app, email | `/resources` | `resource-assignment:{lowest new id}` |
 | `content.child_resource_assigned` | each linked parent | email | `/resources` | `resource-assignment:{lowest new id}` |
 
-All four are switchable and take no params. The new rows are read under the lock (the ids of
+All four are switchable and take no params.
+
+**Moderation** (`cur-content-moderation`). Spec `2026-12-23-cur-content-moderation-design.md`.
+The removal notice is mandatory, the one addition to `D-ntf-mandatory-kinds`. No kind takes a
+param, so none can carry a name, a title or a reason.
+
+| Kind | Sent by | Recipient | Mandatory | Link | Dedupe key |
+| --- | --- | --- | --- | --- | --- |
+| `content.resource_removed` | `moderation.staff_resolve` | the teacher | **yes** | `/resources` | `resource-takedown:{id}` |
+| `content.resource_restored` | `moderation.staff_restore` | the teacher | no | `/resources` | `resource-takedown:{id}` |
+| `content.resource_reported` | filing a resource report | every active staff user | no | `/staff/resource-reports/{id}` | `resource-report:{id}` |
+| `messaging.chat_reported` | `messaging.services.report` | every active staff user | no | `/staff/reports/{id}` | `message-report:{id}` |
+
+Both staff alerts are in-app and email, one per new report (a repeat of an open report sends
+nothing), written in the report's transaction and emailed after the commit, so a send that
+fails never loses or refuses the report. The new rows are read under the lock (the ids of
 the target pairs before the insert, then the target rows not in that set), because
 `bulk_create(ignore_conflicts=True)` returns no ids. The key is the lowest new id because that
 row belongs to exactly one call, so a repeat of a call finds nothing new and writes nothing,

@@ -31,6 +31,7 @@ Decision: `docs/adr/0063-domain-event-bus.md`.
 | Staging pool | `staging_pool.py`, `management/commands/seed_staging_pool.py` | the pool address scheme, the staging check and the seed orchestrator; below |
 | Personal-data registry | `personal_data.py`, `personal_data_contract.py` | below |
 | Teaching-link port | `teaching.py` | below |
+| Staff-queue count port | `staff_queues.py` | below |
 | Domain event bus | `events.py`, `models.py`, `tasks.py`, `event_probe.py`, `events_personal_data.py`, `management/commands/replay_events.py`, `event_bus_probe.py` | below |
 | Staff-read audit log | `staff_reads.py`, `staff_reads_personal_data.py`, `models.py` (`StaffRead`), `tasks.py` (`purge_expired_staff_reads`) | below |
 
@@ -131,9 +132,22 @@ staff_reads.record(request.user.pk, "identity.staff_family_viewed", [parent_id, 
   Erase deletes every row that names the person as subject or as actor.
 - **Who reads it:** nobody in the app. There is no endpoint; the owner reads it through the
   Django shell on request.
-- **Writers so far:** `identity.staff_family_search`, `identity.staff_family_viewed`,
-  `billing.staff_family_billing_viewed`. Later staff units add an action name and a test, not
-  a table.
+- **The rule (ADR-0069 section 2):** every staff `GET` whose body holds a person's data
+  writes one row, after the data is loaded and before the response is built. A staff write
+  that answers with the same body as such a `GET` records the same read, so a failed audit
+  write undoes the write too. The row names everyone whose data the body holds, once; a staff
+  member who appears only as who did something is not named; a list of totals names the
+  people behind them; a body about nobody, and a 400, 403 or 404, write nothing. A new staff
+  unit adds an action name and a test, not a table.
+- **CI checks it:** `backend/tests/test_staff_reads_cover_every_staff_get.py` walks the
+  resolved URLconf. A staff `GET` is a DRF view that answers `GET` and either lists `IsStaff`
+  or is mounted under a `staff/` path segment. It passes when its handler, or a helper in the
+  same class or module, calls `staff_reads.record`; anything the test cannot follow counts as
+  not recorded. It reads code, so it proves the call is there, not that it names the right
+  people (each route's tests do), and it covers `GET` only.
+- **Allowlist** (in that test, each with its reason): `analytics.StaffOverviewView` (counts
+  only) and `curriculum.StaffQuestionsView` (the application form's questions). Only a route
+  that returns nobody's data belongs there; a stale entry fails the test.
 
 **Subjects with no account (amendment 2026-12-06).** `StaffRead` also holds `subject_refs`, an
 array of `"<app_label>.<model>:<id>"` strings (a GIN index), for a read that names someone who
@@ -327,6 +341,15 @@ Decision: `docs/adr/0049-teaching-link-port-and-content-curriculum-edges.md`.
 Parents are not part of it (`identity.services.is_parent_of`). import-linter cannot see this
 runtime dependency, so `scheduling/tests/test_read_api.py` proves the real registration
 against the database. No caller exists yet.
+
+## The staff-queue count port
+
+`kaleem/platform/staff_queues.py` answers "how many of these wait for staff?" for `analytics`,
+which has no import edge to some of the modules that hold a queue (ADR-0070). A module calls
+`staff_queues.register(name, count)` from `AppConfig.ready()`; `count(name)` calls it. A count
+is one number that names nobody. An unregistered name raises, never answers 0. Registered:
+`resource_reports` (`content`) and `message_reports` (`messaging`), both open reports only
+(`cur-content-moderation`).
 
 ## The personal-data registry
 

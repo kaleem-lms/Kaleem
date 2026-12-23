@@ -184,6 +184,7 @@ variable with its production value in a `# production:` comment beside it.
 | `DJANGO_FRONTEND_URL` | `django-*` | as above (it was already required) |
 | `ACME_EMAIL` | `traefik` | `${ACME_EMAIL:?}` fails compose resolution **before any container changes**. Changing it makes Traefik register a new ACME account; certificates are kept |
 | `API_DOMAIN` | `django-*` router and the `dashboard` container (`KALEEM_API_URL=https://${API_DOMAIN}/api/v1/`) | compose resolution fails |
+| `UPLOADS_ORIGIN` (optional) | the `dashboard` container (`KALEEM_UPLOADS_ORIGIN`), added to the policy's `img-src` | nothing fails; photos stored in the uploads bucket do not draw once the policy is enforced. The value is the bucket's origin, `https://<bucket>.s3.<region>.amazonaws.com`, with no path, trailing slash or wildcard; a malformed one stops the `dashboard` container at start. Set it in the same edit as the four `DJANGO_UPLOADS_*` values, with no lesson in progress: an edit to `.env.production` also recreates `signaling` |
 
 `DJANGO_CACHE_URL` is **not** an `.env.production` variable. The compose file sets it
 (`redis://redis-cache:6379/0`, the `redis-cache` service of that environment's own compose

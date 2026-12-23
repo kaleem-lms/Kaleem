@@ -132,5 +132,4 @@ describe the control only (`rch-d-security-disclosure`).
 - Every step by its own tests, then both full gates and `gitleaks-range.sh`.
 - **Staging (conductor, after deploy):** with a unique address that has no account, eleven wrong
   sign-ins: the form shows the wait in English and in Arabic at 320px in both themes, and
-  `Retry-After` is on the response. A pool account signs in normally from the same browser. Confirm
-  the address limits report "not configured".
+  `Retry-After` is on the response. A pool account signs in normally from the same browser.

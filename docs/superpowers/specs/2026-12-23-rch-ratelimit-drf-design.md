@@ -114,9 +114,8 @@ No new route. All in the identity feature:
 ## Deploy
 
 Nothing for an operator to do at landing; no infra change. Both colours work through the blue-green
-window: the old bundle shows the API's own text for a 429, and the old colour does not count.
-Turning on the address limits is a deferred runbook step: set the trusted-proxy list, pass its live
-probe, then set the variable; unset in the reverse order.
+window: the old bundle shows the API's own text for a 429. The order for the address limits is in
+the runbook: the trusted-proxy list, its live probe, then the variable; unset in the reverse order.
 
 ## Module boundaries
 

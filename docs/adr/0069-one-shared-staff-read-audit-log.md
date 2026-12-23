@@ -88,6 +88,13 @@ The follow-up release has landed (meta #366): `platform-purge-staff-reads` is in
 `CELERY_BEAT_SCHEDULE` at 04:23 UTC daily, so the purge in decision 4 now runs. The decision
 itself is unchanged.
 
+## Note 2026-12-22: CI checks the rule
+
+The rule that every staff endpoint returning a person's data records the read is now checked
+in CI (`plat-staff-read-coverage`): a backend test walks the URL patterns and fails on a staff
+`GET` that writes no row and is not on a short allowlist of routes that return nobody's data.
+The decision itself is unchanged.
+
 ## Amendment 2026-12-06: reads of people with no account
 
 `adm-teacher-application` has staff read an applicant's CV, answers and email before any user

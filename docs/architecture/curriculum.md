@@ -151,6 +151,14 @@ list and download a file or open a link. Spec:
   20 resources."). Attaching one already on the lesson is a no-op. A resource that is not
   the teacher's and one that does not exist are the same 404 "Resource not found.". A
   reorder whose ids are not exactly the lesson's current set is a 409 and writes nothing.
+- **Removed by staff** (`cur-content-moderation`). `get_resources` leaves a removed resource
+  out, so it leaves the student's lessons and the teacher's tree and cannot be attached, and it
+  returns on restore unless the teacher changed that lesson's resources meanwhile (the dead
+  link is pruned on that write).
+- **Reporting from a lesson.** `report_lesson_resource(...)` and `POST
+  students/<user id>/lessons/<lesson id>/resources/<resource id>/reports/` check the student
+  holds the lesson (the same check as the download), then call
+  `content.services.report_resource`. See `content.md`.
 - **Deleting a resource** removes it from every lesson at once, with no in-use refusal and
   no copy kept. `content` cannot see curriculum's links (ADR-0049), so a link whose resource
   no longer resolves is left out of every read and pruned, with the rest renumbered, on the
@@ -284,9 +292,11 @@ Teacher applications (the form's own endpoints and the staff screens call these)
 | `approve_application(id, *, staff_user_id)` / `reject_application(...)` / `erase_application(id, *, actor_id)` | Staff decisions |
 | `purge_expired_applications(*, now=None)` | The retention purge |
 
-`subject_display_name` is how a subject name reaches a client in Arabic. Services keep returning the
-stored name (scheduling hands one to the video provider); the serializers of curriculum and of
-scheduling (`SubjectNameField`) translate at the edge. The three seeded names are marked with
+`subject_display_name` is how a subject name reaches a client in Arabic. The services that build
+course answers (`list_courses`, the course tree and `get_student_curriculum`) return the
+translated name, so course reads and writes answer in the request's language. Elsewhere the
+stored name is kept (scheduling hands one to the video provider) and the serializers of
+curriculum and of scheduling (`SubjectNameField`) translate at the edge. The three seeded names are marked with
 `pgettext_lazy` in `services.py` so `makemessages` finds them; a subject an admin adds shows its
 stored name until a catalog entry ships (ADR-0058).
 

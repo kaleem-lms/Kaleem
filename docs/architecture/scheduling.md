@@ -703,6 +703,12 @@ Rejecting changes only the report row and tells the family. A second decision is
 `absence_rejected` to the student and linked parents; `absence_recorded` to the teacher, **only
 when upheld** (the teacher is never told a report opened). Dedupe key `absence-report:<id>:<step>`.
 
+**Staff reads are audited** (ADR-0069). The staff queue, under either filter, and the decide
+route, which answers with one item of it, write `scheduling.staff_absence_reports_listed`,
+naming the students and teachers in the body (not the reporter, whom the body shows only as a
+role). An empty queue writes no row; a failed audit write is a 500 and the decision is rolled
+back.
+
 **Reads** (the caller authorises): `sessions_to_report`, `absence_reports_for` (the family's, with
 no reporter), `staff_absence_reports(decided=...)` and `get_staff_absence_report` (with the
 reporter's role, what the teacher recorded, whether a room was ever opened, and the pay state).
