@@ -324,6 +324,7 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **Closing the rating dialog can still lose keyboard focus in one case.** A save is refused because the window closed, the person closes the dialog before the list has re-read, and the re-read then removes the last row with the focused button. Found 2026-12-23 by content-csp-upload-origin.
 - **Dashboard Arabic for a taken-back session reads as "not updated (refunded)" (found 2026-12-22, pay-statement-pdf).** `payouts.json` (`ar`) says غير محدثة (مستردّة) in two places; the statement PDF says فائتة (مستردّة). Correct them at `hg-arabic-review`.
 - **The statement PDF prints empty boxes for names in scripts its fonts lack (pay-statement-pdf, 2026-12-22).** The bundled IBM Plex Sans Arabic covers Latin and Arabic. A name in, for example, Chinese characters shows as boxes. Fonts for every script are large, so the limit was accepted with the spec.
 - **A gettext message without a context can be answered by another installed app's catalogue (found 2026-12-22, pay-statement-pdf).** "Sessions" printed the Arabic of `django.contrib.sessions`. The statement strings use the context `statement`; other short msgids elsewhere in the backend may collide the same way.
