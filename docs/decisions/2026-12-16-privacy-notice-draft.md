@@ -98,6 +98,9 @@ kaleem. [D:dec-cookies] [P:"we do not sell it" is for the owner to confirm befor
   own download gives its stars and date, without the comment. [C:backend/kaleem/assessment/personal_data.py]
   [note: counsel question 10 asks whether this is enough.]
 - **Points, level, streak and badges** are seen by the student and a linked parent. [C:backend/kaleem/engagement/api/views.py]
+- **When a teacher stops teaching a student**, the student and a linked parent keep the lessons
+  and resources given until then, as they were that day, and can read that teacher's group chats
+  up to then. [A:ADR-0083] [C:backend/kaleem/curriculum/services.py] [C:backend/kaleem/content/services.py]
 - **Messages** are read by the people in the chat. A teacher can chat with a student they
   teach or with that student's parent, and can make a group of students they teach. In a group,
   members see each other's full names and everything written there, including what was written

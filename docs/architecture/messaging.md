@@ -42,7 +42,9 @@ report review.
   "nothing read"; it only moves forward), `left_at`. Two rows are written with each direct
   chat; a group has the teacher's row and one per student. Unique on `(chat, user)`. A parent
   who reads a child's chat has no row and no pointer. `left_at` ends a group seat (a removed
-  student): the row stays so membership over time is visible, and re-adding clears it.
+  student): the row stays so membership over time is visible, and re-adding clears it (and
+  starts `created_at` again). A seat that ended with the teaching also holds
+  `reads_up_to_message_id` (ADR-0083).
 - **Message**: `chat`, `author`, `body` (database check: at most 4,000 characters),
   `created_at`, `erased_at`. Never edited. Index `(chat, -id)` serves both history and polling.
 
@@ -146,6 +148,12 @@ Q0 to Q3 (2026-11-22):
   reads nothing.
 - A **removed member** (`left_at` set) loses the group entirely, history included; their past
   messages stay in the thread under their name.
+- A seat that **ended because the teaching did** (ADR-0083) is not a removal. The former member,
+  and a linked parent while they are under 18, read up to the last message sent by then, on
+  every path (history, polling, attachment, report), and never post. The list marks the chat
+  `former`, shows the people who were in it then and the time of the last message they can read,
+  and gives no unread count. `end_group_seats` does it from the teaching port; `add_member`
+  restores the whole group. A parent with another child still in the group reads it whole.
 
 ## API surface
 

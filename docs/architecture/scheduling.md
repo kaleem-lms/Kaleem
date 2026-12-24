@@ -395,6 +395,11 @@ means the second loses with a 409.
 A lesson that has already started is left alone: its teacher closes it out as usual inside the
 window and is paid for it, because `_close_out` does not look at the assignment's status.
 
+**The end of teaching** (ADR-0083). When the ended assignment was the pair's last active one,
+`_end_locked` calls `platform.teaching.link_ended` in the same transaction; erasing either
+account does the same for each active pair. Ending a weekly time does not. For pairs that ended
+before that shipped, `manage.py freeze_ended_teaching` calls it once (idempotent, counts only).
+
 **`change_teacher`** ends the assignment, then creates a new `active` one for the same
 student, subject and `source_request`, with no weekly time. The new teacher must pass
 `is_eligible` (subject, gender preference, shared availability), re-checked under the lock with
@@ -428,7 +433,7 @@ Erasure still ends assignments by its own path, not through `end_assignment` (`I
 source request, status, `ended_at` and `ended_by` read-only, and `RecurringSlotAdmin` makes
 assignment, teacher, status and `ended_at` read-only, so the hand edit that stranded a slot is
 no longer possible. The add form stays editable: it is staff's manual-match path until
-`adm-manual-match`.
+`adm-manual-match`. An assignment cannot be deleted there (ADR-0083).
 
 ## Booking and quota
 

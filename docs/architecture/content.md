@@ -348,8 +348,31 @@ same 404.
 | `list_student_resources(student_id)` | `AssignedResourceInfo` list, newest assignment first, with the teacher's name. Two queries however many rows. |
 | `student_resource_download_url(student_id, id)` | The signed URL of a held file. A resource the student does not hold, and a link, are the same 404. |
 
-A teacher's edit shows through (no snapshot). Deleting a resource, or erasing its owner, removes
-every student's row through the `CASCADE`; a teacher change does not.
+While the teaching lasts, a teacher's edit shows through (no snapshot). Deleting a resource, or
+erasing its owner, removes every student's row through the `CASCADE`; a teacher change turns it
+into a copy (below).
+
+### Kept copies (ADR-0083)
+
+When the teaching ends, `freeze_assigned_resources` (the teaching port) turns each of the
+pair's rows into a **KeptResource**: `resource` (PROTECT; kind and file never change),
+`student`, the title, description, category and address as they were, `assigned_at`, `kept_at`.
+A row with `assigned_at` is in the student's library, at most one per student and resource; a
+row without it is held only through a kept lesson.
+
+- **A deleted resource outlives the delete while a copy exists**, hidden, its file on the
+  teacher's held allowance. `destroy_if_unkept` destroys it only with no open report and no copy,
+  and is the one rule used by delete, `staff_resolve` and wherever a copy is dropped.
+- **Takedown** covers copies: every read, download and report of one goes through
+  `reports.visible_copies`. Staff can remove, and restore, a deleted resource while a copy
+  exists; its teacher is not told in that case. The staff report detail says `resource.kept`.
+- **Given again**, the direct copy is replaced by the live row.
+- For curriculum, which has decided the viewer: `keep_resources`, `get_kept_resources`,
+  `kept_resource_download_url`, `report_kept_resource`, `release_kept_resources`.
+- **Personal data (`content.kept_resources`, erase order 700).** Export: what the person keeps
+  (title, kind, dates), and for a teacher the copies of their material (words, address, file
+  name), never who keeps them. Erase: a student's copies, then any deleted resource only they
+  were keeping; a teacher's erasure removes every copy of their material.
 
 Routes, all under `/api/v1/content/`:
 

@@ -3,6 +3,7 @@ number: 0049
 title: Content and curriculum edges, and the teaching link as a platform port
 status: proposed
 date: 2026-10-18
+amended_by: ADR-0083 (the port also announces the end of teaching)
 ---
 
 ## Context

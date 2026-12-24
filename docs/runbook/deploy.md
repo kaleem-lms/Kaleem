@@ -29,6 +29,12 @@ export DEPLOY_SHA=<git-sha-short>
 bash scripts/ship.sh $DEPLOY_SHA
 ```
 
+## One-off commands after a release
+
+| Release | Command | What to expect |
+| --- | --- | --- |
+| `cur-ended-teacher-freeze` (ADR-0083) | `python manage.py freeze_ended_teaching`, in the running backend container, once the new colour serves; then run it again | The first run prints how many ended teaching links it checked and what it froze; the second reports zero frozen. It prints counts only. It also covers a link the previous colour ended during the switch |
+
 ## Rollback
 
 The host keeps the images of the last `KEEP_DEPLOYS` (default 5) deploys, and `ship.sh` records
