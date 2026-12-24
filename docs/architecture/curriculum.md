@@ -1,10 +1,11 @@
 # curriculum — architecture
 
-What kaleem teaches, and who teaches or wants to study it. Two halves: a `Subject`
+What kaleem teaches, and who teaches or wants to study it. Its core is two halves: a `Subject`
 catalogue with the teacher and student links to it (`curriculum` exists this early because
 Phase C's matcher needs subject as an input), and the course builder, where a teacher makes
 a `Course` of ordered `Unit`s and `Lesson`s, and gives lessons to the students they teach
-(`LessonAssignment`).
+(`LessonAssignment`). The public teacher application and its staff review live here too
+(below).
 
 Specs: `docs/superpowers/specs/2026-09-04-phase-c0-matching-inputs-design.md` (subjects,
 ADR-0031, shipped Phase C0) · `docs/superpowers/specs/2026-10-18-cur-course-structure-design.md`
@@ -80,8 +81,10 @@ erDiagram
   `assigned_by`. **Withdrawal is a hard delete**; assigning again later makes a new row. Many
   rows over time, never a `OneToOneField` (rule #7).
 - **What removes a row.** The teacher withdrawing it; deleting the lesson, its unit or its
-  course (the cascade, so a deleted course disappears from every student who held it); erasing
-  the student; erasing the teacher (their courses go, and the cascade takes the assignments).
+  course (the cascade, so a deleted course disappears from every student who holds it live);
+  the teaching ending, which turns the row into a kept lesson (ADR-0086, "Kept lessons"
+  below); erasing the student; erasing the teacher (their courses go, and the cascade takes the
+  assignments).
   A lesson added to a unit later is **not** assigned automatically.
 - **A student keeps their lessons after a teacher change** (dec-cur-ownership, option 1), as
   they were when the teaching ended (ADR-0086, "Kept lessons" below).
@@ -111,15 +114,18 @@ erDiagram
 ADR-0023 for assignments: the table holds which lessons a student holds and since when,
 linked to the student's user id (for a child account, children's data), plus whether and
 when the student marked each one done. It is what the student studies and tracks. Kept until
-the teacher withdraws it, the
-lesson, unit or course is deleted, or the student's account is erased. Seen by the student,
-their linked parents (read-only) and the owning teacher while they teach that student, who
-sees only progress, never a way to change it; not in the Django admin (dec-admin-surface).
+the teacher withdraws it, the lesson, unit or course is deleted, the student's account is
+erased, or the teaching ends, when it becomes a kept lesson that carries the date assigned and
+the date done (ADR-0086). Seen by the student, their linked parents (read-only) and the owning
+teacher while they teach that student, who sees only progress, never a way to change it; not in
+the Django admin (dec-admin-surface).
 
-ADR-0023: the tables hold text a teacher writes (titles, descriptions, lesson bodies),
-linked to the teacher's user id; nothing about students. Kept until the teacher deletes it
-or the account is erased. Seen by the owning teacher only, through the API; not registered
-in the Django admin.
+ADR-0023: the course, unit and lesson tables hold text a teacher writes (titles,
+descriptions, lesson bodies), linked to the teacher's user id; nothing about students. Kept
+until the teacher deletes it or the account is erased (a student's kept copy, ADR-0086,
+outlives a delete). Edited by the owning teacher only; the words of an assigned lesson and of
+its course and unit are also read by the student who holds it and that student's parents. All
+of it is through the API; none of these three tables is in the Django admin.
 
 ### Lesson resources (cur-lesson-resources)
 
@@ -160,14 +166,14 @@ list and download a file or open a link. Spec:
   students/<user id>/lessons/<lesson id>/resources/<resource id>/reports/` check the student
   holds the lesson (the same check as the download), then call
   `content.services.report_resource`. See `content.md`.
-- **Deleting a resource** removes it from every lesson at once, with no in-use refusal and
-  no copy kept. `content` cannot see curriculum's links (ADR-0049), so a link whose resource
+- **Deleting a resource** removes it from every live lesson at once, with no in-use refusal,
+  and the delete makes no copy (a copy made when a teaching ended stays, ADR-0086). `content` cannot see curriculum's links (ADR-0049), so a link whose resource
   no longer resolves is left out of every read and pruned, with the rest renumbered, on the
   lesson's next resource write. Dead rows can sit until then; they are invisible and
   bounded by the per-lesson limit. Deleting a lesson, unit or course drops its links; the
   resources stay in the library. Withdrawing the lesson from a student takes its resources
-  with it. After a teacher change the student keeps the lesson, so its resources, for as
-  long as the teacher keeps both.
+  with it. When the teaching ends, the lesson and its resources become kept copies
+  (ADR-0086, "Kept lessons" below), which the teacher's later edits and deletes do not reach.
 - **Download.** `GET students/<user id>/lessons/<lesson id>/resources/<resource id>/download/`
   is for that student or a linked parent (the view); the service then checks that the
   student holds the lesson and that the link exists, and returns
@@ -342,10 +348,11 @@ a course nobody owns and a course somebody else owns are the same `NotFoundError
 | `withdraw_lessons(...)` | Same signature; deletes the pairs, ignores absent ones. Returns the roster |
 | `complete_lesson(student_id, lesson_id)` | Marks a lesson the student holds done and returns the date; a lesson already done keeps its first date. `NotFoundError` if the student does not hold it. A single-row update, no course lock |
 | `undo_lesson_completion(student_id, lesson_id)` | Marks it not done; `NotFoundError` as above, and a no-op on a lesson not done |
-| `get_student_curriculum(student_id)` | `{courses: [{id, title, subject, units: [{id, title, lessons: [{id, title, body, completed_at}]}]}]}`: only what the student holds, courses oldest first, units and lessons in the teacher's order, in one query. Takes no actor: the caller has decided the viewer is the student or their parent. The subject name is in the language of the request |
+| `get_student_curriculum(student_id)` | `{courses: [{id, title, subject, units: [{id, title, lessons: [{id, title, body, completed_at, resources}]}]}]}`: what the student holds now and what they kept when a teaching ended (ADR-0086), courses oldest first, units and lessons in the teacher's order, in a fixed number of queries, plus one content read per teacher whose lessons carry resources. Takes no actor: the caller has decided the viewer is the student or their parent. The subject name is in the language of the request |
 
-Every service except `list_courses` and `delete_course` returns the whole course tree, so
-the dashboard replaces its cache in one step. A course keeps a subject that is retired
+Every builder service above (`create_course` to `reorder_lessons`) except `list_courses` and
+`delete_course` returns the whole course tree, so the dashboard replaces its cache in one step.
+The assignment and completion services return what their rows say. A course keeps a subject that is retired
 later; only changing *to* an unknown or retired subject is refused.
 
 **Ordering and locking.** Every write runs in one transaction and takes
@@ -403,7 +410,8 @@ All under `/api/v1/curriculum/`, mounted through `config.api_router` (ADR-0029).
 | `GET` | `students/<user id>/lessons/<lesson id>/resources/<resource id>/download/` | that student, or a linked parent; `{url}`, absolute. Every other case is one 404 "Resource not found." |
 | `GET` | `students/<user id>/lessons/` | that student, or a parent linked to them (`identity.services.is_parent_of`); anyone else, and an unknown id, get the same 404 "Student not found." No write verbs |
 
-Lessons in the course tree and in the lessons view carry `resources: [{id, kind, title, url, file: {name, content_type, size} | null}]`. Every mutation except a course delete (204) answers with the whole course tree; order is
+Lessons in the course tree and in the lessons view carry `resources: [{id, kind, title, url, file: {name, content_type, size} | null}]`. Every mutation of a course, unit, lesson or a lesson's resources, except a course delete
+(204), answers with the whole course tree; order is
 the array order and positions are not exposed. "Teacher" means a teacher *profile*, so an
 account that is also a student can build. A course that is not yours and one that does not
 exist return the same 404.
@@ -423,7 +431,8 @@ touch.
 export names them with the day kept, and for a teacher the copies of their material, text
 included, never who keeps them; erasing either side deletes the rows.
 
-`kaleem/curriculum/personal_data.py` registers three further hook sets from `CurriculumConfig.ready()`
+Besides the kept lessons' hooks and the teacher applications' (above),
+`kaleem/curriculum/personal_data.py` registers three hook sets from `CurriculumConfig.ready()`
 (ADR-0048), each with an export and an erase hook: `curriculum.courses`,
 `curriculum.lesson_assignments` and `curriculum.subjects`. The courses export is the teacher's
 course trees in the order they built them, with ISO dates and each lesson's resource ids in
@@ -515,29 +524,29 @@ attached to (worded without the noun "lesson", which the terminology guard keeps
 
 ## Phase C exit
 
-The roadmap's Phase C exit criteria that `content` and `curriculum` answer for
-(`docs/superpowers/specs/2026-12-22-cur-phase-exit-walk-design.md`).
+The exit was walked in ADR-0089 and **the phase stays open**. The criteria that `content` and
+`curriculum` answer for (`docs/superpowers/specs/2026-12-22-cur-phase-exit-walk-design.md`):
 
-| Criterion | Proof |
-| --- | --- |
-| A teacher builds a 3-unit course with 10 lessons referencing uploaded resources | `dashboard/e2e/phase-exit-curriculum.spec.ts`, through the screens: a PDF uploaded on `/resources`, 3 units and 10 lessons created and the PDF attached to each, all still there after a reload. The upload is proven in CI only |
-| Assigning a lesson notifies the student | The same flow: one lesson assigned in the dialog, exactly one new notice in the student's bell, which leads to that lesson, its PDF and none of the other nine. The parent's email is `assignment-notices.spec.ts`'s |
-| New modules have architecture docs, green coverage (the roadmap says 100%; ADR-0026 replaced that with ratchet floors) and e2e, and pass import-linter | This page and `content.md`; the coverage floors and e2e jobs that block a merge (CLAUDE.md D3 table); the contracts in the backend's `pyproject.toml`. For `content` and `curriculum` only |
+| Criterion | Verdict (ADR-0089) | Proof |
+| --- | --- | --- |
+| A teacher builds a 3-unit course with 10 lessons referencing uploaded resources | **Not met in one part: a file upload on staging** | `dashboard/e2e/phase-exit-curriculum.spec.ts`, through the screens: a PDF uploaded on `/resources`, 3 units and 10 lessons created and the PDF attached to each, all still there after a reload. The upload is proven in CI only |
+| Assigning a lesson notifies the student | Met | The same flow: one lesson assigned in the dialog, exactly one new notice in the student's bell, which leads to that lesson, its PDF and none of the other nine. The parent's email is `assignment-notices.spec.ts`'s |
+| New modules have architecture docs, green coverage (the roadmap says 100%; ADR-0026 replaced that with ratchet floors) and e2e, and pass import-linter | Met as redefined | This page and `content.md`; the coverage floors and e2e jobs that block a merge (CLAUDE.md D3 table); the contracts in the backend's `pyproject.toml` |
 
 **Staging walk:** passed on 2026-12-22, with a link as the resource: a course of 3 units and 10
 lessons kept its order after a reload, one assignment gave the student exactly one notice, and the
 parent saw the lesson with nothing to edit. Not walked: a file upload (no bucket on staging) and
 the emails. The steps are in `docs/superpowers/plans/2026-12-22-cur-phase-exit-walk.md`.
 
-The 24-hour session reminder is not covered here (`ntf-reminders`, then
-`phase-c-exit-review`), and trial sessions were cut (ADR-0046).
+The 24-hour session reminder is judged in ADR-0089, and trial sessions were cut (ADR-0046).
 
-| Owed, blocking nothing | When |
-| --- | --- |
-| Uploading a PDF, attaching it and downloading it on staging | Uploads bucket credentials (final setup step) |
-| `hg-phone-pass` | The owner's phone session |
-| `hg-arabic-review` | The owner's Arabic review |
-| The assignment email in a real inbox | Mail credentials, with `hg-mail-client-render` |
+| Owed | Holds the phase open | When |
+| --- | --- | --- |
+| Uploading a PDF, attaching it and downloading it on staging | Yes | Uploads bucket credentials (final setup step) |
+| `hg-visual-review` | Yes | The owner's visual review |
+| `hg-phone-pass` | No | The owner's phone session |
+| `hg-arabic-review` | No (it holds spec closure) | The owner's Arabic review |
+| The assignment email in a real inbox | No | Mail credentials, with `hg-mail-client-render` |
 
 ## Deliberately not here
 
@@ -545,11 +554,10 @@ The 24-hour session reminder is not covered here (`ntf-reminders`, then
 - **Booking, sessions, quota, video.** Phases C2 and C3.
 - A teacher or parent marking a lesson done, a history of marks, and notifying the teacher.
   Points and badges for a completed lesson are engagement's (`eng-more-sources`).
-- **Resources on a unit or a course, uploading from the builder, per-student resources**
-  (`cur-resource-assignment`), copying a resource so it survives its deletion, a "used in"
-  view in the library, refusing to delete an attached resource, takedown and hidden
-  resources (`cur-content-moderation`), and telling students of a new attachment, which
-  `cur-assignment-notifications` left out.
+- **Resources on a unit or a course, uploading from the builder**, a "used in" view in the
+  library, refusing to delete an attached resource, and telling students of a new attachment,
+  which `cur-assignment-notifications` left out. Sharing a resource with one student, and staff
+  takedown, are `content`'s (`content.md`).
 - Moving a lesson to another unit, assigning
   a whole course in one action, due dates, assigning to a group, and sharing, duplicating or
   publishing a course. Later units build on

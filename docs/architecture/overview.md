@@ -32,6 +32,7 @@ graph TD
     curriculum --> content
     content --> identity
     messaging --> identity
+    messaging --> content
     messaging --> scheduling
     messaging --> notifications
     notifications --> identity
@@ -55,7 +56,7 @@ graph TD
 ## Current state
 
 Every module in the map above exists in `backend/kaleem/`. Phase exits are recorded as ADRs:
-A (0024), B (0087, open) and D (0081, open). `STATE.md` holds the current position.
+A (0024), B (0087, open), C (0089, open) and D (0081, open). `STATE.md` holds the current position.
 
 ## Dashboard: the service worker and the offline copy
 

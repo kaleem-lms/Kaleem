@@ -702,7 +702,7 @@ Each session's parties (`notices.parties()`: teacher, student, every linked pare
   from each blue-green colour, writes nothing, and a start edited in place is reminded again. A
   rebook makes a new session, which gets its own reminders.
 - **Release order.** The task shipped with no beat entry. `scheduling-send-session-reminders`
-  (`crontab(minute="2-59/10")`) lands one release later.
+  (`crontab(minute="2-59/10")`) landed one release later, in meta #428 on 2026-12-24.
 - **First run:** everyone with a session in the next 24 hours is reminded at once, which is correct.
 - While email is not configured the in-app reminder works and the email is recorded as
   `channel_unconfigured`; it is not sent later.

@@ -2,9 +2,9 @@
 name: cur-session-wording
 phase: v1 (wave 1, scheduling stream)
 modules: [dashboard (call, booking, prefs)]
-status: draft
+status: shipped
 created: 2026-10-18
-closed: null
+closed: 2026-10-18
 ---
 
 ## Goal

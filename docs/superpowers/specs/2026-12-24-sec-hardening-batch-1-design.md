@@ -75,7 +75,9 @@ theirs.
 - **Password set by link** marks the primary address verified. It gets the same mapping, in one
   transaction with the password, so a refusal changes nothing.
 - **Resend verification** can now match two rows. It picks the sign-in address before an extra one,
-  and sends nothing for an address another account has taken. The answer stays an always-200.
+  and sends nothing for an address another account has taken. The answer stays an always-200. What
+  the picked row is sent is `id-signin-silent`'s next step (merged during this build): the
+  set-password link or the confirmation link.
 
 The database rules stay as they are and remain the last word in a race: `User.email` unique, one
 verified row per address, one primary per user, one row per user and address.

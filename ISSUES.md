@@ -341,6 +341,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **`billing.md`'s endpoint table is incomplete.** It omits `checkout/settle/`, `portal/`,
+  `me/payouts/` and the staff payout-run sub-routes. Found 2026-12-24 by ana-phase-b-exit-review.
+- **A student whose plan lapsed can still be matched and hold a weekly time.** Entitlement is asked
+  when a request opens and when sessions are created, not when a teacher accepts or is assigned, nor
+  when a weekly time is claimed. No session is created until they pay. Found 2026-12-24 by
+  ana-phase-b-exit-review.
+
 - 2026-12-24 (id-staff-second-factor): `signaling/tests/test_app.py::test_a_relay_is_never_echoed_back_to_its_sender` hung once in a local full backend gate on a loaded machine (the test waits in `receive_json()` with no timeout; faulthandler showed nothing else running). The same run passed before and after. A per-test timeout would turn the next one into a failure instead of a stall.
 
 - **Resending a verification email from `/account` shows nothing when the limit is reached.** The button has no error message at all; the verify-pending page shows the wait. Found 2026-12-23 by rch-ratelimit-drf; it was there before.
@@ -1350,4 +1357,5 @@ proves; all are robustness of an unattended job.
 - **rch-mkt-home: add the lesson-report line to the home page once `asm-teacher-report-ui` ships.** The home page claims only shipped behaviour; teachers cannot write session reports yet (the read views shipped), so the page says nothing about them. Add the claims-table row first, then the line, in `src/i18n/en.ts` and `ar.ts`.
 - **asm-ratings leftovers (found 2026-12-16 by asm-ratings).** (1) `assessment.Rating.student` is nullable after migration 0002 (additive, backfilled): a later contract unit makes it NOT NULL once no release writes a row without it, and may drop the `(session, rater)` unique constraint, which `(session, direction)` now makes redundant. (2) A teacher can write their rating of a student on the report form but cannot read it back: no route returns the teacher's own rating, so a reopened report shows the stars empty. One `GET` on `sessions/<id>/rating/` would settle it, together with a staff view in asm-admin-oversight.
 - **A failed re-read after a refused rating closes the dialog unread (found 2026-12-23, content-csp-upload-origin).** When a save is refused and the list's re-read then fails, the error alert replaces the "Rate your recent sessions" section, so the dialog closes before the refusal is read (`RateSessions`).
+- **The dashboard's catch-all sentence "Something went wrong. Please try again." is English in Arabic too (found 2026-12-24 by id-signin-silent).** `parseApiError` (`dashboard/src/features/identity/api.ts`) writes it for a failure with no answer from the server, so identity forms show it untranslated.
 - **`seed_e2e` prints a hand-kept account total that no longer matches what it creates (found 2026-12-24, ntf-reminders).** It prints 86 on a tree where it creates 93 users. Count what was created instead of keeping the number in the string and in `test_seed_e2e.py`, where it also collides when two units add accounts.

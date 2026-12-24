@@ -32,8 +32,11 @@ The dashboard also branched on server text once (`LoginForm` matched the substri
    message. For `KaleemError` it is `exc.code` (`not_found`, `permission_denied`,
    `conflict`, `validation_error`, `external_service_error`; a field error is always
    `validation_error`). For DRF exceptions it is `exc.default_code`, with DRF's `invalid`
-   renamed `validation_error`. Two identity bodies written by hand also set a code:
-   `email_not_verified` and `invalid_verification_key`. Codes are snake_case and are never
+   renamed `validation_error`. One identity body written by hand also sets a code:
+   `invalid_verification_key`. _Amended 2026-12-24 (`id-signin-silent`): there were two.
+   `email_not_verified` is retired and not reused: every refused sign-in gives one answer,
+   with `validation_error`, and the dashboard offers to send the confirmation email after any
+   of them without reading the code._ Codes are snake_case and are never
    renamed; a more specific code is added only when a client needs to branch on it. A list
    body (a bare `ValidationError([...])`) has no object to extend and is left alone.
    `error_code` is a reserved key: no serializer field may use it. It is not named `code`

@@ -5,9 +5,8 @@ Producers call `notify()`; this module stores the in-app item, hands email and p
 channel adapters after the producer's transaction commits, respects the person's switches,
 and forgets after 90 days.
 
-**Describes backend `feat/ntf-core`** (unit `ntf-core`, written 2026-10-25), plus the in-app
-feed (unit `ntf-inapp-feed`, 2026-11-22). A change to the module updates the section it
-touches in the same PR.
+Written with `ntf-core` (2026-10-25) and extended by the units that followed. A change to the
+module updates the section it touches in the same PR.
 
 Specs: `2026-10-25-ntf-core-design.md`, `2026-11-22-ntf-inapp-feed-design.md` · ADRs: 0023 (personal data), 0046 §5 (email copy lives
 in code), 0048 (export and erase hooks), 0059 (who may call this module). Product decisions
@@ -60,6 +59,8 @@ producer; no client ever sees them.
 
 - `identity.services.get_recipient_locale`: the recipient's language and time zone, read at
   send time so a change made after `notify()` is honoured.
+- `identity.services.get_user`: the address and whether the account is active, for the email
+  adapter and unsubscribe.
 - `platform`: `exceptions`, `personal_data`.
 
 It imports no producer. Producers fill the registry from their own `ready()`.
@@ -67,9 +68,9 @@ It imports no producer. Producers fill the registry from their own `ready()`.
 ### Depended on by
 
 Six producers, by ADR-0059: scheduling, billing, assessment, curriculum, content and
-messaging. billing (below), messaging (`messaging.new_message`, see `messaging.md`) and
-scheduling (`ntf-booking-notifications`, below) call it; identity, platform, engagement and
-analytics may not. A mirror contract per producer forbids `kaleem.notifications.models`;
+messaging. billing, scheduling, curriculum and content (all below) and messaging
+(`messaging.new_message`, see `messaging.md`) call it; assessment does not yet
+(`asm-report-notices`). identity, platform, engagement and analytics may not. A mirror contract per producer forbids `kaleem.notifications.models`;
 scheduling's lets its own tests through, so the close-out matrix can read the rows.
 
 ## How `notify()` works
@@ -159,7 +160,9 @@ error carries an address.
 
 ## Producers
 
-Kinds are registered from the producer's `AppConfig.ready()`, and the email body of each is a
+Kinds are registered from the producer's `AppConfig.ready()`. scheduling's matching, teacher
+no-show, teacher-change and clock-change kinds are not listed here: see `scheduling.md`. The
+email body of each kind is a
 template in the producer's own app at `templates/notifications/email/kinds/<kind>.{txt,html}`.
 Without one the email says only "Open kaleem to see the details."
 
@@ -291,7 +294,6 @@ Every route is `IsAuthenticated`, scoped to `request.user`, with CSRF on POST.
   the CI e2e job have it and staging and production never do. `seed_e2e_notifications`
   (DEBUG-guarded, in `config/e2e_seeds.txt`) gives the two accounts `seed_e2e` makes for it
   three sample notices each, the oldest read.
-- **The feed is empty in production until a producer calls `notify()`.**
 - **Dashboard.** A topbar bell on every authed route, for every role: an unread badge polled
   every 30 s and a panel. It is loaded lazily by `features/shell/NotificationBellSlot.tsx`
   and its own `notifications` copy namespace, so the entry chunk grows by a wrapper only. At
