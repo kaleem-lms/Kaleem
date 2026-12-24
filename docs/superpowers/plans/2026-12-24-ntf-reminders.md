@@ -14,7 +14,7 @@ in a folder named `ntf-reminders`.
 
 ### Backend, release 1 (`feat/ntf-reminders`)
 
-1. [ ] **The send-time check** (`notifications`).
+1. [x] **The send-time check** (`notifications`).
    Tests first:
    - `tests/test_kinds.py`: `test_a_kind_may_carry_a_still_due_check`,
      `test_registering_the_same_check_twice_is_a_no_op`
@@ -26,12 +26,12 @@ in a folder named `ntf-reminders`.
    `services.register_kind`, and the check in `email._send` between finding the kind and `_transmit`.
    Log the delivery id only.
 
-2. [ ] **`notified_keys`** (`notifications/dispatch.py`, exported from `services`).
+2. [x] **`notified_keys`** (`notifications/dispatch.py`, exported from `services`).
    Test first, `tests/test_notify.py`: `test_notified_keys_returns_only_this_kinds_used_keys`,
    `test_notified_keys_ignores_rows_older_than_since`, `test_notified_keys_with_no_keys_asks_nothing`.
    One query on `kind`, `dedupe_key__in` and `created_at__gte=since` (the indexed column).
 
-3. [ ] **Kinds and copy** (`scheduling/reminders.py`).
+3. [x] **Kinds and copy** (`scheduling/reminders.py`).
    Tests first, new `scheduling/tests/test_reminders.py`: `test_kinds_registered` (default channels, not
    mandatory, params `session_id` and `starts_at`, a check each), `test_registering_twice_changes_nothing`.
    New `scheduling/tests/test_reminder_emails.py`, on the shape of `test_notice_emails.py`: both kinds in
@@ -45,7 +45,7 @@ in a folder named `ntf-reminders`.
    `still_due` is two module-level functions, because a lambda or `partial` would make a second
    registration look like a conflict.
 
-4. [ ] **The sweep.** Tests first, in `test_reminders.py`, always with a fixed `now`:
+4. [x] **The sweep.** Tests first, in `test_reminders.py`, always with a fixed `now`:
    - `test_what_is_due` (parametrised over the spec's table and both edges of each range)
    - `test_a_late_booking_gets_only_the_hour_reminder` (10 h, 40 min)
    - `test_no_reminder_for_a_session_that_is_not_scheduled` (cancelled through `cancel_session`, ended
@@ -70,11 +70,11 @@ in a folder named `ntf-reminders`.
    once and used by the due rule and by both checks. Catch `DatabaseError` only, outside the session's
    own `atomic()`.
 
-5. [ ] **The task.** Test first, `scheduling/tests/test_tasks.py`:
+5. [x] **The task.** Test first, `scheduling/tests/test_tasks.py`:
    `test_send_session_reminders_calls_the_service`. Then the thin task in `tasks.py`, no autoretry; its
    docstring says the beat entry follows one release later.
 
-6. [ ] **The e2e seed.** Test first, `test_seed_e2e_reminders.py`: refuses with `DEBUG=False`; the state
+6. [x] **The e2e seed.** Test first, `test_seed_e2e_reminders.py`: refuses with `DEBUG=False`; the state
    below; a second run converges; no other student's session is reminded.
    - `seed_e2e.py`: `e2e.reminder.teacher@`, `.student@` and `.parent@kaleem.test`, the parent linked
    - `seed_e2e_reminders.py` in scheduling, on the shape of `seed_e2e_close_out`: a weekly time that
@@ -86,7 +86,7 @@ in a folder named `ntf-reminders`.
 
 ### Backend, release 2 (`feat/ntf-reminders-beat`, branched from `feat/ntf-reminders`)
 
-7. [ ] **The beat entry**, one commit. Test first: add to `FOLLOWUPS` in
+7. [x] **The beat entry**, one commit. Test first: add to `FOLLOWUPS` in
    `tests/test_beat_schedule_followups.py`
    `"scheduling-send-session-reminders": ("kaleem.scheduling.tasks.send_session_reminders", "*", "2-59/10")`.
    Then the entry in `config/settings/base.py`, and the task docstring. The collision test there and
@@ -94,14 +94,14 @@ in a folder named `ntf-reminders`.
 
 ### Dashboard
 
-8. [ ] **The flow.** `e2e/accounts/reminders.ts`, spread into `e2e/fixtures.ts`; `countMail(request,
+8. [x] **The flow.** `e2e/accounts/reminders.ts`, spread into `e2e/fixtures.ts`; `countMail(request,
    {to, subject})` in `e2e/support/inbox.ts`; `e2e/session-reminders.spec.ts` as the spec describes. Wait
    for each mail first, then count, so a count of one is not read too early. The flow only reads, so a
    retry is safe. It must not call `clearInbox`: the mail is sent by the seed.
 
 ### Meta
 
-9. [ ] **Docs.** The ADR (number from the conductor): reminders are worked out from the session, with no
+9. [x] **Docs.** The ADR (ADR-0085; the conductor may renumber): reminders are worked out from the session, with no
    `ReminderSchedule`; the alternatives (a stored schedule, a Celery `eta` per booking) and why not.
    `docs/architecture/scheduling.md`: a "Session reminders" section.
    `docs/architecture/notifications.md`: the producer rows, `still_due`, `notified_keys`,
