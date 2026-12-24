@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-10-18-ntf-mail-e2e-harness-design.md
-status: built
+status: done
 ---
 
 # Plan: ntf-mail-e2e-harness

@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-10-18-cur-session-wording-design.md
-status: draft
+status: done
 ---
 
 Repo: `dashboard` only. Branch `feat/cur-session-wording` in the worktree
