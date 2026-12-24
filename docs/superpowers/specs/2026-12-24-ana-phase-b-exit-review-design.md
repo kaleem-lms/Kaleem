@@ -63,7 +63,7 @@ e2e flow signs in as an unpaid student. The ADR states both.
 
 **Security (roadmap R10).** The OWASP Top 10 pass this exit asks for is ADR-0082. The ADR points
 there and adds no detail. `id-parent-sign-in-scope` (#421) and `cur-ended-teacher-freeze` (#422)
-landed after it. `id-staff-second-factor` is in progress, not done, as is further hardening work;
+landed after it. `id-staff-second-factor` follows them, and further hardening work is in progress;
 the builder re-checks `origin/master` before writing that. As ADR-0082 says, findings are handled
 privately, and the ADR neither confirms nor denies any.
 

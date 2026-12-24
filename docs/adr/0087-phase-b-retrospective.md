@@ -78,8 +78,8 @@ and `seed_e2e_oversight_lessons` (93.85% to 97.40%).
 **Security (roadmap R10).** The OWASP Top 10 pass this exit asks for is ADR-0082, which holds
 the security record. `id-parent-sign-in-scope` (#421) and `cur-ended-teacher-freeze` (#422)
 landed after it, and the conductor recorded a staging check of both on 2026-12-24.
-`id-staff-second-factor` (ADR-0084, #424) is in progress, not done, as is further hardening
-work. As ADR-0082 says, findings are handled privately and this record neither confirms nor
+`id-staff-second-factor` (ADR-0084, #424) landed after them. Further hardening work is in
+progress, not done. As ADR-0082 says, findings are handled privately and this record neither confirms nor
 denies any.
 
 ### Phase B items that shipped differently
