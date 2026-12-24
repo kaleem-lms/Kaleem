@@ -119,11 +119,21 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   | `children/`, `children/<id>/email/`, `children/<id>/resend-verification/` | `family-mail` | user |
   | `invites/accept/` | `invite-accept` | user |
 
-  Only unsuccessful sign-ins stay counted (`identity/throttling.py`; `identity/admin_login.py`
+  Only unsuccessful sign-ins stay counted: an attempt is given back when the sign-in is
+  accepted (`identity/throttling.py`; `identity/admin_login.py`
   wraps `admin.site.login` and is mounted ahead of it). The dashboard turns `Retry-After` into
   one sentence in the person's language (`useThrottleMessage`) on every form above, and on
   forgot password, verification resend, data export and account deletion.
-- Login is refused (400) until the email is verified. Authenticated mutations require a
+- **Sign-in gives one answer for every refusal** (id-signin-silent). An unknown address, a
+  wrong password, an account with no password yet, a right password on an address that is not
+  confirmed (staff included) and a deactivated account are all 400
+  `{"non_field_errors": [<message>], "error_code": "validation_error"}`: the email or password
+  is wrong, or the email is not confirmed yet. `LoginSerializer.validate` refuses in one place.
+  The limits count each the same, and each costs the same password hashes: when a backend
+  accepts and the address is not confirmed, the backends after it are asked too. Sign-in sends
+  no mail. The dashboard offers to send the confirmation email after any refusal, to the address
+  in the field. The Django admin's sign-in form is not part of this.
+- Authenticated mutations require a
   CSRF token (403 without). The signed-out posts (`register/`, `resend-verification/`,
   `verify-email/`, `login/`, `password/reset/`, `password/reset/confirm/`) carry no token and
   check the request's `Origin` instead (`platform.permissions.TrustedOrigin`): 403
@@ -137,15 +147,28 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   dashboard reads the fragment (falling back to the query string for links sent before the
   switch), POSTs the credential in the request body, and strips it from the address bar.
   Decision: `docs/adr/0053-access-log-policy.md`.
-- **Resend verification** (`POST resend-verification/`, `{email}`): re-sends the
-  confirmation link if an unverified account exists. When an address has several unverified
-  rows, an account's primary one is used before another account's unconfirmed alias. Always returns 200 (never reveals
-  whether an email is registered) and is throttled per-email (`EmailScopedThrottle`,
-  5/hour) so it can't be used to email-bomb a recipient.
+- **Resend verification** (`POST resend-verification/`, `{email}`): sends an unconfirmed
+  address its next step (`services.resend_confirmation`, table below). When an address has
+  several unverified rows, an account's primary one is used before another account's unconfirmed
+  alias. Always returns 200 (never reveals whether an email is registered) and is throttled
+  per-email (`EmailScopedThrottle`, 5/hour) so it can't be used to email-bomb a recipient.
+- **The next step of an unfinished account** (id-signin-silent). The person who reads the
+  mailbox chooses the password. One function decides it for the resend and for a sign-up that
+  reaches an existing account:
+
+  | The unconfirmed address is | Email |
+  | --- | --- |
+  | the account's own, and no parent manages its sign-in | set-password link, which also confirms the address |
+  | a child's own, with a password the parent set | confirmation link |
+  | an account's own, with no password yet | set-password link |
+  | an alias, or on a deactivated account | resend: confirmation link |
+
+  "A parent manages it" is `get_sign_in_controls` answering anything but `student` for a linked
+  parent. The first email after a sign-up is the confirmation link. A parent's own resend for a
+  child is unchanged.
 - **Error codes and language** (ADR-0058). Messages follow `Accept-Language`; every error
-  body carries `error_code`. Two bodies are written by hand and set their own: login of an
-  unverified address returns `email_not_verified` (the dashboard's not-verified panel keys on
-  it, not on the text) and a bad verify-email key returns `invalid_verification_key`.
+  body carries `error_code`. One body is written by hand and sets its own: a bad verify-email
+  key returns `invalid_verification_key`.
 
 ## Who manages a child's sign-in (id-parent-sign-in-scope)
 
@@ -278,7 +301,7 @@ email that goes to the address.
 | --- | --- |
 | on no account | new account in lower case, verification email |
 | a verified primary or alias | "you already have an account" email, to the stored address |
-| the email of an account not yet verified, with a password | the verification email again |
+| the email of an account not yet verified, with a password | its next step: the set-password link, or the verification email for a child whose parent manages the sign-in (see "The next step of an unfinished account") |
 | the email of an account with no password yet (a child added by a parent, a teacher added by staff) | its set-password link again |
 | an unverified alias on another account | not held: new account, verification email |
 | the former address of an erased account | not held: new account |
