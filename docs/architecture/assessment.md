@@ -11,8 +11,8 @@ Specs: `docs/superpowers/specs/2026-10-18-asm-module-foundation-design.md`,
 `docs/superpowers/specs/2026-12-16-asm-ratings-design.md`,
 `docs/superpowers/specs/2026-12-17-asm-admin-oversight-design.md` · ADR-0057 (staff work in
 the dashboard) · ADR-0069 (the staff-read log) · ADR-0051
-(the edge to scheduling) · ADR-0048 (export and erase hooks) · Status: built, awaiting landing
-by asm-module-foundation; no progress snapshot (`asm-d-progress-scope`, deferred).
+(the edge to scheduling) · ADR-0048 (export and erase hooks) · Status: shipped; no progress
+snapshot (`asm-d-progress-scope`, deferred).
 
 ## Data model
 
@@ -247,10 +247,12 @@ One hook pair, `assessment.records`, registered from `AssessmentConfig.ready()`
 
 `assessment` may import `kaleem.platform` and call `identity.services` and
 `scheduling.services` (and `platform.staff_reads` and `platform.permissions` for the staff
-routes). Three contracts in `backend/pyproject.toml` hold it (ADR-0051): the
+routes); as a notifications producer it may also call `notifications.services` (ADR-0059),
+which it does not use yet. Four contracts in `backend/pyproject.toml` hold it (ADR-0051): the
 "except identity and scheduling" forbidden contract with three named transitive edges
-ignored, and a mirror for each of `identity.models` and `scheduling.models`. Tests are
-exempted from the two mirrors because they build users and lessons directly. No new events.
+ignored, and a mirror for each of `identity.models`, `scheduling.models` and
+`notifications.models`. Tests are exempted from the identity and scheduling mirrors because
+they build users and lessons directly. No new events.
 
 ## Frontend (dashboard)
 
