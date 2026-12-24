@@ -200,6 +200,15 @@ parent no longer reads the student's lessons, reports or progress, and a leaderb
 membership that rested on that parent's consent stops counting. There is no undo except a new
 invite code. `tests/test_parent_link_removal_effects.py` pins this.
 
+**The parent is told** (id-parent-unlink-notice). After the removal commits,
+`emails.send_family_link_removed` queues one email to the parent's primary address, in the
+parent's language. It says a family link was removed, that a subscription the parent has is
+not changed by it, and links to `/family`. It names nobody. There is no in-app notice:
+identity is not a notifications producer (ADR-0059). Nobody is told when the removal is
+refused or rolls back, when the parent's account is deactivated, or when the link goes
+another way (staff in the admin, either account's erasure): only this service sends it. An
+email that cannot be queued is logged and the removal stands.
+
 ## The second step for staff (id-staff-second-factor, ADR-0084)
 
 A staff account (`is_staff` or `is_superuser`) is nobody until its session has passed a second
@@ -328,13 +337,14 @@ guide (`docs/developer-guide/i18n.md`, "Validation messages") has the rules.
 
 ## Account mail
 
-Six kinds go out (spec `docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md`):
+Seven kinds go out (spec `docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md`):
 the email verification, a set-password link (a child's activation, a teacher's onboarding),
 the password reset, the notice that an address already has an account (`account_exists`, sent
 by sign-up, with links to sign in and to reset the password, neither carrying a credential),
-and the security alert (eight actions: address added, primary changed,
+the security alert (eight actions: address added, primary changed,
 password changed or reset, data exported, account deleted, and a password or sign-in address
-changed by a parent). All are mandatory account mail,
+changed by a parent), and the notice to a parent that a student removed the link to them
+("An adult student ends a link"). All are mandatory account mail,
 so there is no preference and no `List-Unsubscribe`, and none is a `notifications` kind
 (`D-ntf-template-ownership`: the copy stays with its module).
 
