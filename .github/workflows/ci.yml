@@ -697,11 +697,12 @@ jobs:
       # `uvicorn signaling.app:app`. `--log-config` is not optional here either --
       # without it uvicorn logs every handshake's raw query string, and this repo
       # is public, so the same redaction production relies on applies in CI.
+      # `--ws-max-size` is production's frame limit, so every call flow runs under it.
       - name: Start signaling
         working-directory: backend
         run: |
           nohup uvicorn signaling.app:app --host 0.0.0.0 --port 9000 \
-            --log-config signaling/logconf.json \
+            --ws-max-size 65536 --log-config signaling/logconf.json \
             > /tmp/signaling.log 2>&1 &
       - name: Wait for signaling
         run: |
