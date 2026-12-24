@@ -662,6 +662,19 @@ jobs:
         run: |
           python manage.py migrate --noinput
           python manage.py seed_e2e_all
+      # The restore, proved (infra/backup): the database this job has just migrated and seeded is
+      # dumped, encrypted, stored, fetched back, restored into an empty Postgres and compared
+      # table by table, and Django is asked whether the copy needs a migration. One shard is
+      # enough, and it runs before the API starts, so nothing writes in between.
+      - name: Back up and restore the seeded database
+        if: matrix.shard == 1
+        working-directory: backend
+        run: |
+          packages="age rclone"
+          dpkg -s $packages >/dev/null 2>&1 \
+            || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $packages; }
+          ../infra/backup/test-roundtrip.sh "${{ job.services.postgres.id }}" 5433
+          DATABASE_URL=postgres://kaleem:kaleem@127.0.0.1:5433/kaleem_e2e python manage.py migrate --check
       # The .mo files are build output and are not committed, and a server without
       # them does not fail: it answers in English. Staging runs the image, which
       # compiles them, so an e2e run on an uncompiled tree would be English in CI and
@@ -964,6 +977,16 @@ jobs:
           .github/scripts/check-published-ports.sh infra/monitoring/docker-compose.monitoring.yml
           .github/scripts/check-published-ports.sh infra/monitoring/docker-compose.monitoring.yml:infra/monitoring/docker-compose.tracker.yml
           .github/scripts/test-monitor-watch.sh
+
+      # The backup scripts are installed on the host by hand, so this is the only place they
+      # run: real age and rclone against S3 and SFTP servers on the runner, with docker, the
+      # clock and the heartbeat stubbed. Keys are made in the test and thrown away.
+      - name: The backup scripts
+        run: |
+          packages="age rclone"
+          dpkg -s $packages >/dev/null 2>&1 \
+            || { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends $packages; }
+          infra/backup/test-backup.sh
 
       # Known historical findings are allowlisted by fingerprint in `.gitleaksignore`,
       # one annotated line each, so a NEW secret in a NEW commit still fails here.
