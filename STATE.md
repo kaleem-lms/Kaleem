@@ -1,8 +1,8 @@
 ---
-current_phase: "v1 parallel programme (ADR-0045). About 145 of 190 planned units have landed on master and staging. Six are in build."
+current_phase: "v1 parallel programme (ADR-0045). About 154 of 192 planned units have landed on master and staging. Three are in build."
 active_spec: "No single active spec: each unit carries its own spec and plan (D1/D2). Plan: docs/superpowers/plans/2026-10-17-v1-parallel-programme.md."
 active_branch: "None open."
-last_green_ci: "meta#417 -> master 2026-12-24: CI run success."
+last_green_ci: "meta#429 -> master 2026-12-24: CI run success."
 ---
 
 # kaleem Project State
@@ -22,9 +22,15 @@ lessons and streaks (#389), the legal drafts (#391, #396), real-time chat, switc
 the pay statement PDF (#393) a child's date of birth (#398, #405), unsent files kept for
 staff review (#403), a record of every staff read (#397), resource reports and takedown (#409,
 #411), attempt limits (#410), uptime checks and host alerts (#414), the OWASP Top 10 review
-(#415, #416, ADR-0082), an alarm for stopped background jobs (#417) and encrypted backups (#418).
-Monitoring and backups are built and not configured: no monitoring host or backup storage
-exists yet. Journals: `2026-W51`, `2026-W52`.
+(#415, #416, ADR-0082), an alarm for stopped background jobs (#417), encrypted backups (#418),
+who manages a child's sign-in (#421), what a student keeps when teaching ends (#422), error
+tracking (#423), the staff second step (#424), one answer for every sign-up (#426) and session
+reminders (#427, #428). Monitoring, error tracking and backups are built and not configured: no
+monitoring host or backup storage exists yet. Journals: `2026-W51`, `2026-W52`.
+
+**Phase B's criteria are met; the phase is open on the owner's visual review** (ADR-0087).
+**Phase C is open** (ADR-0089): it waits on the uploads bucket and a staging walk with a file,
+mail credentials and one received reminder email, and the visual review.
 
 **Phase D has one open criterion** (ADR-0081): chat photos. The code is in place; it waits on the
 uploads bucket, its origin in `UPLOADS_ORIGIN` and one staging walk.
@@ -43,7 +49,8 @@ delete the line, or triage it again.
 2. Production setup: VPS, DNS, production TURN, credentials, Stripe live (then `lb-prod-*`),
    a monitoring host, and backup storage with two key pairs (`docs/runbook/backup-restore.md`).
 3. The tax review of the pay statement.
-4. The Arabic review, the phone pass and an iOS device.
+4. The visual review of Phases B and C (role homes and main screens: both themes, Arabic, phone).
+5. The Arabic review, the phone pass and an iOS device.
 
 **Conductor:** dispatch each unit as soon as its input arrives, at most six unit workflows at once.
 

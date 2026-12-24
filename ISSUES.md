@@ -341,6 +341,13 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- **`billing.md`'s endpoint table is incomplete.** It omits `checkout/settle/`, `portal/`,
+  `me/payouts/` and the staff payout-run sub-routes. Found 2026-12-24 by ana-phase-b-exit-review.
+- **A student whose plan lapsed can still be matched and hold a weekly time.** Entitlement is asked
+  when a request opens and when sessions are created, not when a teacher accepts or is assigned, nor
+  when a weekly time is claimed. No session is created until they pay. Found 2026-12-24 by
+  ana-phase-b-exit-review.
+
 - 2026-12-24 (id-staff-second-factor): `signaling/tests/test_app.py::test_a_relay_is_never_echoed_back_to_its_sender` hung once in a local full backend gate on a loaded machine (the test waits in `receive_json()` with no timeout; faulthandler showed nothing else running). The same run passed before and after. A per-test timeout would turn the next one into a failure instead of a stall.
 
 - **Resending a verification email from `/account` shows nothing when the limit is reached.** The button has no error message at all; the verify-pending page shows the wait. Found 2026-12-23 by rch-ratelimit-drf; it was there before.

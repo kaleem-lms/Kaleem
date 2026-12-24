@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-11-22-cur-upload-safety-design.md
-status: approved
+status: done
 ---
 
 Repos: `backend` (worktree `kaleem-worktrees/backend-cur-upload-safety`, branch

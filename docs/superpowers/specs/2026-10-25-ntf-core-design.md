@@ -2,10 +2,10 @@
 name: ntf-core
 phase: v1 (wave 3, notifications stream)
 modules: [notifications]
-status: approved
+status: shipped
 approved: 2026-10-25
 created: 2026-10-25
-closed: null
+closed: 2026-10-25
 ---
 
 ## Goal

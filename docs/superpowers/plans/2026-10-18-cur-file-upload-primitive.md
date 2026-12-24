@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-10-18-cur-file-upload-primitive-design.md
-status: draft
+status: done
 ---
 
 This unit is dashboard only. It has no backend, no migration and no dependency change:
