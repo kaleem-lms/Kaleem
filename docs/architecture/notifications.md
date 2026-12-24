@@ -68,9 +68,9 @@ It imports no producer. Producers fill the registry from their own `ready()`.
 ### Depended on by
 
 Six producers, by ADR-0059: scheduling, billing, assessment, curriculum, content and
-messaging. billing, scheduling, curriculum and content (all below) and messaging
-(`messaging.new_message`, see `messaging.md`) call it; assessment does not yet
-(`asm-report-notices`). identity, platform, engagement and analytics may not. A mirror contract per producer forbids `kaleem.notifications.models`;
+messaging. billing, scheduling, assessment, curriculum and content (all below) and messaging
+(`messaging.new_message`, see `messaging.md`) call it; identity, platform, engagement and
+analytics may not. A mirror contract per producer forbids `kaleem.notifications.models`;
 scheduling's lets its own tests through, so the close-out matrix can read the rows.
 
 ## How `notify()` works
@@ -145,7 +145,7 @@ Every ending is a terminal row with an `error_code`:
 | `send_failed` | a transient error survived three retries |
 | `delivery_expired` | still pending after 24 hours; a day-old notice is never sent |
 | `unknown_kind` | the kind was retired after `notify()` wrote the delivery |
-| `no_longer_due` | the kind's `still_due` said no just before sending (session reminders) |
+| `no_longer_due` | the kind's `still_due` said no just before sending (session and report reminders) |
 
 **`still_due`.** A kind whose notice goes stale while it waits registers a module-level function of
 the decoded params. The email adapter asks it immediately before sending; a kind without one is
@@ -211,6 +211,17 @@ dedupe key `session:{id}:{start to the minute}`. Details in `scheduling.md`.
 | --- | --- |
 | `scheduling.session_in_a_day` | 24 hours before, if the session was booked at least that far ahead (for a weekly session, when its weekly time was claimed) |
 | `scheduling.session_in_an_hour` | 1 hour before |
+
+**assessment** (`asm-report-notices`). `kaleem/assessment/notices.py` holds the two kinds,
+both switchable and linking to `/assessments/reports/<session id>`. The first is sent by
+`save_report` when it creates a report, the second by a sweep of its own in the shape of the
+session reminders (`kaleem/assessment/reminders.py`, hourly), and it carries a `still_due`.
+Details in `assessment.md`.
+
+| Kind | Recipient | When | Dedupe key |
+| --- | --- | --- | --- |
+| `assessment.report_ready` | the student and every linked parent, never the writer | a report is created; an edit or a staff correction sends nothing | `report:{report id}` |
+| `assessment.report_reminder` | the session's teacher | a held session has no report a day after it was recorded, once | `session:{session id}` |
 
 **curriculum** and **content** (`cur-assignment-notifications`).
 
