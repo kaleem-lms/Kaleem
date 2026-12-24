@@ -10,7 +10,7 @@ Worktrees: `backend-ntf-beat-liveness`, `infra-ntf-beat-liveness`, `meta-ntf-bea
 
 ### Backend
 
-1. [ ] **The stamp.** Test first, new `kaleem/platform/tests/test_heartbeat.py`:
+1. [x] **The stamp.** Test first, new `kaleem/platform/tests/test_heartbeat.py`:
    - `test_no_stamp_is_not_alive`
    - `test_alive_up_to_the_limit`: 25 min is alive, 25 min + 1 s is not (pass `now=`)
    - `test_beating_twice_moves_one_row`
@@ -20,19 +20,19 @@ Worktrees: `backend-ntf-beat-liveness`, `infra-ntf-beat-liveness`, `meta-ntf-bea
    `is_alive(*, now=None) -> bool`. Add `platform.Heartbeat` to `NOT_PERSONAL` in
    `tests/test_personal_data_hooks_cover_every_model.py`; that guard is red until it is there.
 
-2. [ ] **The job writes it.** Tests first, in the same file:
+2. [x] **The job writes it.** Tests first, in the same file:
    - `test_the_sweep_task_stamps`
    - `test_a_failing_sweep_does_not_stamp`: `events.sweep` patched to raise
 
    Then in `tasks.sweep_pending_events`: sweep, `heartbeat.beat()`, return the count. Update its
    docstring.
 
-3. [ ] **The threshold follows the schedule.** `test_the_limit_follows_the_shortest_schedule`, same
+3. [x] **The threshold follows the schedule.** `test_the_limit_follows_the_shortest_schedule`, same
    file: compute each `CELERY_BEAT_SCHEDULE` entry's longest gap between firings across a day
    (midnight wrap included) from `crontab.hour` and `crontab.minute`. Assert that the sweep's gap is
    the smallest, and that `2 * gap + 5 min <= MAX_AGE < 3 * gap`.
 
-4. [ ] **The endpoint.** Tests first, in `kaleem/platform/tests/test_health.py`:
+4. [x] **The endpoint.** Tests first, in `kaleem/platform/tests/test_health.py`:
    - `test_background_is_alive_after_a_beat`: 200, body equals `{"status": "alive"}`, `no-store`
    - `test_background_is_stale_without_one` and `..._with_an_old_one`: 503, exact body
    - `test_background_costs_one_query_and_no_session`: a signed-in client, one query
@@ -48,7 +48,7 @@ Worktrees: `backend-ntf-beat-liveness`, `infra-ntf-beat-liveness`, `meta-ntf-bea
 
 ### Infra
 
-5. [ ] **The Gatus check.** Test first, `monitoring/test-monitoring.sh`:
+5. [x] **The Gatus check.** Test first, `monitoring/test-monitoring.sh`:
    - the stand-in site's `api.invalid` answers `/api/v1/health/background/` with 200 `alive`, or 503
      `stale` while `/tmp/stale` exists in the container
    - `every_check_passes` and the down-site helpers expect six checks (`background` joins `api`)
@@ -61,7 +61,7 @@ Worktrees: `backend-ntf-beat-liveness`, `infra-ntf-beat-liveness`, `meta-ntf-bea
 
 ### Meta
 
-6. [ ] **Docs.** `docs/runbook/monitoring.md`:
+6. [x] **Docs.** `docs/runbook/monitoring.md`:
    - a `staging/background` row. First action: if `staging/api` mailed too, start there; otherwise
      `docker ps`, then the journal of `kaleem-celery-beat-<colour>-1` and
      `kaleem-celery-worker-<colour>-1` (`--since -1h`), then the broker, `kaleem-redis-1`
