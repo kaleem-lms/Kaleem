@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-24-id-signin-silent-design.md
-status: draft
+status: approved
 ---
 
 Branch `feat/id-signin-silent` in backend, dashboard and meta, started from `feat/id-signup-silent`.
