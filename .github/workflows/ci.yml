@@ -963,6 +963,8 @@ jobs:
           .github/scripts/check-traefik-static-config.sh infra/docker-compose.production.yml
           .github/scripts/test-check-client-address-chain.sh
           .github/scripts/check-client-address-chain.sh infra/docker-compose.production.yml
+          .github/scripts/test-check-request-limit.sh
+          .github/scripts/check-request-limit.sh infra/docker-compose.production.yml
           .github/scripts/test-deploy-outcome.sh
           .github/scripts/test-check-staging-host-key.sh
           .github/scripts/check-staging-host-key.sh
