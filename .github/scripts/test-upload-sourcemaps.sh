@@ -19,6 +19,11 @@ run)
 	# The token reaches the container through the environment, by name.
 	printf '%s' "${SENTRY_AUTH_TOKEN:-}" >"$STUB_DIR/token"
 	printf '%s' "${SENTRY_URL:-}" >"$STUB_DIR/url"
+	if [ -n "${STUB_RUN_HANGS:-}" ]; then
+		# A client that does not end when asked to.
+		trap '' TERM
+		sleep 60
+	fi
 	exit "${STUB_RUN_EXIT:-0}"
 	;;
 esac
@@ -58,6 +63,7 @@ done
 run TRACKER_URL="$URL" TRACKER_UPLOAD_TOKEN="$TOKEN"
 if [ "$rc" = 0 ] && ! grep -q '::warning::' <<<"$out" &&
 	grep -q -- '^buildx build .*--target sourcemaps .*--output type=local,dest=' "$STUB_DIR/argv" &&
+	grep -q -- '^run --rm --init ' "$STUB_DIR/argv" &&
 	grep -q -- 'getsentry/sentry-cli:4\.9\.0@sha256:[0-9a-f]\{64\} sourcemap upload kaleem/staging-dashboard /maps/assets --release abc1234 --url-prefix ~/assets/ --no-rewrite --no-wait$' "$STUB_DIR/argv" &&
 	grep -q -- '-e SENTRY_CLI_NO_TELEMETRY=1 .*-e DO_NOT_TRACK=1' "$STUB_DIR/argv" &&
 	[ "$(cat "$STUB_DIR/token")" = "$TOKEN" ] && [ "$(cat "$STUB_DIR/url")" = "$URL" ]; then
@@ -83,6 +89,14 @@ if [ "$rc" = 0 ] && grep -q '^::warning::' <<<"$out"; then
 	ok "a failed upload warns and exits 0"
 else
 	bad "a failed upload"
+fi
+
+SECONDS=0
+run TRACKER_URL="$URL" TRACKER_UPLOAD_TOKEN="$TOKEN" UPLOAD_TIMEOUT=1 STUB_RUN_HANGS=1
+if [ "$rc" = 0 ] && grep -q '^::warning::' <<<"$out" && [ "$SECONDS" -lt 30 ]; then
+	ok "an upload that hangs and ignores the stop signal is killed, warns and exits 0"
+else
+	bad "a hanging upload (${SECONDS} s)"
 fi
 
 exit "$fail"

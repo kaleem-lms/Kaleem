@@ -1436,8 +1436,11 @@ jobs:
 
       # The dashboard's source maps go to the error tracker, under the release the dashboard
       # reports (the image tag). Nothing happens while the two secrets are unset, and a failure
-      # is a warning: a dead monitor never blocks a deploy.
+      # is a warning: a dead monitor never blocks a deploy. The script bounds both its docker
+      # calls; the step's own limit and `continue-on-error` are the outer bound.
       - name: Upload the dashboard's source maps
+        timeout-minutes: 8
+        continue-on-error: true
         env:
           TRACKER_URL: ${{ secrets.TRACKER_URL }}
           TRACKER_UPLOAD_TOKEN: ${{ secrets.TRACKER_UPLOAD_TOKEN }}

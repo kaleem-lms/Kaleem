@@ -8,8 +8,9 @@
 #
 # Environment: TRACKER_URL and TRACKER_UPLOAD_TOKEN (repository secrets; the tracker's address
 # and the token tracker-setup.sh printed), TOKENS_REPO_TOKEN for the build. While either tracker
-# secret is unset nothing is built or sent. A failure is a warning and exit 0: a dead monitor
-# never blocks a deploy.
+# secret is unset nothing is built or sent. A failure is a warning and exit 0, and both docker
+# calls have a time limit (UPLOAD_TIMEOUT: the upload's, in seconds): a dead monitor never
+# blocks a deploy.
 set -uo pipefail
 
 # Telemetry, update checks and rewriting are off: the maps must describe the files as served.
@@ -29,7 +30,7 @@ warn() {
 # Left for the runner to clean up with its temporary directory.
 maps="$(mktemp -d "${RUNNER_TEMP:-/tmp}/sourcemaps.XXXXXX")" || warn "no temporary directory"
 
-timeout 300 docker buildx build -f dashboard/Dockerfile --target sourcemaps \
+timeout -k 10 300 docker buildx build -f dashboard/Dockerfile --target sourcemaps \
 	--secret id=tokens_token,env=TOKENS_REPO_TOKEN \
 	--cache-from type=registry,ref=ghcr.io/kaleem-lms/dashboard:buildcache \
 	--output "type=local,dest=${maps}" dashboard/ || warn "the export failed"
@@ -37,9 +38,11 @@ timeout 300 docker buildx build -f dashboard/Dockerfile --target sourcemaps \
 # Passed to the container by name, so neither is on a command line. v4 of the client reads the
 # server from SENTRY_URL.
 export SENTRY_URL="${TRACKER_URL}" SENTRY_AUTH_TOKEN="${TRACKER_UPLOAD_TOKEN}"
+# --init: as the container's first process the client ignores the signal that ends it at the time
+# limit, so a tracker that accepts a connection and never answers would hold the deploy.
 # The trailing slash on the prefix matters: the client joins it to the file name as it is.
 # shellcheck disable=SC2088  # "~" is the tracker's "any host", not a home directory
-timeout 300 docker run --rm -e SENTRY_URL -e SENTRY_AUTH_TOKEN \
+timeout -k 10 "${UPLOAD_TIMEOUT:-120}" docker run --rm --init -e SENTRY_URL -e SENTRY_AUTH_TOKEN \
 	-e SENTRY_CLI_NO_TELEMETRY=1 -e SENTRY_CLI_NO_UPDATE_CHECK=1 -e DO_NOT_TRACK=1 \
 	-v "${maps}:/maps:ro" \
 	"${image}" sourcemap upload kaleem/staging-dashboard /maps/assets \
