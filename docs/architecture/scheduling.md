@@ -138,9 +138,9 @@ scheduling's own tests (the close-out matrix reads the rows).
 
 ### Does not do
 
-- **Reminders and report notices.** Booking, matching, teacher-change, no-show and clock-change
-  notices are built (see "Notices" and `notifications.md`). Nothing reminds anyone before a
-  session or tells a family that a report was filed.
+- **Report notices.** Booking, matching, teacher-change, no-show, clock-change and session-reminder
+  notices are built (see "Notices", "Session reminders" and `notifications.md`). Nothing tells a
+  family that a report was filed.
 - **Trials.** Dropped in ADR-0046. The roadmap's old `TrialRequest` / `TrialSession` entry is stale.
 - **Group lessons.** A room holds exactly two participants (ADR-0034).
 - **Session reports and ratings.** `assessment`.
