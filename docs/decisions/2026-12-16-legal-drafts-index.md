@@ -127,8 +127,9 @@ sentence with no source is cut, not published. The tags are removed at publicati
    starts at once, tax-inclusive price display, and the licence kaleem takes over
    uploaded content.
 9. **A parent's view after 18.** A linked parent sees a student's lesson reports, points,
-   level, streak and badges, and may rate the lessons, for as long as the link exists. Nothing
-   changes when the student turns 18. Should that access stop, or need the student's
+   level, streak and badges, and may rate the lessons, for as long as the link exists. At 18
+   the parent stops managing the student's sign-in and the student can end the link
+   themselves; nothing else changes by itself. Should that access stop, or need the student's
    agreement, at that age?
 10. **What a rated person may see.** A teacher may rate a student. No page
     shows that rating to the family; the student's export gives the stars and date but not that
@@ -177,7 +178,8 @@ These are facts the drafts cannot yet state as controls; most are already public
 `ISSUES.md` or are units owed in the programme, and none is a code change here (D10).
 
 - The upload purge and the offsite-copy expiry are owed by `cur-content-retention`.
-- The 30-day rolling backup is owed by the backup units (`dec-backup-policy`).
+- The nightly backup is built and not running: it waits on storage and the owner's keys
+  (`dec-backup-policy`, ADR-0083). Copies are deleted after 28 days, inside the 30 promised.
 - The staff-read log (ADR-0069) does not cover every staff view of personal data yet, and the
   separate admin site records changes, not reads. The drafts do not claim that every read is
   logged.
