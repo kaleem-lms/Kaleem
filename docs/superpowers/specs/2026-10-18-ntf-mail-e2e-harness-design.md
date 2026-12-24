@@ -2,9 +2,9 @@
 name: ntf-mail-e2e-harness
 phase: v1
 modules: [ci, identity]
-status: draft
+status: shipped
 created: 2026-10-18
-closed: null
+closed: 2026-10-18
 ---
 
 ## Goal

@@ -703,7 +703,7 @@ Each session's parties (`notices.parties()`: teacher, student, every linked pare
   from each blue-green colour, writes nothing, and a start edited in place is reminded again. A
   rebook makes a new session, which gets its own reminders.
 - **Release order.** The task shipped with no beat entry. `scheduling-send-session-reminders`
-  (`crontab(minute="2-59/10")`) lands one release later.
+  (`crontab(minute="2-59/10")`) landed one release later, in meta #428 on 2026-12-24.
 - **First run:** everyone with a session in the next 24 hours is reminded at once, which is correct.
 - While email is not configured the in-app reminder works and the email is recorded as
   `channel_unconfigured`; it is not sent later.
@@ -1166,9 +1166,9 @@ figure here: closing a lesson already writes the earning line on the server (ADR
 
 ## Deliberately not here
 
-- **Push** for any notice (no sender yet), and report notices, a report falling due included
-  (`asm-report-notices`). The notices that are built are under "Notices" and "Session reminders",
-  and in `notifications.md`.
+- **Push** for any notice (no sender yet). The notices that are built are under "Notices" and
+  "Session reminders", and in `notifications.md`; the two report notices are `assessment`'s
+  (`assessment.md`).
 - **Trials** (ADR-0046) and **group lessons** (ADR-0034).
 - **Moving a single occurrence in place.** A cancelled session's refunded unit can be rebooked
   onto a one-off (see Booking and quota), but an occurrence is never moved: it is cancelled and

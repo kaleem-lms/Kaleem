@@ -98,6 +98,8 @@ Test paths are in the backend repository unless another repository is named.
   `test_account_throttles.py`).
 - An invite code makes one link, also under concurrent use
   (`tests/test_invite_accept_race.py`).
+- A parent manages the sign-in only of a child they added, until the child is 18
+  (`tests/test_object_access_matrix.py`, the sign-in rows; #421, after this review).
 - One size limit for request bodies that are not uploads
   (`kaleem/platform/tests/test_request_body_limit.py`).
 

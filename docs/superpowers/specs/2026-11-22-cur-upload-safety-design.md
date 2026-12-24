@@ -2,9 +2,9 @@
 name: cur-upload-safety
 phase: v1 (wave 3, content stream)
 modules: [content]
-status: approved
+status: shipped
 created: 2026-11-22
-closed: null
+closed: 2026-11-22
 ---
 
 ## Goal
