@@ -72,7 +72,7 @@ describe the rule only. New tests go in new files where a file is shared with th
 
 ### Meta (`meta-id-signin-silent`)
 
-13. [x] ADR-0058, in place and dated 2026-12-24: `email_not_verified` is retired and not reused; one
+13. [ ] (the `CLAUDE.md` D3 row is added at landing; the rest is done) ADR-0058, in place and dated 2026-12-24: `email_not_verified` is retired and not reused; one
     hand-written code remains. ADR-0080, same way: an attempt is given back when the sign-in is
     accepted. `docs/architecture/identity.md` (limits, login, resend, error codes, the sign-up mail
     table), `docs/architecture/platform.md` line 366. `CLAUDE.md` D3: one row, with what is not
