@@ -48,7 +48,12 @@ is a local host. Sign in with:
 | Student with upcoming lessons | `e2e.booked@kaleem.test` | booked lessons, one joinable now (teacher `e2e.teacher@kaleem.test`) |
 
 The password is `E2E_PASSWORD` in
-`backend/kaleem/identity/management/commands/seed_e2e.py`; it is not repeated here. Run
+`backend/kaleem/identity/management/commands/seed_e2e.py`; it is not repeated here.
+
+Staff also need a code (ADR-0084). The seed gives `e2e.staff` a fixed key,
+`STAFF_TOTP_SECRET` in the same file: add it once to an authenticator app (choose "enter a
+setup key", time based) and type the code after the password. To try first-time setup, sign in
+as `e2e.staff.new@kaleem.test`, which has no device. Run
 `just seed` again whenever you want the time-relative lessons (joinable now, still to
 close) moved back into place: it converges on the same accounts and does not reset the
 database. The other accounts in the manifest (billing states, family, rebook) are listed

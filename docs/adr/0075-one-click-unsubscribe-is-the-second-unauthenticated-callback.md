@@ -117,3 +117,10 @@ final setup step.
   through the real SDK to catch that.
 - Reviewers treat `csrf_exempt` anywhere outside this view and the Stripe webhook as a red
   flag.
+
+## Note, 2026-12-24
+
+`lb-error-tracking` replaced the query-string scrub with an allowlist: an error report is a new
+event that holds no URL, query string, header or body at all, and no transaction is sent
+(`kaleem/platform/error_events.py`, tested in `test_error_events.py`). The control this ADR asks
+for holds by construction.
