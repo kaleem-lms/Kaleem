@@ -125,7 +125,7 @@ Test paths are in the backend repository unless another repository is named.
   check whom it names).
 - Logs hold no query string, credential path, address or header
   (`kaleem/platform/tests/test_access_log.py`, `test_gunicorn_logging.py`,
-  `test_sentry_scrub_real_events.py`).
+  `test_error_events.py`).
 
 ### A10 Mishandling of Exceptional Conditions
 

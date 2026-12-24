@@ -4,7 +4,8 @@ Uptime checks, heartbeats and alert mail by Gatus on a separate monitoring host,
 memory check on every host (ADR-0006, amendment 2026-12-23). The files are in `infra/monitoring/`.
 The deploy carries none of them: everything here is done by hand, from a checkout on the
 operator's machine. `<monitor>` and `<staging>` below are the SSH names of the two hosts. No host
-name, address or value belongs in this repository.
+name, address or value belongs in this repository. The monitoring host can also run the error
+tracker (GlitchTip): see "The error tracker".
 
 Until a monitoring host exists, nothing is monitored and the deploy behaves as before.
 
@@ -18,6 +19,7 @@ Until a monitoring host exists, nothing is monitored and the deploy behaves as b
 | `staging/marketing` | `/` is not 200, or the certificate | as above |
 | `staging/signaling` | `/health/live/` is not `healthy`, or the certificate | `journalctl -t kaleem-signaling-1 --since -30m` |
 | `staging/turn` | TCP 3478 does not accept a connection (this says nothing about media relaying) | `docker ps`, `journalctl -t kaleem-coturn-1 --since -30m` |
+| `monitor/tracker` | the error tracker's `/_health/full/` is not 200 with `status: ok`, or its certificate (only where a tracker is configured) | `docker compose ... logs glitchtip tracker-db` ("The error tracker") |
 | `<env>/disk` | `/` or `/var/lib/docker` is 80% used, has under 15 GiB free or 90% of its inodes used (the monitoring host: 5 GiB), **or** the host stopped reporting | the status page says which; `df -h`, `df -i`, `docker system df`, `journalctl --disk-usage` |
 | `<env>/memory` | under 768 MiB of memory available three times in a row (the monitoring host: 384), or quiet for about three intervals (45 minutes) | `free -h`, `docker stats --no-stream` |
 | `<env>/backup` | last night's offsite backup failed, **or** none has reported for 26 hours (also until it is set up) | the status page names the step; `journalctl -u kaleem-backup --since -2d`; `backup-restore.md` |
@@ -78,6 +80,7 @@ Size: 2 CPUs, 4 GB of memory, 40 GB of disk, in the EU, in another location than
 | `STAGING_HEARTBEAT_TOKEN`, `MONITOR_HEARTBEAT_TOKEN` | two different outputs of `openssl rand -hex 32` |
 | `ALERT_SMTP_HOST`, `ALERT_SMTP_USERNAME`, `ALERT_SMTP_PASSWORD`, `ALERT_FROM`, `ALERT_TO` | the mail account and the operator's address. All five, or none |
 | `ALERT_SMTP_PORT` | leave empty for 587 (STARTTLS) |
+| `TRACKER_DOMAIN`, `TRACKER_SECRET_KEY`, `TRACKER_DB_PASSWORD` | the error tracker: all three, or none ("The error tracker") |
 
 ```bash
 # in bash: type the password at the silent prompt
@@ -125,6 +128,113 @@ are `DISK_MAX_USED_PERCENT` and `INODE_MAX_USED_PERCENT`.
 
 The files do not travel with the deploy: after they change, run the install command again (it
 changes nothing when nothing changed).
+
+## The error tracker
+
+GlitchTip and its PostgreSQL run on the monitoring host (`docker-compose.tracker.yml`). `up.sh`
+starts them only when the three `TRACKER_*` values are in `.env`; without them nothing changes
+anywhere, and no application sends a report. Below, `compose` means
+`sudo docker compose -f docker-compose.monitoring.yml -f docker-compose.tracker.yml` in
+`/opt/kaleem-monitoring`.
+
+**Set it up.**
+
+1. Point a second DNS name at the monitoring host. It must resolve before `up.sh`.
+2. In `.env`: `TRACKER_DOMAIN` (that name, without `https://`), and `TRACKER_SECRET_KEY` and
+   `TRACKER_DB_PASSWORD`, each from `openssl rand -hex 32`. Put both in the password manager.
+   The database password is set when the database is first made: editing `.env` later does not
+   change it. The tracker sends mail with the `ALERT_SMTP_*` values, over STARTTLS only.
+3. `sudo ./up.sh`. It ends with `error tracker: configured`. Sign-up is closed from the start.
+4. `sudo ./tracker-setup.sh` (it mails `ALERT_TO`; an address as the argument overrides it). It
+   makes the organisation, the projects `staging-api` and `staging-dashboard`, the mail alert and
+   a token for CI, and prints both DSNs and, once, the token. A second run changes nothing.
+5. Give the operator a password: `compose exec glitchtip ./manage.py changepassword <address>`.
+   Sign in at `https://<tracker domain>/`.
+6. Repository secrets (meta repository, Actions): `TRACKER_URL` (`https://<tracker domain>`) and
+   `TRACKER_UPLOAD_TOKEN` (the token). The next deploy uploads the dashboard's source maps.
+7. Give the applications their DSNs. On staging, in `.env.production`: `SENTRY_DSN` (the
+   `staging-api` DSN) and `DASHBOARD_ERROR_DSN` (the `staging-dashboard` one). **Editing that file
+   recreates `signaling` and `postgres` at the next deploy**: do it once, with the other setup
+   values, with no lesson in progress.
+
+**Send one test event per surface**, then check the two issues and the two mails. The backend,
+on staging:
+
+```bash
+docker exec -i kaleem-django-<colour>-1 python manage.py shell <<'EOF'
+import sentry_sdk
+try:
+    raise RuntimeError("tracker test")
+except RuntimeError:
+    sentry_sdk.capture_exception()
+sentry_sdk.flush()
+EOF
+```
+
+The dashboard: on its sign-in page, run this in the browser's console, press the theme button,
+and reload. The issue shows the dashboard's own file and line, which proves the source maps.
+
+```js
+Storage.prototype.setItem = () => { throw new Error("tracker test"); };
+```
+
+An error typed wholly into the console is not sent: a report needs a line of our own code.
+
+**Reading a report.** It holds the type, file, line, source, release and route, and never the
+message. For the backend the message is in staging's journal at the event's time:
+`journalctl -t kaleem-django-<colour>-1 -t kaleem-celery-worker-<colour>-1 --since "<time>" | grep <Type>`.
+For the dashboard it is nowhere, on purpose. GlitchTip mails once per issue: one that comes back
+after being resolved shows only in the list.
+
+**Upgrade.** Take a dump first (below): a new version migrates the database, and going back may
+need it. Change the version **and** digest in `docker-compose.tracker.yml` by PR (CI runs the
+tracker tests against them), copy the files, `sudo ./up.sh`. Within 7 days for a security
+release. Rolling back is the previous pin, and the dump if the database had changed.
+
+**Backup.** By hand for now (`ISSUES.md`): the nightly job of `backup-restore.md` runs on the
+application host and does not reach this database. Take a dump before each upgrade and at the
+monthly check, from the operator's computer, encrypted to the public keys of `backup-restore.md`
+("One-time key steps"). Keep a dump at most 28 days. `sudo` on the monitoring host must not ask for
+a password here (or log in as root).
+
+```bash
+ssh <monitor> 'cd /opt/kaleem-monitoring && sudo docker compose -f docker-compose.monitoring.yml \
+  -f docker-compose.tracker.yml exec -T tracker-db pg_dump -U glitchtip -Fc glitchtip' |
+  age -R backup-recipients.txt >glitchtip-<date>.dump.age
+```
+
+**Restore.** With the same `.env`, after `up.sh` (not `tracker-setup.sh`). On the monitoring host:
+
+```bash
+compose stop glitchtip
+compose exec -T tracker-db dropdb -U glitchtip glitchtip
+compose exec -T tracker-db createdb -U glitchtip glitchtip
+```
+
+On the operator's computer:
+
+```bash
+age -d -i kaleem-backup-1.key glitchtip-<date>.dump.age |
+  ssh <monitor> 'cd /opt/kaleem-monitoring && sudo docker compose -f docker-compose.monitoring.yml \
+    -f docker-compose.tracker.yml exec -T tracker-db pg_restore -U glitchtip -d glitchtip --exit-on-error'
+```
+
+Then `compose start glitchtip`. The DSNs and the CI token are the old ones.
+
+Source maps are not backed up. If the `tracker_uploads` volume was lost too, the database still
+lists the files, and the tracker does not store a file it already lists: clear the list, so that the
+next release uploads all of its maps.
+
+```bash
+compose exec -T glitchtip ./manage.py shell -c 'from apps.files.models import FileBlob; FileBlob.objects.all().delete()'
+```
+
+Without a dump, `up.sh` and `tracker-setup.sh` rebuild the tracker; history is lost and the DSNs
+and token change.
+
+**A lost or leaked CI token:** delete it
+(`compose exec glitchtip ./manage.py shell -c 'from apps.api_tokens.models import APIToken; APIToken.objects.filter(label="ci-source-maps").delete()'`),
+run `tracker-setup.sh` again and replace the repository secret.
 
 ## Add a check or a heartbeat
 
@@ -179,6 +289,8 @@ start and sends nothing.
    `sudo /usr/local/lib/kaleem/heartbeat.sh staging_disk fail test`. The mail arrives; the next
    timer run (within 5 minutes) resolves it, with a second mail.
 3. Run the install command again on each watched host.
+4. With the error tracker: read its issue list, take a dump ("The error tracker", "Backup"), and
+   look for newer GlitchTip and PostgreSQL releases ("Upgrade").
 
 The watcher has two limits: GitHub delays and drops scheduled runs (the hourly one
 ran twice in its first 17 hours, so a dead monitor is noticed within hours, not one), and it disables schedules
@@ -186,9 +298,10 @@ after 60 days without activity in the repository.
 
 ## Rebuild after a loss
 
-Nothing is backed up: configuration is in git, history is disposable, `.env` is in the password
-manager. New host, DNS, then "Build the monitoring host" from step 1. The tokens stay the same, so
-the watched hosts need no change.
+The uptime stack is not backed up: configuration is in git, history is disposable, `.env` is in
+the password manager. New host, DNS, then "Build the monitoring host" from step 1. The tokens stay
+the same, so the watched hosts need no change. The error tracker has one thing to restore, its
+database ("The error tracker", "Backup").
 
 ## Remove
 
@@ -196,7 +309,9 @@ the watched hosts need no change.
   `/etc/systemd/system/kaleem-host-check.*`, `host-check.sh` and `heartbeat.sh` in
   `/usr/local/lib/kaleem/`, and `/etc/kaleem/heartbeat.env`, and run `sudo systemctl daemon-reload`.
 - The monitor: `sudo docker compose -f docker-compose.monitoring.yml down` (`-v` also deletes the
-  history and certificates), and remove the `MONITOR_HEALTH_URL` secret.
+  history and certificates), and remove the `MONITOR_HEALTH_URL` secret. With the error tracker,
+  name both compose files (`down -v` then deletes its events and source maps), take the DSNs out
+  of `.env.production` and remove the `TRACKER_URL` and `TRACKER_UPLOAD_TOKEN` secrets.
 
 Neither touches a container of the application.
 
@@ -213,3 +328,6 @@ Neither touches a container of the application.
 6. With `MONITOR_HEALTH_URL` set, run "Monitor watch": green. Stop Gatus
    (`docker compose -f docker-compose.monitoring.yml stop gatus`), run it again: red, and GitHub
    mails. Start it.
+7. With the error tracker: a sign-up on its address is refused, one test event per surface arrives
+   readable with its mail, the stored events show no client address, and the disk figure after a
+   week fits the size in the amendment.

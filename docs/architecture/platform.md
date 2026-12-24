@@ -310,6 +310,31 @@ header or client address, and it redacts the error log's request URI. The produc
 and both compose colours start gunicorn with `-c gunicorn.conf.py`. The nginx images log the
 path only through their own `log_format`.
 
+## Error reports
+
+`error_events.py`. With `SENTRY_DSN` set, `init_error_tracking` starts the Sentry SDK for error
+reports only, sent to the self-hosted tracker (ADR-0006, amendment). Without it nothing is
+imported or sent. `SENTRY_RELEASE` and `SENTRY_ENVIRONMENT` label the reports and are optional.
+
+Many users are children, so `before_send` (`build_event`) does not clean the SDK's event: it
+builds a new one from an allowlist, and a field an SDK upgrade adds is not copied.
+
+| Sent | Never sent |
+| --- | --- |
+| event id, time, level, platform, SDK, release, environment | the exception's message text |
+| exception type, module, mechanism; each frame's file, function, line, column and `in_app`; source lines of our own frames | frame variables, module list, server name |
+| the route pattern or task name, the request method, the logger, and a `kaleem.*` logger's message template | URL, query string, body, headers, cookies, log arguments, task arguments, breadcrumbs, `extra`, any user identifier |
+
+Events are grouped by the exception's type and our last frame. If building an event fails it is
+dropped. Tracing, profiling, sessions, logs, metrics and client reports are off.
+
+A `logger.error`, `exception` or `critical` call in `kaleem/` must use a literal template: it is
+sent as the message. A test reads the source. The full message is in the application host's
+journal, at the event's time.
+
+The dashboard applies the same rule in `dashboard/src/lib/errors/` with its own lazily loaded
+SDK. The signaling and inbox relays report nothing.
+
 ## Per-environment settings
 
 Decision: the 2026-10-26 amendment to `docs/adr/0019-frontend-delivery-and-same-site-auth.md`.
