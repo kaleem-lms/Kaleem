@@ -2,9 +2,9 @@
 name: id-parent-sign-in-scope
 phase: v1 (wave 5, sec stream)
 modules: [identity]
-status: draft
+status: shipped
 created: 2026-12-24
-closed: null
+closed: 2026-12-24
 ---
 
 ## Goal
@@ -79,6 +79,7 @@ names and "You can remove this link when you are 18."
 | A password while adding a child of 18 or older | 400 on `password`, no account created |
 | Removing a link under 18, or with no birthdate | 403 `permission_denied` |
 | Removing a link that is not there (second tab, stranger) | 404; the card refetches |
+| After the last link is removed | The card stays for that visit, saying there are no linked parents, so focus has its heading; it is gone on the next load |
 | Network failure | a message in the dialog; the link stays |
 
 ## What removing a link does
