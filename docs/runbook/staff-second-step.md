@@ -6,6 +6,7 @@ ask. There is no way to turn it off for an account.
 
 Run the commands inside the live backend container:
 `docker exec -it <backend container> python manage.py staff_second_step <action>`.
+`enrol` is run without `-it` (see "Staging checks").
 
 ## Commands
 
@@ -63,6 +64,10 @@ under the new key only when it is replaced, so keep the old key listed until eve
 has replaced theirs, or reset them. Without the fallback every device is unreadable: sign-in
 refuses, the log says `identity.second_step.secret_unreadable`, and `reset` is the way back.
 
+If the key is being changed because it may have been exposed, do **not** list it as a fallback:
+Django would go on accepting it for sessions and links too. Change it, then `reset` each staff
+device; everyone signs in again.
+
 ## After the release that introduces it
 
 1. `status`.
@@ -73,7 +78,11 @@ refuses, the log says `identity.second_step.secret_unreadable`, and `reset` is t
 ## Staging checks
 
 The staff-check account is enabled only during a check. After enabling it, run `enrol` with its
-output written to a private file (mode 600), and compute codes from that key. Before disabling
+output written to a private file (mode 600), and compute codes from that key:
+
+`docker exec <backend container> python manage.py staff_second_step enrol EMAIL > <private file>`
+
+No `-t`: a terminal mixes log lines into the output, and the file must hold the key alone. Before disabling
 it, run `reset ... --reason staging_check`.
 
 ## Trouble

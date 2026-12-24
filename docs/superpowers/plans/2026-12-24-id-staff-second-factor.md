@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-24-id-staff-second-factor-design.md
-status: draft
+status: approved
 ---
 
 Branch `feat/id-staff-second-factor` in backend, dashboard and meta. One identity migration, one
