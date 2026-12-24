@@ -67,7 +67,10 @@ has to serve both.
 - **Staging, the conductor's check of 2026-12-24:** the real timer wrote the 24-hour and the
   1-hour reminder exactly once each for the student, the linked parent and the teacher; a second
   run ten minutes later added nothing; a cancelled session got none; both show in the bell and
-  open the schedule. This closes the in-app half of `hg-staging-reminder-check`.
+  open the schedule. A second session was placed 24h15m out: nothing was written while it was
+  more than 24 hours away, and the first run after it came inside (21:02 UTC, for a start at 20:59
+  the next day) wrote one reminder to each of the three. This closes the in-app half of
+  `hg-staging-reminder-check`.
 - **Not shown:** any reminder email on staging, where mail has no credentials.
 
 **Criterion 5.** The floor applies to the total. On their own, `content/models.py` (96.49%),
