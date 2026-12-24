@@ -62,7 +62,7 @@ value to `DJANGO_SECRET_KEY_FALLBACKS` (comma separated) in the same deploy that
 `DJANGO_SECRET_KEY`. Old values stay readable while the old key is listed. A device is written
 under the new key only when it is replaced, so keep the old key listed until every staff member
 has replaced theirs, or reset them. Without the fallback every device is unreadable: sign-in
-refuses, the log says `identity.second_step.secret_unreadable`, and `reset` is the way back.
+refuses, the log says `identity.second_step.device_unreadable`, and `reset` is the way back.
 
 If the key is being changed because it may have been exposed, do **not** list it as a fallback:
 Django would go on accepting it for sessions and links too. Change it, then `reset` each staff
