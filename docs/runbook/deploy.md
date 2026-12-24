@@ -62,6 +62,26 @@ recreates it on the older SHA when it does not. If a deploy aborts at the signal
 by hand" in `docs/runbook/signaling.md`), or it moves the relay onto `DEPLOY_SHA`'s image or
 `:latest`.
 
+## Request size limit
+
+The proxy refuses an API request over 90 MiB with 413, through a `buffering` middleware
+named per colour (`django-blue-body`, `django-green-body`) in the compose file's labels. The
+value sits above the largest request the API accepts (a teacher application, 85 MiB), so the
+API's own readable refusals answer first; raise it together with the API's cap, never below
+it. The payment webhook has its own router with no middleware, and the signaling, chat and
+Flower routers have none. Bodies over 1 MiB are held on the proxy's disk while they arrive,
+and Traefik's buffering also buffers responses. `check-request-limit.sh` tests it in CI. The
+limit comes and goes with the compose file; Traefik itself is not recreated by a change to it.
+
+## The backend image runs unprivileged
+
+The production stage ends as user `app` (uid and gid 10001). The code, collected static
+files and compiled catalogs are root-owned and read-only to it; it writes only to its home
+directory and `/tmp`. Nothing on any service that runs this image mounts a volume, and beat
+keeps its schedule in the database. A new feature that needs to write a file on the
+container's disk has to use one of those two places. To check a running container:
+`docker inspect -f '{{.Config.User}}' kaleem-signaling-1` (prints `app`).
+
 ## Image retention (what keeps the disk bounded)
 
 `ship.sh` removes every `ghcr.io/kaleem-lms/*` image whose tag is a commit SHA unless that SHA is

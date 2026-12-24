@@ -74,7 +74,7 @@ services:
     # `docker logs` for its full life. See signaling/logconf.py.
     command: >
       uvicorn signaling.app:app --host 0.0.0.0 --port 9000 --reload
-      --log-config signaling/logconf.json
+      --ws-max-size 65536 --log-config signaling/logconf.json
     volumes:
       - ./backend:/app
     ports:

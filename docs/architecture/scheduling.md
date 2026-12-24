@@ -878,12 +878,18 @@ them apart:
 | Code | Meaning |
 | --- | --- |
 | `4400` | A frame the service does not accept: not text, not JSON, not an object, or a `type` outside the relayable set |
-| `4401` | Unauthorized: no credential, a bad or expired token, or a token for another room |
+| `4401` | Unauthorized: no credential, a bad or expired token, or a token for another room. Also sent to a seated socket when its token expires |
 | `4409` | Room full: a third participant tried to join |
 | `4410` | Replaced: this participant opened a newer socket and took over their seat. Not an error; the client must not retry |
 
 A refusal is accept-then-close, so the browser sees the code rather than a bare handshake
 failure.
+
+**How long a socket lasts.** As long as its token: the relay closes it, with `4401`, at the
+first instant the token no longer verifies, which is just past the end of the join window.
+The page then asks once for a fresh grant; after the window that is a 409, and the page says
+the room is closed and releases the camera and microphone. The server reads frames of at
+most 64 KiB (`--ws-max-size`).
 
 **The room.** `RoomRegistry` is a process-local dict with `MAX_PEERS = 2`. A seat belongs to a
 *participant* (`user_id`), not to a socket: a second socket from the same person *replaces* the
