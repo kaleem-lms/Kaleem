@@ -9,7 +9,8 @@ staff oversight routes and pages (asm-admin-oversight).
 Specs: `docs/superpowers/specs/2026-10-18-asm-module-foundation-design.md`,
 `docs/superpowers/specs/2026-10-25-asm-report-api-design.md`,
 `docs/superpowers/specs/2026-12-16-asm-ratings-design.md`,
-`docs/superpowers/specs/2026-12-17-asm-admin-oversight-design.md` · ADR-0057 (staff work in
+`docs/superpowers/specs/2026-12-17-asm-admin-oversight-design.md`,
+`docs/superpowers/specs/2026-12-24-asm-report-notices-design.md` · ADR-0057 (staff work in
 the dashboard) · ADR-0069 (the staff-read log) · ADR-0051
 (the edge to scheduling) · ADR-0048 (export and erase hooks) · Status: shipped; no progress
 snapshot (`asm-d-progress-scope`, deferred).
@@ -91,7 +92,7 @@ frozen dataclasses (`ReportInfo`, `ReportView`, `ReportLesson`, `ReportEntry`, `
 | Service | Does |
 | --- | --- |
 | `parse_report_content(data)` | Validates content of a known version; `ValidationError` otherwise |
-| `save_report(author, session_id, content, *, now=None)` | Creates or replaces the lesson's report, for a held lesson inside its window |
+| `save_report(author, session_id, content, *, now=None)` | Creates or replaces the lesson's report, for a held lesson inside its window. Creating it notifies the student and their parents (see "Notices") |
 | `report_view(viewer, session_id, *, now)` | The report (or `None`) with `may_write`, `may_edit`, `editable_until` and the lesson's facts (`lesson: ReportLesson`); applies the read rule |
 | `reports_due(teacher, *, now)` | The teacher's held, unreported lessons inside the window, oldest first; 2 queries |
 | `get_report(session_id)` | The report or `None`; the caller authorizes |
@@ -203,6 +204,40 @@ a child and their parent are one. The family sees the stars of its session's rat
 comment only if it wrote that comment; the teacher who rated a student can write but is
 not shown the rating back (no route returns it).
 
+## Notices
+
+Two kinds (asm-report-notices), registered by `notices.register()` from
+`AssessmentConfig.ready()`. Both are in-app and email, can be switched off by each person,
+link to `/assessments/reports/<session id>` and carry no name, subject or report text. Each
+has its own email body under `templates/notifications/email/kinds/`; the Arabic is a draft
+until `hg-arabic-review`.
+
+| Kind | Recipients | When | Params | Dedupe key |
+| --- | --- | --- | --- | --- |
+| `assessment.report_ready` | the student and every linked parent, never the writer | a report is created | `starts_at` | `report:{report id}` |
+| `assessment.report_reminder` | the session's teacher | a held session still has no report a day after it was recorded | `session_id`, `starts_at` | `session:{session id}` |
+
+**Report ready** is written by `save_report` in the transaction that creates the report, so
+both commit or neither does. Editing a report, a staff correction and a refused save send
+nothing.
+
+**The reminder** is `reminders.send_report_reminders(now=None, *, teacher_id=None)`, in the
+shape of scheduling's reminders (ADR-0085): nothing is stored about what is due, and the
+notification log's unique key is what makes it once. A session is owed one while all of these
+hold: it is `held`; its close-out window is open (so it started under 7 days ago); it has no
+report; its teacher still teaches that student (any active assignment between them,
+ADR-0049); and it was recorded as held 24 hours or more ago (`REMIND_AFTER`; a session with
+no recorded time counts from its start). The wait and the limit of one are the conductor's
+choice: no committed document gives a number, and a report is prompted, never required
+(`asm-d-report-mandatory`). Each session has its own transaction, a `DatabaseError` on one is
+logged and the rest go on, and there is no row lock. A sweep with nothing new costs three
+queries. The kind's `still_due` asks the same questions again (without the 24 hours) just
+before an email is sent.
+
+The task `kaleem.assessment.tasks.send_report_reminders` runs it. Its beat entry ships one
+release after the task name (the blue-green rule): `assessment-send-report-reminders`, hourly
+at minute 19, so a reminder arrives at about the time of day the session was closed out.
+
 ## Retention
 
 Reports live as long as their lesson (they cascade with it). Ratings, 12 months (read as
@@ -247,8 +282,8 @@ One hook pair, `assessment.records`, registered from `AssessmentConfig.ready()`
 
 `assessment` may import `kaleem.platform` and call `identity.services` and
 `scheduling.services` (and `platform.staff_reads` and `platform.permissions` for the staff
-routes); as a notifications producer it may also call `notifications.services` (ADR-0059),
-which it does not use yet. Four contracts in `backend/pyproject.toml` hold it (ADR-0051): the
+routes); as a notifications producer it calls `notifications.services` (ADR-0059), for the
+two kinds under "Notices". Four contracts in `backend/pyproject.toml` hold it (ADR-0051): the
 "except identity and scheduling" forbidden contract with three named transitive edges
 ignored, and a mirror for each of `identity.models`, `scheduling.models` and
 `notifications.models`. Tests are exempted from the identity and scheduling mirrors because
@@ -313,8 +348,8 @@ kaleem staff on {date}", to the family and the teacher.
 
 ## Not here yet
 
-Notices and reminders (asm-report-notices), including any notice of a hidden rating or a
-corrected report; a screen for the staff-read log or for hide and show history; staff views
+A notice of a hidden rating, an edited report or a corrected one; a second reminder or a
+digest; telling staff about a missing report (they have the list on `/staff/assessment`); a screen for the staff-read log or for hide and show history; staff views
 of teacher-to-student ratings; a teacher reading back their own rating of a student; a "rate your session" reminder; a progress snapshot; a teacher's list of reports already filed (a filed report is reachable to edit only
 by its URL until its window closes). The write contract flow ("a filed report persists and
 leaves Reports due") is `dashboard/e2e/report-form.spec.ts`; the reading side is
@@ -330,7 +365,9 @@ fixture report on the assessment teacher's earliest held lesson and deletes any 
 rating a flow left on that teacher's lessons in the window, so a reseed converges (and
 `e2e/ratings.spec.ts` starts from no rating). It reaches lessons
 through `scheduling.services.sessions_between` and writes through `services.save_report`, so
-no import contract changes. The accounts and the four lesson states it works on are described
+no import contract changes. Filing the report leaves the student and the parent a "report is
+ready" notice, and the seed then runs the reminder sweep for this teacher alone with its clock
+`REMIND_AFTER` ahead, so the teacher holds one reminder for `heldUnreported`. The accounts and the four lesson states it works on are described
 in `docs/architecture/scheduling.md` ("E2E fixtures") and
 `docs/superpowers/specs/2026-10-25-asm-e2e-fixtures-design.md`; the TS side is
 `dashboard/e2e/accounts/assessment.ts`.

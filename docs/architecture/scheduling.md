@@ -73,7 +73,8 @@ into a model or `save()` one. The DTOs carry ids, times, status, subject and peo
 Bounds are constants: `MAX_WINDOW` 31 days for `sessions_between`, `MAX_HISTORY_LIMIT` 100 for
 `session_history` (a keyset page, newest first), `MAX_NEXT_LIMIT` 50 for `next_sessions`.
 `SessionInfo.outcome` is `None` until a lesson is closed out, and a caller must never read `None`
-as an outcome (see "Closing a lesson").
+as an outcome (see "Closing a lesson"). `outcome_recorded_at` is when it was recorded, `None`
+until then; assessment's report reminder counts its day from it.
 Every read except `get_quota` takes UTC-aware instants and raises `ValidationError` on a naive
 one. Turning a viewer's local day into instants, DST included, is the caller's job.
 
@@ -1010,7 +1011,8 @@ with another entitled student's open request would offer it to this teacher. The
 subscription allows four lessons a cycle and all four are used, so a fifth state needs a second
 student. Rules for flows that use these: write only to your own lesson, and assert on your own
 row rather than a list's length. `seed_e2e_assessment` (assessment) then files the fixture
-report; the accounts come from identity's `seed_e2e`.
+report and runs assessment's report-reminder sweep for this teacher; the accounts come from
+identity's `seed_e2e`.
 
 `seed_e2e_manual_match` gives the staff manual-match flow its own pair: `e2e.manual.student`
 waiting for a `tafsir` teacher and `e2e.manual.teacher`, who teaches it. `tafsir` is a subject
@@ -1170,9 +1172,9 @@ figure here: closing a lesson already writes the earning line on the server (ADR
 
 ## Deliberately not here
 
-- **Push** for any notice (no sender yet), and report notices, a report falling due included
-  (`asm-report-notices`). The notices that are built are under "Notices" and "Session reminders",
-  and in `notifications.md`.
+- **Push** for any notice (no sender yet). The notices that are built are under "Notices" and
+  "Session reminders", and in `notifications.md`; the two report notices are `assessment`'s
+  (`assessment.md`).
 - **Trials** (ADR-0046) and **group lessons** (ADR-0034).
 - **Moving a single occurrence in place.** A cancelled session's refunded unit can be rebooked
   onto a one-off (see Booking and quota), but an occurrence is never moved: it is cancelled and
