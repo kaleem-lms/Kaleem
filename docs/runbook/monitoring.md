@@ -13,12 +13,14 @@ Until a monitoring host exists, nothing is monitored and the deploy behaves as b
 | Alert subject | What it means | First thing to do |
 | --- | --- | --- |
 | `staging/api` | `/health/ready/` is not 200 with `status: ok` (API or database), or its certificate has under 14 days left | open the address; on the host, `docker ps` and `journalctl -t kaleem-django-<colour>-1 --since -30m` |
+| `staging/background` | `/api/v1/health/background/` does not answer `alive`: the ten-minute event sweep has not finished for 25 minutes: beat, the workers, the broker or the database stopped, the sweep itself keeps failing or the queue is over 25 minutes long; or the API is down. The mail arrives about 17 to 28 minutes after the stop | if `staging/api` mailed too, start there. Otherwise `docker ps`, `journalctl -t kaleem-celery-beat-<colour>-1 --since -1h`, `journalctl -t kaleem-celery-worker-<colour>-1 --since -1h`, then the broker, `journalctl -t kaleem-redis-1 --since -1h` |
 | `staging/dashboard` | `/login` is not 200, or the certificate | `docker ps`, `journalctl -t kaleem-traefik-1 --since -30m` |
 | `staging/marketing` | `/` is not 200, or the certificate | as above |
 | `staging/signaling` | `/health/live/` is not `healthy`, or the certificate | `journalctl -t kaleem-signaling-1 --since -30m` |
 | `staging/turn` | TCP 3478 does not accept a connection (this says nothing about media relaying) | `docker ps`, `journalctl -t kaleem-coturn-1 --since -30m` |
 | `<env>/disk` | `/` or `/var/lib/docker` is 80% used, has under 15 GiB free or 90% of its inodes used (the monitoring host: 5 GiB), **or** the host stopped reporting | the status page says which; `df -h`, `df -i`, `docker system df`, `journalctl --disk-usage` |
 | `<env>/memory` | under 768 MiB of memory available three times in a row (the monitoring host: 384), or quiet for about three intervals (45 minutes) | `free -h`, `docker stats --no-stream` |
+| `<env>/backup` | last night's offsite backup failed, **or** none has reported for 26 hours (also until it is set up) | the status page names the step; `journalctl -u kaleem-backup --since -2d`; `backup-restore.md` |
 | a red "Monitor watch" run (mail from GitHub) | the monitoring host or its monitor does not answer | the sections "Looking at the monitor" and "Rebuild" below |
 
 A check mails after three failures in a row (about three minutes), reminds every 6 hours while it
@@ -32,7 +34,8 @@ signed in with the UI user. A quiet heartbeat says `heartbeat: no update receive
 that host, and that it can reach the monitor.
 
 Three failures a minute apart should ride out the container recreations of a deploy. If a deploy
-does mail, look at the deploy first (`deploy.md`).
+does mail, look at the deploy first (`deploy.md`). A rollback to a release from before the
+background check has no such page, so `staging/background` mails until a newer release is back.
 
 ## Build the monitoring host
 
@@ -177,7 +180,8 @@ start and sends nothing.
    timer run (within 5 minutes) resolves it, with a second mail.
 3. Run the install command again on each watched host.
 
-The watcher has two limits: GitHub can delay or drop a scheduled run, and it disables schedules
+The watcher has two limits: GitHub delays and drops scheduled runs (the hourly one
+ran twice in its first 17 hours, so a dead monitor is noticed within hours, not one), and it disables schedules
 after 60 days without activity in the repository.
 
 ## Rebuild after a loss
@@ -199,7 +203,7 @@ Neither touches a container of the application.
 ## Acceptance (once, when the host exists)
 
 1. Build it by this runbook alone. A gap in the runbook is a defect.
-2. `up.sh` succeeds; the five staging checks stay green for an hour, across one deploy. If the edge
+2. `up.sh` succeeds; the six staging checks stay green for an hour, across one deploy. If the edge
    provider refuses the checks, allow the monitor's address there.
 3. On staging, `docker inspect -f '{{.Name}} {{.State.StartedAt}}'` for `signaling`, `postgres` and
    `traefik` before and after the install: identical. Both heartbeats arrive.

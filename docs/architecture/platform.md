@@ -3,7 +3,7 @@
 The cross-cutting module. Every business module may import `kaleem.platform`; platform
 imports none of them (the forbidden contract in `pyproject.toml`, which
 `tests/test_import_contracts_cover_every_module.py` keeps in step with the installed
-modules). Its only tables are the event bus's (`DomainEvent`, `HandledEvent`, below) and the staff-read audit log's (`StaffRead`, below).
+modules). Its only tables are the event bus's (`DomainEvent`, `HandledEvent`, below), the staff-read audit log's (`StaffRead`, below) and the background-job stamp (`Heartbeat`, below).
 
 Spec for the personal-data registry: `docs/superpowers/specs/2026-10-18-plat-dsar-registry-design.md`.
 Decision: `docs/adr/0048-export-erase-hook-contract.md`.
@@ -24,7 +24,7 @@ Decision: `docs/adr/0063-domain-event-bus.md`.
 | Middleware | `middleware.py` | `RequestIDMiddleware` |
 | Logging | `logging.py` | `JSONFormatter` for structured logs |
 | Access-log policy | `access_log.py`, `gunicorn_logging.py` | paths only, credential paths masked; below |
-| Health | `views.py` | `/health/live/` and `/health/ready/` (outside `/api/v1/`, on the closed allowlist) |
+| Health | `views.py`, `heartbeat.py`, `models.py` (`Heartbeat`) | `/health/live/` and `/health/ready/` (outside `/api/v1/`, on the closed allowlist), and `GET /api/v1/health/background/` (below) |
 | Email task | `tasks.py` | `send_templated_email`, which renders and sends in the worker (notifications and identity both call it), and `send_email_message`, the Celery send of one already-rendered email, kept for one release for an old-colour web process and the CI worker probe |
 | Email | `email.py`, `templates/platform/email/`, `management/commands/send_sample_email.py` | the bilingual layout, the renderer and the guarded send; below |
 | Seed command | `management/commands/seed.py` | `manage.py seed [basic]`: runs the e2e manifest through `seed_e2e_all` by name; refuses unless `DEBUG` is on and the `FRONTEND_URL` host is loopback; takes no password |
@@ -84,7 +84,7 @@ producer's dataclass. Ignore a `version` you do not know.
 | Job | What it does |
 | --- | --- |
 | `deliver_event(id)` | Runs the unhandled pairs of one event. An unknown type, no subscriber or a purged event is a no-op |
-| `sweep_pending_events` | Every 10 minutes: re-enqueues events with an unhandled subscribed pair aged 5 minutes to 24 hours. Covers a lost enqueue, a crashed worker, an old-colour worker that did not know a handler, and a handler deployed in the last day |
+| `sweep_pending_events` | Every 10 minutes: re-enqueues events with an unhandled subscribed pair aged 5 minutes to 24 hours. Covers a lost enqueue, a crashed worker, an old-colour worker that did not know a handler, and a handler deployed in the last day. When it finishes it stamps the background heartbeat (below) |
 | `purge_old_events` | Daily: deletes events older than `events.RETENTION` (90 days) in batches of 1000; `HandledEvent` rows cascade |
 | `manage.py replay_events [--handler H] [--type T] [--since ISO] [--dry-run]` | Runs the missing pairs in-process, for anything the sweep's window no longer covers (a handler added later backfills this way). `--dry-run` only lists them |
 | `manage.py event_bus_probe [--timeout N]` | Publishes `platform.bus_probe` and waits until a real worker records its handler. Runs in the CI e2e job after "Prove the worker executes a task", and works on any host |
@@ -272,6 +272,31 @@ Decision: `docs/adr/0080-rate-limiting.md`, which holds the table of limits.
   nothing and lets the attempt through. Releasing is best effort in both.
 - The first refusal in a window logs `rate_limited scope=<scope>`, with no ident.
 
+## API access tests
+
+Two files in `backend/tests/` hold the access rules for the whole API (ADR-0082).
+
+- `test_api_access_surface.py` walks the URLconf and needs no entry per route: signed out is
+  refused everywhere but a closed list of public views, a person without `is_staff` is refused
+  on every staff route, a signed-in write needs the CSRF token (the webhook and the one-click
+  unsubscribe apart, ADR-0025 and ADR-0075), and a signed-out write from an untrusted origin is
+  refused. A new public view goes on `PUBLIC` there with its reason.
+- `test_object_access_matrix.py` is role by route for every non-staff route that names an
+  object. **To add a route:** add a `Case` to the list of its module: the route pattern, the
+  method, the path built from the world, `allowed` (role to status), `refused` for everyone
+  else and `also` for the exceptions. Take the expected answers from the spec, not the code. A
+  refused role must read no string holding `ZZ` and change no row; mark a read with
+  `shows=True` so an allowed answer must hold the owners' text. A route with an id in its path
+  and no case fails `test_every_route_with_an_id_is_covered`.
+
+**Signed-out writes.** `platform.permissions.TrustedOrigin` applies the CSRF middleware's
+origin rule (this host or `CSRF_TRUSTED_ORIGINS`) to the views a signed-out person posts to,
+which carry no CSRF token. A request without `Origin` passes.
+
+**Request body limit.** `platform.middleware.RequestBodyLimitMiddleware` answers 413
+`{"error_code": "request_too_large"}` to a body over `DATA_UPLOAD_MAX_MEMORY_SIZE` that is not
+`multipart/form-data`, before any view reads it. Uploads keep their own size caps.
+
 ## Access-log policy
 
 Decision: `docs/adr/0053-access-log-policy.md`.
@@ -350,6 +375,21 @@ which has no import edge to some of the modules that hold a queue (ADR-0070). A 
 is one number that names nobody. An unregistered name raises, never answers 0. Registered:
 `resource_reports` (`content`) and `message_reports` (`messaging`), both open reports only
 (`cur-content-moderation`).
+
+## The background-job heartbeat
+
+Says whether scheduled work is still getting done. `sweep_pending_events`, the most frequent
+job beat schedules, stamps one `Heartbeat` row (`background`) when it finishes, so a fresh
+stamp needs beat, the broker, a worker and the database. A sweep that fails leaves no stamp.
+The row holds a name and a time, no personal data.
+
+`GET /api/v1/health/background/` is public and signed out: `200 {"status": "alive"}` while the
+stamp is at most `heartbeat.MAX_AGE` (25 minutes) old, else `503 {"status": "stale"}`, with
+`Cache-Control: no-store` and nothing else in the body. It reads that one row and is not
+throttled. A test holds the limit against the beat schedule. The monitor polls it
+(`docs/runbook/monitoring.md`, `staging/background`). `/health/ready/` never reads it: a
+stopped beat must not fail a deploy or take the site out of rotation. Both blue-green colours
+share the row, so while both run, a healthy colour hides a broken one.
 
 ## The personal-data registry
 
