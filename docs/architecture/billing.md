@@ -34,7 +34,8 @@ erDiagram
   `last_event_at` (nullable — the provider timestamp of the newest event applied to the
   row). Indexed on `(user, status)`. At most one row is *live* per user, enforced by a
   partial `UniqueConstraint` (`unique_live_subscription_per_user`, on `user` where
-  `status IN ('active', 'past_due')`) **and** by a pre-write check in `services`. The
+  `status IN ('active', 'past_due', 'unpaid', 'incomplete')`) **and** by a pre-write check in
+  `services`. The
   service check alone is not enough: `create_checkout`'s guard is a TOCTOU read, so two
   browser tabs both completing checkout would otherwise produce two live rows — and the
   second would bill monthly while being invisible in the UI, which only ever shows and
@@ -98,16 +99,17 @@ Two different questions, two different answers, both deliberate:
   on them — or, when there is none, a `canceled` row still inside its paid period (the
   **paid-through** row). This is what the `/billing` UI shows and what `create_checkout`
   guards on. `past_due` counts as current because the user still has a subscription to
-  see, manage, or have retried — it just isn't paid. `cancel_subscription` and
+  see, manage, or have retried. `cancel_subscription` and
   `resume_subscription` use the *live* lookup only, never the paid-through fallback.
 - **`is_entitled_to`** (via `_is_paid_through`) answers "can this user book a session
-  right now" — `active` ⇒ yes; `canceled` ⇒ yes only while `current_period_end` is still
-  in the future (access continues through the paid month); every other status,
-  **including `past_due`**, ⇒ no.
+  right now" — `active` and `past_due` ⇒ yes (access continues while Stripe retries a failed
+  renewal; hardening spec `2026-08-13-billing-hardening-design.md`, R8); `canceled` ⇒ yes only
+  while `current_period_end` is still in the future (access continues through the paid month);
+  every other status ⇒ no.
 
-So a `past_due` subscription is simultaneously "current" (shows up in `/billing`, can be
-cancelled) and "not entitled" (can't book). Don't unify these into one status set —
-that's the whole point of having two separate checks.
+So an `unpaid` or `incomplete` subscription is "current" (shows up in `/billing`) and "not
+entitled" (can't book), and a paid-through `canceled` row is entitled but not live. Don't unify
+these into one status set — that's the whole point of having two separate checks.
 
 ### Paid-through, resume and what "current" means
 
@@ -138,7 +140,7 @@ subscription. Now `get_current_subscription` returns that row too (live row firs
 | `active` | any (may be null right after checkout) | Yes |
 | `canceled` | in the future | Yes (paid through) |
 | `canceled` | in the past / null | No |
-| `past_due` | any | No |
+| `past_due` | any | Yes (while Stripe retries) |
 | `incomplete` / `incomplete_expired` / `unpaid` | any | No |
 | *(none — no subscription row)* | — | No |
 
@@ -471,8 +473,9 @@ subjects) to the platform audit log before it answers (ADR-0069).
 
 `POST /api/v1/billing/webhook/` is server-to-server: no browser, no session, no CSRF
 token. `StripeWebhookView` carries `@method_decorator(csrf_exempt, name="dispatch")`,
-`authentication_classes = []`, `permission_classes = [AllowAny]` — the **only**
-CSRF-exempt endpoint in the codebase. In its place, `handle_webhook` verifies the
+`authentication_classes = []`, `permission_classes = [AllowAny]` — one of **two**
+CSRF-exempt endpoints in the codebase (the other is one-click unsubscribe, ADR-0075). In place
+of CSRF, `handle_webhook` verifies the
 `Stripe-Signature` header as an HMAC against `STRIPE_WEBHOOK_SECRET` **before** touching
 any row; a bad signature raises `ValidationError` → HTTP 400 with no state change.
 `StripeEventLog` makes every handler idempotent against Stripe's at-least-once retries.
@@ -624,9 +627,9 @@ family plan's children, and bilingual Stripe emails.
 `kaleem.notifications.services` — nothing else. A mirror contract keeps it off
 `kaleem.notifications.models`, so its tests read the rows a notice leaves through the app
 registry.
-Enforced by two import-linter `forbidden` contracts in `pyproject.toml`: "billing
-imports no business modules except identity" lists every other business module as
-forbidden, and "billing does not import identity models directly" names
+Two of the import-linter `forbidden` contracts in `pyproject.toml` cover identity: "billing
+imports no business modules except identity" lists the business modules billing may not call,
+and "billing does not reach past identity's public API" names
 `kaleem.identity.models` specifically — D4's headline rule is only actually enforced if
 the models package is listed. The second contract needs `allow_indirect_imports` (and so
 its own contract) because `billing` legitimately imports `kaleem.identity.services`,
