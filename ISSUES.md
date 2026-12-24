@@ -141,8 +141,9 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   precheck, a non-atomic state write that left `.active-color` EMPTY rather than stale,
   and the state recorded AFTER the old colour was torn down. The host was remediated by
   hand — pruned 73G/0-free to 7.5G/65G-free, `.active-color` restored to `green`.
-  **What remains open:** (a) nothing monitors disk on that host, so the next capacity
-  problem is also found by a failed deploy (`lb-uptime-host-alerts`). ~~(b) `docker image prune`
+  **What remains open:** (a) nothing monitors disk on that host yet. The disk alarm
+  exists since 2026-12-23 (`lb-uptime-host-alerts`, `infra/monitoring/host`); this closes when a
+  monitoring host runs it. ~~(b) `docker image prune`
   runs only on a SUCCESSFUL deploy, so a run of consecutive failures still accumulates images;
   (c) the prune keeps 24h of images, so there is no dependable local rollback target.~~ **(b) and
   (c) FIXED 2026-10-25** (`lb-deploy-pipeline-hardening`): retention is by deploy count
