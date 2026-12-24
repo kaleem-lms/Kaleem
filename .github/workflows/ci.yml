@@ -1079,6 +1079,10 @@ jobs:
             -t scan/backend:ci \
             backend/
 
+      # Unprivileged user, read-only code, and the files the build should leave behind.
+      - name: Check the backend image's user and contents
+        run: .github/scripts/check-backend-image.sh scan/backend:ci
+
       # Flags as in `deploy-staging`, minus the registry tags and the push.
       - name: Build dashboard image
         env:
