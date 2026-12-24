@@ -74,8 +74,8 @@ section 1.6. Operating it: `docs/runbook/monitoring.md`.
 6. **Versions.** Pinned by version and digest. A monthly upgrade check, and within 7 days for a
    security release: change the pin by PR, CI runs the tests against the new image, then `up.sh`.
    Rollback is the previous pin.
-7. **A dead monitor** is noticed by `.github/workflows/monitor-watch.yml`, hourly, normally within
-   about an hour (GitHub mails; already a vendor of ours, and outside the hosting provider). Dead
+7. **A dead monitor** is noticed by `.github/workflows/monitor-watch.yml`, asked hourly, but GitHub
+   drops many scheduled runs (measured: 2 in the first 17 hours), so within hours (GitHub mails; already a vendor of ours, and outside the hosting provider). Dead
    alert mail is noticed by the monthly forced alert.
 8. **OpenTelemetry: not in v1.** One backend and two small relays do not need cross-service traces,
    and no store for them is planned. `lb-error-tracking` sets the SDK's trace and profile rates to 0.
