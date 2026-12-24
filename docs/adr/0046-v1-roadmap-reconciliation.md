@@ -99,6 +99,8 @@ These are still open. When the owner answers them, they are added here by amendm
 
 - **How parents rate** (`asm-d-parent-rating`): the roadmap's rating at month boundaries
   (line 465) against the product spec's per-lesson rating.
+  *Amended 2026-12-24 by ADR-0087: the owner answered it on 2026-12-16. One rating per family
+  per session, by the student or a linked parent.*
 - **The streak definition** (`dec-eng-streak`). It redefines the roadmap's "30-day streak" exit
   criterion (line 575) and the Phase B dashboard streak (line 472).
   *Amended 2026-12-23 by ADR-0081: the owner answered it on 2026-11-22. That ADR states the

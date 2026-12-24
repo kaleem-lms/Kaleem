@@ -33,11 +33,11 @@ The roadmap (Section 2) requires these four at the top of every module's doc.
 
 ### Owns
 
-Eight tables, all in `kaleem/scheduling/models.py`, migrations `0001`–`0012`. No other module
+Nine tables, all in `kaleem/scheduling/models.py`, migrations `0001`–`0017`. No other module
 reads or writes them.
 
 `WeeklyAvailability` · `MatchRequest` · `MatchDecline` · `TeacherAssignment` · `RecurringSlot` ·
-`Session` · `Room` · `CallDiagnostic`
+`Session` · `Room` · `CallDiagnostic` · `TeacherAbsenceReport`
 
 The signaling service holds room membership in process memory only and owns no table.
 
@@ -87,29 +87,33 @@ tasks and management commands call them. Their import direction is one way: they
 - **`identity`, `curriculum` and `billing`, each through its `services` module only**
   (ADR-0033). What it calls: identity for users, profiles, children and the timezone;
   curriculum for a teacher's subject ids and the students' interest pairs; billing for
-  `get_session_allowance`, `is_entitled_to` and `Capability.BOOK_SESSION`. The foreign keys to
+  `get_session_allowance`, `is_entitled_to`, `Capability.BOOK_SESSION`, and the earnings
+  ledger and session credits. The foreign keys to
   `curriculum.Subject` are written as a string label, which keeps a real database relation
   without an import.
 - **`signaling.tokens`**, one token codec shared with the signaling service (ADR-0035). The
   arrow runs one way: `kaleem.scheduling` imports `signaling`, and a contract forbids the
   reverse.
 - **`notifications`, through `notifications.services` only** (ADR-0059: scheduling is a producer).
-  It registers four kinds in `ready()` and calls `notify()` from `matching.py`. The mirror contract
+  It registers its kinds in `ready()` and calls `notify()` from `notices.py`, `booking.py`,
+  `matching.py` and `clock_change.py`. The mirror contract
   keeps it off `notifications.models`, which is why scheduling's tests watch the public call
   through a spy fixture instead of reading the rows.
 - `kaleem.platform` (typed exceptions), as every module does.
 
-Held by five import-linter contracts in `pyproject.toml`:
+Held by six import-linter contracts in `pyproject.toml`:
 
 | Contract | Holds |
 | --- | --- |
-| `scheduling imports no business modules except identity, curriculum and billing` | No edge to assessment, content, messaging, notifications, engagement or analytics |
+| `scheduling imports no business modules except identity, curriculum and billing` | No edge to assessment, content, messaging, engagement or analytics |
 | `scheduling does not reach past identity's public API` | No direct `identity.models` import |
 | `scheduling does not reach past curriculum's public API` | No direct `curriculum.models` import |
 | `scheduling does not reach past billing's public API` | No direct `billing.models` import |
+| `scheduling does not reach past notifications' public API` | No direct `notifications.models` import |
 | `signaling imports neither kaleem nor django` | The signaling service stays a plain ASGI app with no ORM, settings or database |
 
-The three "does not reach past" contracts use `allow_indirect_imports`, so the legitimate
+The "does not reach past" contracts for identity, curriculum and billing use
+`allow_indirect_imports`, so the legitimate
 `scheduling.services -> identity.services -> identity.models` chain stays legal while a direct
 model import fails. Scheduling's own tests are exempted, because they build fixtures from the
 other modules' models. The last contract sets `include_external_packages`, without which the
@@ -123,8 +127,9 @@ modules ...` contract also ignores exactly one transitive edge, `kaleem.curricul
 kaleem.content.services`, because curriculum may now call content and scheduling reaches
 curriculum; a direct `scheduling -> content` import still breaks it.
 
-**No other module imports scheduling today.** It is wired in only from `config` (the API
-router, the app list, the beat schedule, the `VIDEO_PROVIDER` setting). The roadmap's
+**`assessment`, `messaging` and `analytics` call `scheduling.services`**, and nothing else in
+it. `config` wires it in (the API router, the app list, the beat schedule, the `VIDEO_PROVIDER`
+setting). The roadmap's
 `scheduling -> notifications` edge exists since `ntf-matching-notifications` and
 `ntf-booking-notifications`: scheduling calls `kaleem.notifications.services` (ADR-0059) and
 only that. The mirror contract `scheduling does
@@ -133,9 +138,9 @@ scheduling's own tests (the close-out matrix reads the rows).
 
 ### Does not do
 
-- **Most notifications.** Five booking notices exist (see "Notices", below). Nothing yet
-  emails or pushes about a match, a reminder, a teacher no-show or a report; those are other
-  `ntf-*` units, and each calls `notifications` the same way.
+- **Reminders and report notices.** Booking, matching, teacher-change, no-show and clock-change
+  notices are built (see "Notices" and `notifications.md`). Nothing reminds anyone before a
+  session or tells a family that a report was filed.
 - **Trials.** Dropped in ADR-0046. The roadmap's old `TrialRequest` / `TrialSession` entry is stale.
 - **Group lessons.** A room holds exactly two participants (ADR-0034).
 - **Session reports and ratings.** `assessment`.
@@ -640,8 +645,8 @@ names).
 
 Files: `notices.py`, `booking.py`, `templates/notifications/email/kinds/`. Spec
 `2026-11-22-ntf-booking-notifications-design.md`. Scheduling is a `notifications` producer
-(ADR-0059): `SchedulingConfig.ready()` registers five kinds, and `booking.py` calls one helper per
-trigger inside the booking's own transaction, so the notice commits with the booking and a
+(ADR-0059): `SchedulingConfig.ready()` registers five booking kinds, and `booking.py` calls one
+helper per trigger inside the booking's own transaction, so the notice commits with the booking and a
 rollback sends nothing. Delivery (in-app row, then email on commit) is `notifications`'; the full
 table of kinds, dedupe keys and parameters is in `notifications.md`.
 
@@ -652,7 +657,7 @@ table of kinds, dedupe keys and parameters is in `notifications.md`.
   `end_slot` calls it for every future session and the family must hear about one ending once,
   as `weekly_time_ended`.
 - **Mandatory.** `session_cancelled` and `weekly_time_ended` ignore the person's switches
-  (`D-ntf-mandatory-kinds`). The other three can be switched off once `ntf-preferences` ships.
+  (`D-ntf-mandatory-kinds`). The other three can be switched off in the notification settings.
 - **No names, structurally.** The kinds' params are `datetime` only, so a name cannot reach the
   row or the template. A test also fails if a body template reads anything but `params`. Copy
   says "session", never "lesson" (`dec-cur-terminology`). The Arabic is a draft held for
@@ -1159,23 +1164,21 @@ figure here: closing a lesson already writes the earning line on the server (ADR
 
 ## Deliberately not here
 
-- **Push** for any notice (no sender yet), and a notice for a report falling due
-  (`asm-report-notices`). Booking notices are in "Notices", reminders in "Session reminders".
+- **Push** for any notice (no sender yet), and report notices, a report falling due included
+  (`asm-report-notices`). The notices that are built are under "Notices" and "Session reminders",
+  and in `notifications.md`.
 - **Trials** (ADR-0046) and **group lessons** (ADR-0034).
 - **Moving a single occurrence in place.** A cancelled session's refunded unit can be rebooked
   onto a one-off (see Booking and quota), but an occurrence is never moved: it is cancelled and
   a new session is made (OQ-C2-1 stays unbuilt).
-- **Carrying a unit into the next cycle** (BR-02), and telling the teacher about a rebooked
-  session (built: `session_rebooked`, see "Notices").
+- **Carrying a unit into the next cycle** (BR-02).
 - **Session reports and ratings** (`assessment`). The outcome itself lives here.
-- **Setting `teacher_absent`** and its remedy (`sched-teacher-no-show`).
 - **Teacher earnings** (`billing`).
 - **A parent setting a child's subject interests.** `curriculum`'s `me/student-subjects/` is
   self-only, and a child gets no match request without an interest (`ISSUES.md`).
 - **Recording**, and any media path beyond a TURN relay.
 - **Captions, real-time text and an audio-activity indicator in the call.** None exist, and
   the call has no data channel. A stated launch gap, not an oversight (ADR-0054).
-- **Joining the personal-data registry** (see above).
 
 ## Clock-change warnings
 

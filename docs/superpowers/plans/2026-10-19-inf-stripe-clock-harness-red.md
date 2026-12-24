@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-09-04-stripe-test-clock-harness-design.md (amendment 2026-10-19)
-status: draft
+status: done
 ---
 
 # inf-stripe-clock-harness-red: implementation plan
