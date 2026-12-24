@@ -20,6 +20,7 @@ Until a monitoring host exists, nothing is monitored and the deploy behaves as b
 | `staging/turn` | TCP 3478 does not accept a connection (this says nothing about media relaying) | `docker ps`, `journalctl -t kaleem-coturn-1 --since -30m` |
 | `<env>/disk` | `/` or `/var/lib/docker` is 80% used, has under 15 GiB free or 90% of its inodes used (the monitoring host: 5 GiB), **or** the host stopped reporting | the status page says which; `df -h`, `df -i`, `docker system df`, `journalctl --disk-usage` |
 | `<env>/memory` | under 768 MiB of memory available three times in a row (the monitoring host: 384), or quiet for about three intervals (45 minutes) | `free -h`, `docker stats --no-stream` |
+| `<env>/backup` | last night's offsite backup failed, **or** none has reported for 26 hours (also until it is set up) | the status page names the step; `journalctl -u kaleem-backup --since -2d`; `backup-restore.md` |
 | a red "Monitor watch" run (mail from GitHub) | the monitoring host or its monitor does not answer | the sections "Looking at the monitor" and "Rebuild" below |
 
 A check mails after three failures in a row (about three minutes), reminds every 6 hours while it
