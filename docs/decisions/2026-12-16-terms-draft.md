@@ -126,6 +126,9 @@ suspension, describes a control that exists.]
   shared with. [A:ADR-0062] [C:backend/kaleem/content/services.py]
 - `[the licence kaleem takes over uploaded content, if any: for counsel; index question 8]` [P:left open on purpose]
 - We may remove a file that breaks these terms or the law. [P:standard term]
+- When a teacher stops teaching a student, the student keeps the lessons and files they were
+  given, as they were that day; the teacher's later changes and deletions do not reach those
+  copies. Erasing the teacher's account removes them. [A:ADR-0086]
 - A teacher keeps ownership of what they upload and share. [D:dec-cur-copyright]
 - Before uploading a file, a teacher confirms this wording, version `2026-12-draft-1`: "I have the
   right to share these files, and kaleem may show them to my students and their parents." with
