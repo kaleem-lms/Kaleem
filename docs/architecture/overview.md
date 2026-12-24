@@ -74,4 +74,6 @@ deliberately not used, because it runs on the machine being watched. The one int
 units: a job that must keep saying it is alive calls
 `/usr/local/lib/kaleem/heartbeat.sh <key> ok|fail [reason]` and declares the key in the
 environment's file under `infra/monitoring/gatus/`; a job with an HTTP endpoint is added there as a
-check. Nothing runs until a monitoring host and its values exist.
+check. Celery beat and the workers are watched that way, through
+`GET /api/v1/health/background/` (`platform.md`, "The background-job heartbeat"). Nothing runs
+until a monitoring host and its values exist.
