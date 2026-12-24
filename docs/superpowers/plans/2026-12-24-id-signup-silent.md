@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-24-id-signup-silent-design.md
-status: draft
+status: approved
 ---
 
 Branch `feat/id-signup-silent` in backend, dashboard and meta. No migration, no dependency, no infra

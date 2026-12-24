@@ -2,7 +2,7 @@
 name: id-signup-silent
 phase: v1 programme (wave 5, sec stream)
 modules: [identity]
-status: draft
+status: approved
 created: 2026-12-24
 closed: null
 ---
