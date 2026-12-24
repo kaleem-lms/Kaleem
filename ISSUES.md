@@ -325,6 +325,8 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Someday
 
+- 2026-12-24 (id-staff-second-factor): `signaling/tests/test_app.py::test_a_relay_is_never_echoed_back_to_its_sender` hung once in a local full backend gate on a loaded machine (the test waits in `receive_json()` with no timeout; faulthandler showed nothing else running). The same run passed before and after. A per-test timeout would turn the next one into a failure instead of a stall.
+
 - **Resending a verification email from `/account` shows nothing when the limit is reached.** The button has no error message at all; the verify-pending page shows the wait. Found 2026-12-23 by rch-ratelimit-drf; it was there before.
 - **Closing the rating dialog can still lose keyboard focus in one case.** A save is refused because the window closed, the person closes the dialog before the list has re-read, and the re-read then removes the last row with the focused button. Found 2026-12-23 by content-csp-upload-origin.
 - **A backend test that flushes the database can break a later one.** `reseed_after_transactional_flush` restores the subjects and the site, not the engagement levels (`engagement/0002`) or the resource categories (`content/0003`). Found 2026-12-22 by eng-more-sources.
