@@ -2,9 +2,9 @@
 name: stripe-test-clock-harness
 phase: B
 modules: [billing, platform]
-status: in-progress
+status: shipped
 created: 2026-09-04
-closed: null
+closed: 2026-10-24
 ---
 
 > **Reopened 2026-10-19** by `inf-stripe-clock-harness-red` (first shipped and closed

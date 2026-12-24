@@ -54,7 +54,8 @@ graph TD
 
 ## Current state
 
-**Phase 0** — only `platform` module exists. All other modules are planned for later phases.
+Every module in the map above exists in `backend/kaleem/`. Phase exits are recorded as ADRs:
+A (0024), B (0087, open) and D (0081, open). `STATE.md` holds the current position.
 
 ## Dashboard: the service worker and the offline copy
 
