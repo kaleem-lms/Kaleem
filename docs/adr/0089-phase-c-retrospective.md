@@ -85,7 +85,7 @@ has to serve both.
 | `NotificationLog` | `Notification` and `Delivery`, kept 90 days | `notifications.md` |
 | `EmailTemplate` table | Email copy in code, with gettext | ADR-0046, section 5 |
 | `ReminderSchedule` table | Nothing stored: what is due is worked out from the session | ADR-0085 |
-| Email for a new report | Not built; `asm-report-notices` is in progress | `scheduling.md`, "Does not do" |
+| Email for a new report | Not built at the time of this walk. _Note, 2026-12-25: landed as `asm-report-notices` (#432)._ | `assessment.md` |
 | Profile photo | Teachers only, seen by the teacher alone | `cur-profile-photo` spec |
 | Trial sessions | Dropped | ADR-0046 |
 | Preview mode before any Phase C spec | Suspended; still to run | ADR-0045 |

@@ -1,8 +1,8 @@
 ---
-current_phase: "v1 parallel programme (ADR-0045). About 154 of 192 planned units have landed on master and staging. Three are in build."
+current_phase: "v1 parallel programme (ADR-0045). About 157 of 192 planned units have landed on master and staging. None is in build: what is left waits on an owner input or was parked."
 active_spec: "No single active spec: each unit carries its own spec and plan (D1/D2). Plan: docs/superpowers/plans/2026-10-17-v1-parallel-programme.md."
 active_branch: "None open."
-last_green_ci: "meta#429 -> master 2026-12-24: CI run success."
+last_green_ci: "meta#434 -> master 2026-12-24: CI run success."
 ---
 
 # kaleem Project State
@@ -24,8 +24,9 @@ staff review (#403), a record of every staff read (#397), resource reports and t
 #411), attempt limits (#410), uptime checks and host alerts (#414), the OWASP Top 10 review
 (#415, #416, ADR-0082), an alarm for stopped background jobs (#417), encrypted backups (#418),
 who manages a child's sign-in (#421), what a student keeps when teaching ends (#422), error
-tracking (#423), the staff second step (#424), one answer for every sign-up (#426) and session
-reminders (#427, #428). Monitoring, error tracking and backups are built and not configured: no
+tracking (#423), the staff second step (#424), one answer for every sign-up (#426) and
+every refused sign-in (#431), session reminders (#427, #428), report notices (#432, #433) and a
+hardening batch (#434). Monitoring, error tracking and backups are built and not configured: no
 monitoring host or backup storage exists yet. Journals: `2026-W51`, `2026-W52`.
 
 **Phase B's criteria are met; the phase is open on the owner's visual review** (ADR-0087).
