@@ -1257,6 +1257,12 @@ proves; all are robustness of an unattended job.
   themselves. Wants a neutral wording once `hg-arabic-review` touches the Arabic.
 
 
+- **A change made while a list is still loading for the first time may not show until a reload
+  (2026-12-24).** React Query's `invalidateQueries` joins a first read that is in flight instead
+  of replacing it, so the page can end on an answer from before the change. Fixed on
+  `/staff/teachers` (cancel, then invalidate), where the e2e suite hit it. Any page that shows a
+  create form beside its list before the list has loaded can do the same; none was checked.
+
 ## Known-good gotchas (not bugs — read before panicking)
 
 - **Dashboard tests look catastrophically broken under memory pressure.** During the billing

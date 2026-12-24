@@ -1,8 +1,8 @@
 ---
-current_phase: "v1 parallel programme (ADR-0045). About 140 of 185 planned units have landed on master and staging. Every remaining unit waits on an owner input."
+current_phase: "v1 parallel programme (ADR-0045). About 145 of 190 planned units have landed on master and staging. Six are in build."
 active_spec: "No single active spec: each unit carries its own spec and plan (D1/D2). Plan: docs/superpowers/plans/2026-10-17-v1-parallel-programme.md."
 active_branch: "None open."
-last_green_ci: "meta#412 -> master 2026-12-23: CI run success."
+last_green_ci: "meta#417 -> master 2026-12-24: CI run success."
 ---
 
 # kaleem Project State
@@ -21,7 +21,10 @@ the Teachers page (#386), staff oversight of reports and ratings (#387), points 
 lessons and streaks (#389), the legal drafts (#391, #396), real-time chat, switched off (#392),
 the pay statement PDF (#393) a child's date of birth (#398, #405), unsent files kept for
 staff review (#403), a record of every staff read (#397), resource reports and takedown (#409,
-#411) and attempt limits (#410). Journals: `2026-W51`, `2026-W52`.
+#411), attempt limits (#410), uptime checks and host alerts (#414), the OWASP Top 10 review
+(#415, #416, ADR-0082), an alarm for stopped background jobs (#417) and encrypted backups (#418).
+Monitoring and backups are built and not configured: no monitoring host or backup storage
+exists yet. Journals: `2026-W51`, `2026-W52`.
 
 **Phase D has one open criterion** (ADR-0081): chat photos. The code is in place; it waits on the
 uploads bucket, its origin in `UPLOADS_ORIGIN` and one staging walk.
@@ -38,7 +41,7 @@ delete the line, or triage it again.
    and the legal entity's details. They hold back the legal pages, the terms acceptance and
    preview mode.
 2. Production setup: VPS, DNS, production TURN, credentials, Stripe live (then `lb-prod-*`),
-   and a monitoring host (then backups, error tracking and reminders).
+   a monitoring host, and backup storage with two key pairs (`docs/runbook/backup-restore.md`).
 3. The tax review of the pay statement.
 4. The Arabic review, the phone pass and an iOS device.
 

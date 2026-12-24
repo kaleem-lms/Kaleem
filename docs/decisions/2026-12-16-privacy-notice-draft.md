@@ -187,6 +187,13 @@ A copy of one of your messages inside another person's report stays until that r
 deleted.
 [C:backend/kaleem/messaging/personal_data.py] [C:backend/kaleem/messaging/personal_data_reports.py]
 
+**Backups.** Each night we make an encrypted copy of our database, and we delete each copy
+within 30 days. What you delete, your account included, can stay in those copies until then. We
+use them only to repair the service, and if we ever restore one, we delete again the accounts
+that were deleted since it was made. [C:infra/backup/host/backup.sh] [A:ADR-0083] [D:dec-backup-policy]
+[note: the job is built and not running yet; it starts when the storage and the owner's keys
+exist. Confirm the nightly copy and its deletion on the live server before publication.]
+
 **The leaderboard.** We keep the record of when you asked, joined and left, and which parent
 approved, for as long as your account exists, as proof of the choice. It is deleted with your
 account. [D:dec-retention-new-domains] [C:backend/kaleem/engagement/personal_data.py]
