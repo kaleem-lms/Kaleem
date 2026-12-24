@@ -149,8 +149,14 @@ code, the static files and the catalogues.
 - **System patches.** The three Dockerfiles upgrade OS packages in a cached layer that a moving base
   tag used to refresh. With a fixed digest it needs its own trigger: a build argument
   `OS_PATCH_WEEK`, passed by `deploy-staging` as the ISO week. Pull-request builds use no cache and
-  are fresh already. The first deploy of a week rebuilds those layers (the backend took about a
-  minute to build locally); every other CI run is unchanged.
+  are fresh already. The first deploy of a week rebuilds from that layer down (the backend took
+  about a minute to build locally); every other CI run is unchanged.
+- **The weekly trigger patches the OS only.** In the backend it sits below `pip install`, so a new
+  week does not resolve the Python requirements again. `signaling.fingerprint` covers the OS
+  package list, so **a week whose upgrade installs something recreates signaling on that deploy**;
+  the log says `signaling changed; recreating`, and it belongs between lessons. Measured on
+  2026-12-25: two builds for different weeks with nothing to upgrade reused the pip layer and gave
+  the same fingerprint.
 
 The scope is Dockerfiles and workflows' `uses:` lines. Third-party images in compose files stay out:
 changing one recreates Traefik, Postgres, Redis or coturn, a planned maintenance step of its own.

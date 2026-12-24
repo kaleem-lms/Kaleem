@@ -203,7 +203,10 @@ nothing.
 
 **OS packages.** A pinned base never changes the inputs of the Dockerfiles' `upgrade`
 layers, so `deploy-staging` passes the ISO week as `OS_PATCH_WEEK`: the first deploy of a
-week runs the upgrade again, the rest reuse the cache. Pull-request builds use no cache.
+week runs the upgrade again, the rest reuse the cache. Pull-request builds use no cache. In the
+backend the trigger sits below `pip install`, so a new week upgrades OS packages only; keep it
+there. A week whose upgrade installs something changes the signaling fingerprint, so that deploy
+recreates the relay.
 
 ## Reading the security scans (ADR-0030, amended by ADR-0047)
 

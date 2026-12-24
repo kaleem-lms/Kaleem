@@ -91,7 +91,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      old. `update` rewrites digest and date only, against a stub resolver.
    - Resolve actions from the public tags. **An annotated tag needs its peeled commit (`^{}`)**:
      `pnpm/action-setup` uses them. Use the image's index digest, not one platform's.
-   - Dockerfiles: `ARG OS_PATCH_WEEK` just above each production `upgrade` layer. Prove with buildx:
+   - Dockerfiles: `ARG OS_PATCH_WEEK` just above each production `upgrade` layer (in the backend, a layer below `pip install`). Prove with buildx:
      same week is `CACHED`, another week is not.
    - `dependency-watch.sh` takes a fourth state and a separate paragraph (a due pin does not block
      merges); extend `test-dependency-watch.sh` first.

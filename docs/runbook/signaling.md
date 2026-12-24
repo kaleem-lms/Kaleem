@@ -398,7 +398,8 @@ or the base image, which is when the log line above says `changed`.
 
 **Reading the deploy log.** `signaling unchanged` is the normal case. `signaling changed;
 recreating` on a deploy that did not touch the relay means the fingerprint moved (a dependency
-bump or a rebuilt base image counts), or a read failed and the reason is in the same line.
+bump, a rebuilt base image, or an OS fix installed by the first deploy of a week counts), or a
+read failed and the reason is in the same line.
 The first deploy after ADR-0064 landed always says `changed`, because the running image had no
 fingerprint module.
 
