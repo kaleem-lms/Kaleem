@@ -192,6 +192,10 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
   hold. Found 2026-12-24 (lb-error-tracking).
 - **The signaling relay, the inbox relay and the marketing site report no errors** to the tracker;
   their failures are in the journal only. Found 2026-12-24 (lb-error-tracking).
+- **`dashboard/e2e/chunk-reload.spec.ts`, its first case, is flaky on `main`.** Its poll calls
+  `page.evaluate` while the page reloads and fails with "Execution context was destroyed": 2 of 80
+  local runs on `main`. The second case already catches this. Found 2026-12-24
+  (lb-error-tracking).
 - **The leaderboard is in the legal drafts; counsel has not reviewed it.** `msg-privacy-docs` added the DPIA assessment and the notice text; index question 17 asks about consent. Before real users (`hg-counsel-review`, `hg-msg-dpia`).
 
 - **The Django admin logs changes, not reads**, so it writes no `StaffRead` row (ADR-0057 keeps it break-glass only). The staff API is covered and checked in CI (`plat-staff-read-coverage`). The privacy notice cannot say that every staff read is logged without saying this. Found 2026-12-22 by lb-gdpr-governance-docs.
