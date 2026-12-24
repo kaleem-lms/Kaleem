@@ -126,6 +126,8 @@ refuses to start, before pulling, if the host's compose file disagrees.
 
 ## First-time VPS setup
 
+Rebuilding a lost host from its backups has its own steps: `backup-restore.md`, "Full rebuild".
+
 Before the first deploy, the VPS needs:
 
 1. Docker + Docker Compose installed
@@ -197,6 +199,12 @@ with nothing to roll back.
 inside the new colour, after the health checks and before migrations, against the real
 environment. A finding rolls the colour back like a failed health check and the log shows
 the check ids (never values). The only silenced check is `security.W021`.
+
+**Step 6d of `ship.sh`** keeps an encrypted dump of the database on the host before migrating
+(`backup-restore.md`). It logs `pre-migration dump: not configured` until the backup scripts and
+public keys are installed, and takes none when no migration is waiting. **A dump that fails stops
+the deploy** with the same rollback: nothing has been migrated. For a fix that cannot wait, on the
+host, `SKIP_PRE_MIGRATION_DUMP=1 bash scripts/ship.sh <sha>`; the log says so in capitals.
 
 **The dashboard's runtime config.** The container writes `/env.js` at start. After a deploy:
 
