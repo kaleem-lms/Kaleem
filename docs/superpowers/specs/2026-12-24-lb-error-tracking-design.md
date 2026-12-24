@@ -199,6 +199,21 @@ needed: the ADR-0006 amendment covers the choice, and its size table is correcte
 - **On staging, once the host exists:** one test event from each surface arrives, readable.
   Nothing is verified on Safari or iOS (no Apple device).
 
+## Found while building (2026-12-24)
+
+The pinned images and SDKs differ from what the sections above assumed in five places.
+
+- **`sentry-cli` 4.9.0** reads the server from `SENTRY_URL`, not `--url`; the command is
+  `sourcemap upload`; and `--url-prefix` needs its trailing slash (`~/assets/`) or no map is found.
+- **Dashboard events** reach the transport only if `buildEvent` made them: the SDK sends an event
+  of its own when its pipeline fails, and that one passes neither `beforeSend` nor the processors.
+- **React:** only `onCaughtError` is replaced. React's default for an uncaught error already
+  raises the window's `error` event, which is listened to.
+- **Sign-up** is also closed at the proxy, so it is closed from the first start, before the
+  operator exists.
+- **The address:** the tracker stores only public addresses, so its test sends one through a test
+  proxy that forwards it. With the committed settings none is stored.
+
 ## Open questions
 
 None.

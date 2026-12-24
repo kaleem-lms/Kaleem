@@ -322,10 +322,9 @@ with no token and never changes anything. The route is a published contract: mai
 carries it for 90 days, so it is never renamed without a deprecation release.
 
 **The token stays out of logs.** It rides the query string, which every access log already
-drops (ADR-0053). `kaleem.platform.access_log.scrub_sentry_event` is wired as Sentry's
-`before_send` and `before_send_transaction` and removes `request.query_string` and any `?...`
-from `request.url`, because the SDK copies the query string into events regardless of
-`send_default_pii`. No log line in this code names the token or the person.
+drops (ADR-0053). An error report holds no URL, query string, header or body: it is built from an
+allowlist (`platform.md`, "Error reports"). No log line in this code names the token or the
+person.
 
 **In the mail.** `email.py` passes `ListUnsubscribe(url, one_click=True)` to `render_email`
 when `unsubscribe_url` returns one, and a footer line linking `FRONTEND_URL/account` (no

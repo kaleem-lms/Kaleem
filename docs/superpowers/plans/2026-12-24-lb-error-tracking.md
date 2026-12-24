@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-24-lb-error-tracking-design.md
-status: draft
+status: built
 ---
 
 Size L. Worktrees `kaleem-worktrees/{backend,dashboard,infra,meta}-lb-error-tracking`, branch
@@ -12,7 +12,7 @@ escalate. Write each test first and see it red.
 
 **Backend**
 
-1. [ ] **The allowlist.** New `kaleem/platform/tests/test_error_events.py`, on the real SDK with the
+1. [x] **The allowlist.** New `kaleem/platform/tests/test_error_events.py`, on the real SDK with the
    capturing transport of `test_sentry_scrub_real_events.py` (which it replaces):
    - `test_a_failing_view_sends_no_personal_data` (POST; bait in body, query, headers, cookies,
      user, message), `test_a_chained_exception_sends_no_message`,
@@ -28,65 +28,65 @@ escalate. Write each test first and see it red.
      `logger.error/exception/critical` in `kaleem/` is a string literal)
 
    Then `kaleem/platform/error_events.py`.
-2. [ ] **Settings.** Rework `tests/settings/test_sentry.py`: `test_no_dsn_never_initialises`,
+2. [x] **Settings.** Rework `tests/settings/test_sentry.py`: `test_no_dsn_never_initialises`,
    `test_everything_but_errors_is_off` (locals, PII, request bodies, breadcrumbs, traces, profiles,
    sessions, metrics, logs, client reports), `test_release_and_environment_come_from_env`. Call
    `init_error_tracking` from `base.py`; delete `scrub_sentry_event`, its tests and the two rate
    variables. Update `.env.example`.
-3. [ ] **A broken tracker is harmless.** `test_an_unreachable_tracker_does_not_delay_a_response`
+3. [x] **A broken tracker is harmless.** `test_an_unreachable_tracker_does_not_delay_a_response`
    (real transport to a closed local port; the response is the normal 500 and prompt). Assert that
    the signaling fingerprint equals `origin/main`'s. Gate: `backend-gate.sh`.
 
 **Dashboard**
 
-4. [ ] **Runtime config.** In `docker/test-runtime-config.sh`: no DSN gives byte-identical `env.js`,
+4. [x] **Runtime config.** In `docker/test-runtime-config.sh`: no DSN gives byte-identical `env.js`,
    `csp.conf` and `apply-csp.conf` (also with release and environment set); a DSN adds its origin to
    `connect-src` in both policies and nothing else; malformed values (http, path, quote, space,
    second line, missing key or id) are refused by name, never by value. Then the hook, and
    `public/env.js` if its shape changes.
-5. [ ] **The lazy tracker.** Add `@sentry/browser` 11.29.0 (runbook section 2 for the lockfile).
+5. [x] **The lazy tracker.** Add `@sentry/browser` 11.29.0 (runbook section 2 for the lockfile).
    `src/lib/errors/tracker.test.ts`, real `BrowserClient` and a capturing transport:
    `sends no personal data`, `drops a field it does not know`, `keeps React's error number only`,
    `locates the failure`, one case per ignored kind, each beside a sent control, `stops after ten`,
    `sends a repeated error once`.
-6. [ ] **The entry part.** `report.test.ts`: `does nothing without a DSN` (no listener, no import),
+6. [x] **The entry part.** `report.test.ts`: `does nothing without a DSN` (no listener, no import),
    `loads the tracker on the first error and sends what came before it`, `a tracker that fails to
    load is silent` (check with an `unhandledrejection` spy). In `chunk-reload.test.ts`: `a failed
    tracker load does not reload the page`, and a failed route chunk still does. Wire `main.tsx`:
    `onCaughtError` and `onUncaughtError` keep the console output they replace.
-7. [ ] **Build.** `sourcemap: "hidden"`; `scripts/extract-sourcemaps.mjs` moves maps to
+7. [x] **Build.** `sourcemap: "hidden"`; `scripts/extract-sourcemaps.mjs` moves maps to
    `sourcemaps/` and fails on a leftover map or `sourceMappingURL` (script test); it runs in
    `pnpm build`. `check-sw.mjs`: the tracker chunk is not precached. `sourcemaps/` goes into
    `.gitignore` and `.dockerignore`. Dockerfile: `FROM scratch AS sourcemaps`. Check that the
    production image holds no `*.map`. Gate: `dashboard-gate.sh`; record the initial JS size.
-8. [ ] **One browser check, by hand, on the built image** with a local GlitchTip: a render error, a
+8. [x] **One browser check, by hand, on the built image** with a local GlitchTip: a render error, a
    thrown error and a rejection arrive with original file and line under `KALEEM_CSP_MODE=enforce`
    and no violation. Then with no DSN: no request, console as before. Stop the containers.
 
 **Infra**
 
-9. [ ] **Files and `up.sh`.** New cases in `test-monitoring.sh`; extend the pin, journal, memory and
+9. [x] **Files and `up.sh`.** New cases in `test-monitoring.sh`; extend the pin, journal, memory and
    no-address cases to both compose files: `tracker_refuses_without_each_required_value`,
    `tracker_database_publishes_no_port`, `up_without_tracker_values_is_todays_stack`,
    `up_refuses_half_set_tracker_values`, `up_starts_the_tracker_when_configured`; the never-prints
    and single-quote cases cover the new names. Then `docker-compose.tracker.yml`, `up.sh`,
    `.env.example`, `gatus/monitor.yaml`. Set `EMAIL_ENABLED` explicitly: GlitchTip takes a present
    but empty mail variable as "configured".
-10. [ ] **The tracker itself.** `tracker_setup_twice_changes_nothing`, `tracker_sign_up_is_refused`,
+10. [x] **The tracker itself.** `tracker_setup_twice_changes_nothing`, `tracker_sign_up_is_refused`,
     `tracker_stores_an_event_without_an_address`, `tracker_mails_a_new_issue_once`,
     `tracker_reads_an_uploaded_map`, `tracker_ingest_is_rate_limited` (429 through Traefik, the UI
     still answers), `gatus_reports_a_dead_tracker`. Then `tracker-setup.sh`: secrets are never
     printed, except the CI token, once, to the operator's terminal.
-11. [ ] **Production compose.** The lines in spec item 5 and nothing else. Compare `docker compose
+11. [x] **Production compose.** The lines in spec item 5 and nothing else. Compare `docker compose
     config` with `origin/main`: `signaling`, `postgres` and `traefik` identical.
     `test-deploy-lib.sh` green, `shellcheck` clean.
 
 **Meta**
 
-12. [ ] **CI.** The upload step and the no-map check. Put the upload in a small script with a stub
+12. [x] **CI.** The upload step and the no-map check. Put the upload in a small script with a stub
     test (`.github/scripts/`): unset secrets skip with a message, a failed upload warns and exits
     0, the token is on no command line. Add the tracker file to `check-published-ports.sh`.
-13. [ ] **Docs.** ADR-0006 amendment (size table, and backup: only the database);
+13. [x] **Docs.** ADR-0006 amendment (size table, and backup: only the database);
     `docs/runbook/monitoring.md` (values, setup, test event per surface, upgrade and rollback,
     monthly check, backup, acceptance), kept small because `ntf-beat-liveness` and
     `rch-backup-automation` edit it too; `docs/architecture/notifications.md` and the platform

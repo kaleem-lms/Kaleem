@@ -458,6 +458,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm build
+      # The build moves every source map out of dist/ (they go to the error tracker), and fails
+      # if one is left. Checked here again, so the build script cannot quietly stop doing it.
+      - name: The served build holds no source map
+        run: |
+          found="$(find dist -name '*.map' -print -quit)"
+          if [ -n "${found}" ]; then echo "::error::a source map is in dist/: ${found}"; exit 1; fi
       # The BUILT stylesheet is the only artifact that cannot lie about what
       # shipped. The source-side colour lint (G2, in `pnpm lint`) can only reject
       # files it knows to read, and Tailwind v4 scans EVERY file it is given as
@@ -880,7 +886,8 @@ jobs:
   # Playwright dump. Same shape as the coverage and e2e gates before ADR-0026/0027.
   security:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 20: the monitoring stack's tests run the error tracker, about five minutes of it.
+    timeout-minutes: 20
     needs: triage
     # `verified != 'true'` and not `== 'false'`: the guard step is skipped on
     # pull_request events, so this output is the EMPTY STRING there, not "false".
@@ -945,6 +952,7 @@ jobs:
           .github/scripts/test-deploy-outcome.sh
           .github/scripts/test-check-staging-host-key.sh
           .github/scripts/check-staging-host-key.sh
+          .github/scripts/test-upload-sourcemaps.sh
 
       # The monitoring host is not deployed from here, so this is the only place its stack is
       # run: the committed Gatus configuration in the pinned images beside a mail catcher, the
@@ -954,6 +962,7 @@ jobs:
         run: |
           infra/monitoring/test-monitoring.sh
           .github/scripts/check-published-ports.sh infra/monitoring/docker-compose.monitoring.yml
+          .github/scripts/check-published-ports.sh infra/monitoring/docker-compose.monitoring.yml:infra/monitoring/docker-compose.tracker.yml
           .github/scripts/test-monitor-watch.sh
 
       # Known historical findings are allowlisted by fingerprint in `.gitleaksignore`,
@@ -1424,6 +1433,16 @@ jobs:
             --cache-from type=registry,ref=ghcr.io/kaleem-lms/dashboard:buildcache \
             --cache-to type=registry,ref=ghcr.io/kaleem-lms/dashboard:buildcache,mode=max \
             dashboard/
+
+      # The dashboard's source maps go to the error tracker, under the release the dashboard
+      # reports (the image tag). Nothing happens while the two secrets are unset, and a failure
+      # is a warning: a dead monitor never blocks a deploy.
+      - name: Upload the dashboard's source maps
+        env:
+          TRACKER_URL: ${{ secrets.TRACKER_URL }}
+          TRACKER_UPLOAD_TOKEN: ${{ secrets.TRACKER_UPLOAD_TOKEN }}
+          TOKENS_REPO_TOKEN: ${{ secrets.TOKENS_REPO_TOKEN }}
+        run: .github/scripts/upload-sourcemaps.sh "${SHORT_SHA}"
 
       - name: Build and push marketing image
         env:

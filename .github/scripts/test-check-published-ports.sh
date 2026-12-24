@@ -72,6 +72,19 @@ expect "a published range fails" 1 "49152" "$check" "$work/range.yml"
 
 expect "the allowed set can be given" 0 "publishes exactly: 80" "$check" "$work/missing.yml" 80
 
+# A stack made of two files is checked as compose merges them, "base:added".
+cat >"$work/added.yml" <<'EOF'
+services:
+  extra:
+    image: nginx:alpine
+    environment:
+      ALSO: ${ALSO:?ALSO is required}
+EOF
+expect "a second file is merged in" 0 "publishes exactly: 80 443" "$check" "$work/good.yml:$work/added.yml"
+printf '    ports:\n      - "5432:5432"\n' >>"$work/added.yml"
+expect "a port the second file publishes fails" 1 "publishes: 80 443 5432" "$check" "$work/good.yml:$work/added.yml"
+expect "a missing second file is rc=2" 2 "no such file" "$check" "$work/good.yml:$work/absent.yml"
+
 printf 'services: [not, a, mapping\n' >"$work/broken.yml"
 expect "a file compose cannot resolve is rc=2" 2 - "$check" "$work/broken.yml"
 expect "no such file is rc=2" 2 "no such file" "$check" "$work/absent.yml"
