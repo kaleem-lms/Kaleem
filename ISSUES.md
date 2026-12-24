@@ -183,15 +183,31 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 - **Chat attachments are in the legal drafts; counsel has not reviewed them.** `msg-privacy-docs` added what is stored, why, for how long and who sees it (privacy notice, record of processing, retention schedule, DPIA Part 3). Before real users: counsel review and DPIA sign-off (`hg-counsel-review`, `hg-msg-dpia`). Also on the setup-and-deployment checklist.
 
 - **Counsel has not reviewed the moderation retention and erasure rules (msg-moderation, Q5).** The drafts now describe them; index questions 5, 14 and 15 ask counsel. Before real users, the answer is recorded here. If counsel rejects the erasure refusal, the contained change is `messaging/personal_data_reports.py::erase_reports`: keep the reports and blank only the person's notes.
-- **Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
-  2026-11-22). Add a `before_send` / `before_send_transaction` filter, with a test, before the
-  DSN is configured at the setup step; ntf-preferences builds it. Details are in the private ops notes.
+- ~~**Scrub Sentry events before `SENTRY_DSN` is set** (adm-families-and-subscriptions review,
+  2026-11-22).~~ **FIXED 2026-12-24** (`lb-error-tracking`): both surfaces build each error report
+  from an allowlist, so no message text, request data, user or task argument leaves the process.
+- **Content-Security-Policy violation reports are not collected.** `CSP_REPORT_URI` stays empty:
+  the browser writes those reports, so they cannot go through the applications' allowlist. The
+  error tracker has an endpoint for them; turning it on needs a decision about what a report may
+  hold. Found 2026-12-24 (lb-error-tracking).
+- **The signaling relay, the inbox relay and the marketing site report no errors** to the tracker;
+  their failures are in the journal only. Found 2026-12-24 (lb-error-tracking).
+- **`dashboard/e2e/chunk-reload.spec.ts`, its first case, is flaky on `main`.** Its poll calls
+  `page.evaluate` while the page reloads and fails with "Execution context was destroyed": 2 of 80
+  local runs on `main`. The second case already catches this. Found 2026-12-24
+  (lb-error-tracking).
 - **The leaderboard is in the legal drafts; counsel has not reviewed it.** `msg-privacy-docs` added the DPIA assessment and the notice text; index question 17 asks about consent. Before real users (`hg-counsel-review`, `hg-msg-dpia`).
 
 - **The Django admin logs changes, not reads**, so it writes no `StaffRead` row (ADR-0057 keeps it break-glass only). The staff API is covered and checked in CI (`plat-staff-read-coverage`). The privacy notice cannot say that every staff read is logged without saying this. Found 2026-12-22 by lb-gdpr-governance-docs.
 - **The staff payout-run and absence-report screens refetch on window focus.** `usePayoutRuns`, `usePayoutRun` (`features/billing/payouts/queries.ts`) and `useStaffAbsenceReports` (`features/absence/queries.ts`) keep React Query's default, and each refetch is a real read with its own `StaffRead` row, so one visit can write several. Set `refetchOnWindowFocus: false`, as the other staff queries do. Found 2026-12-22 by plat-staff-read-coverage.
 
 ## Blocks a phase close
+
+- **The error tracker's database is dumped by hand only** (lb-error-tracking, 2026-12-24). The
+  nightly backup runs on the application host and does not reach the monitoring host. Owner: the
+  conductor. Trigger: the monitoring host is built (`hg-monitoring-host`). Schedule a daily
+  encrypted offsite dump there: the backup scripts need a name and paths for that host, and Gatus a
+  heartbeat for it. Until then: `docs/runbook/monitoring.md`, "The error tracker", "Backup".
 
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
   2026-09-13** (dashboard #64), and the diagnosis in this entry was wrong twice over. It was
@@ -972,7 +988,9 @@ just below these, so none of them is red today — each is what stops a category
   (c) leave it.
   (b) is almost certainly what is wanted — it buys the Sentry traces, which is the part that
   has real value — but it means accepting that this audit stays red, so the
-  best-practices floor cannot rise past 0.96 until (a) is chosen. Needs an owner decision.
+  best-practices floor cannot rise past 0.96 until (a) is chosen. **ANSWERED** (`dec-sourcemaps`;
+  built 2026-12-24, `lb-error-tracking`): (b). Hidden maps are uploaded to the error tracker and
+  never served; the audit stays red by design.
 
 ### Stripe dunning harness (nightly, `stripe-clock.yml`)
 
