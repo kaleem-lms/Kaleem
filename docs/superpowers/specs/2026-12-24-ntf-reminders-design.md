@@ -51,6 +51,12 @@ started. `T` is the session's start.
 | from `T - 1 h` until `T` | the hour one, whenever it was booked |
 | from `T` | none |
 
+**When a session was booked** is not always when its row was written. A session from a weekly time was
+booked when that time was claimed (`RecurringSlot.created_at`): its row comes from the nightly
+`generate_sessions`, which covers one billing cycle, so after a renewal it writes sessions only hours
+ahead. Those still get the day reminder. A rebooked session (`rescheduled_from` set) was booked when
+its row was written.
+
 - **A missed sweep** is made up by the next one, because due is a range and not a moment. Two hours of
   outage send the day reminder two hours late. The day one is dropped once the hour one is due.
 - **Booked 10 hours ahead:** the hour reminder only. **Booked 40 minutes ahead:** the hour reminder at
@@ -150,6 +156,10 @@ after its due moment and never more than 10 while beat runs.
 
 - **Due rule**, with a fixed `now`: both edges of each range; booked 25 h, 24 h, 10 h and 40 min ahead;
   started; cancelled; completed; weekly time ended; a rebooked session; a start edited in place.
+- **Booked when:** a row the generator writes 7 h ahead after a renewal, on a weekly time claimed long
+  before, gets the day reminder; a weekly time claimed 10 h ahead gets the hour one only for its first
+  session; a rebooked row reads its own write time. `reschedule_session` offers nothing under 24 h
+  ahead today, so that last case is written directly in the test.
 - **Recipients:** teacher, student and both of two parents, each once; a switched-off kind is
   suppressed for that person only; a person who is two parties is told once.
 - **Once:** a second sweep, and two at the same time on two connections, write one row per person and

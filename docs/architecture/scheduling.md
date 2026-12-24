@@ -676,6 +676,10 @@ Each session's parties (`notices.parties()`: teacher, student, every linked pare
 | `scheduling.session_in_a_day` | A session starts within 24 hours | from 24 h before the start until 1 h before, only if booked at least 24 h ahead | cancelled, moved, gone, or inside the last hour |
 | `scheduling.session_in_an_hour` | A session starts within the hour | from 1 h before until the start | cancelled, moved, gone, or started |
 
+- **Booked** means when the person booked (`reminders._booked_at`): for a weekly session, when the
+  weekly time was claimed (`RecurringSlot.created_at`), because `generate_sessions` writes its row one
+  billing cycle at a time and, after a renewal, only hours ahead; for a rebooked session, when its row
+  was written.
 - Both use the default channels, are **not mandatory** (each person can switch them off), take
   `session_id` and `starts_at`, link to `/schedule` and name nobody. The Arabic is a draft held for
   `hg-arabic-review`.
@@ -1021,7 +1025,8 @@ other seeded account uses. It converges on a re-run, including after a flow clos
 `seed_e2e_reminders` (ntf-reminders) gives `e2e.reminder.teacher` one student (`e2e.reminder.student`,
 with a linked parent `e2e.reminder.parent`) and moves three of the cycle's four sessions onto
 offsets from the seed's run: 50 minutes, 10 hours (cancelled) and 20 hours. It then runs the sweep
-twice for that student alone, because CI runs no beat. Both parties are available Friday
+twice for that student alone, because CI runs no beat. The weekly time's `created_at` is set two days
+back, so the moved sessions count as booked more than a day ahead. Both parties are available Friday
 21:00-23:00 UTC, a window no other seeded account uses. The notices an earlier run wrote stay, so
 the flow's mail counts need a fresh database.
 

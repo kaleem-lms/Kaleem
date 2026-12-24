@@ -48,6 +48,9 @@ in a folder named `ntf-reminders`.
 4. [x] **The sweep.** Tests first, in `test_reminders.py`, always with a fixed `now`:
    - `test_what_is_due` (parametrised over the spec's table and both edges of each range)
    - `test_a_late_booking_gets_only_the_hour_reminder` (10 h, 40 min)
+   - `test_a_weekly_session_written_by_a_renewal_gets_the_day_reminder` (through `generate_sessions`),
+     `test_a_weekly_time_claimed_inside_a_day_gets_only_the_hour_reminder_first` (through `claim_slot`),
+     `test_a_rebook_is_booked_when_it_is_made_not_when_the_weekly_time_was`
    - `test_no_reminder_for_a_session_that_is_not_scheduled` (cancelled through `cancel_session`, ended
      through `end_slot`, completed)
    - `test_a_rebooked_session_gets_its_own`, `test_a_start_edited_in_place_is_reminded_again`
@@ -79,8 +82,9 @@ in a folder named `ntf-reminders`.
    - `seed_e2e.py`: `e2e.reminder.teacher@`, `.student@` and `.parent@kaleem.test`, the parent linked
    - `seed_e2e_reminders.py` in scheduling, on the shape of `seed_e2e_close_out`: a weekly time that
      overlaps no other seed, four sessions: one moved to +20 h, one to +50 min, one cancelled and then
-     moved to +10 h, one left alone. Set `created_at` back two days on the first and the cancelled one,
-     so that only its status keeps the cancelled one quiet. After that transaction commits, call
+     moved to +10 h, one left alone. Set the weekly time's `created_at` back two days, which is when its
+     sessions were booked, so that only its status keeps the cancelled one quiet. After that
+     transaction commits, call
      `send_session_reminders(student_id=...)` twice
    - one line at the end of `config/e2e_seeds.txt`
 
@@ -119,7 +123,9 @@ in a folder named `ntf-reminders`.
 
 | Break | Goes red |
 | --- | --- |
-| drop the `created_at` condition | `test_a_late_booking_gets_only_the_hour_reminder` |
+| drop the booked-ahead condition | `test_a_late_booking_gets_only_the_hour_reminder` |
+| read the session row's `created_at` for a weekly session, in either of the two reads | `test_a_weekly_session_written_by_a_renewal_gets_the_day_reminder` |
+| read the weekly time's `created_at` for a rebooked session | `test_a_rebook_is_booked_when_it_is_made_not_when_the_weekly_time_was` |
 | add a random suffix to the dedupe key | `test_a_second_sweep_writes_nothing`, the two-sweeps test, the e2e counts |
 | remove the start from the key | `test_a_start_edited_in_place_is_reminded_again` |
 | remove the re-check under the lock, and the lock | `test_a_session_locked_by_a_cancellation_is_skipped` |

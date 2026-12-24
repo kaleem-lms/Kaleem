@@ -25,6 +25,10 @@ scheduled sessions starting within 24 hours, works out the one reminder due for 
 
 - **Due is a range, not a moment.** The day reminder is due from 24 hours before until the last
   hour, the hour one inside that hour, nothing from the start. A missed run is made up by the next.
+- **"Booked" is when the person booked.** The day reminder is only for a session booked at least 24
+  hours ahead. For a weekly session that is when the weekly time was claimed, not when the nightly
+  generator wrote the row, which after a billing renewal can be hours before the start. For a
+  rebooked session it is when the row was written.
 - **Once is the database's job.** The dedupe key is `session:{id}:{start to the minute}`, on the
   unique `(recipient, kind, dedupe_key)` of the notification log. Each session is also locked
   (`SKIP LOCKED`) while its reminder is written, and re-read, so a cancellation in progress is not

@@ -206,7 +206,7 @@ dedupe key `session:{id}:{start to the minute}`. Details in `scheduling.md`.
 
 | Kind | When |
 | --- | --- |
-| `scheduling.session_in_a_day` | 24 hours before, if the session was booked at least that far ahead |
+| `scheduling.session_in_a_day` | 24 hours before, if the session was booked at least that far ahead (for a weekly session, when its weekly time was claimed) |
 | `scheduling.session_in_an_hour` | 1 hour before |
 
 **curriculum** and **content** (`cur-assignment-notifications`).
