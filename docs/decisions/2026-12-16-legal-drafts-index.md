@@ -130,8 +130,9 @@ sentence with no source is cut, not published. The tags are removed at publicati
    starts at once, tax-inclusive price display, and the licence kaleem takes over
    uploaded content.
 9. **A parent's view after 18.** A linked parent sees a student's lesson reports, points,
-   level, streak and badges, and may rate the lessons, for as long as the link exists. Nothing
-   changes when the student turns 18. Should that access stop, or need the student's
+   level, streak and badges, and may rate the lessons, for as long as the link exists. At 18
+   the parent stops managing the student's sign-in and the student can end the link
+   themselves; nothing else changes by itself. Should that access stop, or need the student's
    agreement, at that age?
 10. **What a rated person may see.** A teacher may rate a student. No page
     shows that rating to the family; the student's export gives the stars and date but not that
