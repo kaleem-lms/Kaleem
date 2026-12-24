@@ -164,14 +164,41 @@ token" apart from "this lesson is already full"):
 
 | Code | Meaning |
 | --- | --- |
-| `4401` (`CLOSE_UNAUTHORIZED`) | The token is missing, malformed, expired, has a bad signature (secret mismatch), or is signed for a different room than the one being joined. |
+| `4401` (`CLOSE_UNAUTHORIZED`) | The token is missing, malformed, expired, has a bad signature (secret mismatch), or is signed for a different room than the one being joined. Also sent to a seated socket when its token expires. |
 | `4409` (`CLOSE_ROOM_FULL`) | A third connection tried to join a room that already has its two participants (1-on-1 only; `MAX_PEERS = 2`). |
 | `4400` (`CLOSE_BAD_MESSAGE`) | A connected peer sent a frame that was not valid JSON, whose `type` was not one of `offer` / `answer` / `ice` / `media-state`, or that was a **binary** frame (this service speaks JSON text only). |
 | `4410` (`CLOSE_REPLACED`) | **Not an error.** This participant opened a newer socket — a reconnect, or a second tab — and it took over their seat in the room. The *older* socket receives this code. |
 
+One more code comes from the server underneath and not from this service:
+`1009`, a frame larger than the limit (below).
+
 A peer simply disconnecting (going away, closing the tab) is not an error —
 it is the ordinary way a call ends, and it is not reported through these
 codes.
+
+### A socket lasts as long as its token
+
+The API sets a token's expiry to the end of the lesson's join window, 15
+minutes after the scheduled end. When it passes, the relay frees the seat,
+closes the socket with `4401` and sends the other participant `peer-left`
+(their own socket ends at the same instant). Nothing is logged: it is the
+ordinary end of a lesson that ran to the window's close. It happens at the
+first instant the token no longer verifies, so the page's request for a fresh
+grant is refused as well and the call is over. Video that was already flowing
+peer to peer stops because the page closes its connection, not because the
+relay reaches the media.
+
+A reconnect before then reuses the same token and is accepted.
+
+### Frame size
+
+The relay runs with `--ws-max-size 65536` (production and local compose files,
+and CI's e2e start command). Its frames are SDP and ICE as JSON. The largest
+measured across the call flows, screen share included, was 11,331 bytes (an
+offer, Chromium, 2026-12-24). A larger frame closes the socket with `1009`,
+and the client treats that as a dropped connection and reconnects: a call that
+drops and reconnects in a loop with `1009` in the frame inspector means a real
+offer has outgrown the limit, so raise the flag.
 
 ### One participant, one seat
 

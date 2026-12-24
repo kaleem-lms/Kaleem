@@ -99,7 +99,10 @@ microphone. A tab still on the old bundle keeps the old text and page until it r
 **Frames.** Signaling runs with `--ws-max-size 65536`, the flag the inbox relay already uses. Its
 frames are SDP and ICE as JSON, so the inbox's 1024 would refuse a real offer. uvicorn closes a
 larger frame with 1009. The build measures the largest frame in a real call, screen share included;
-the limit must be at least four times that, or it is raised before landing. The flag goes in the
+the limit must be at least four times that, or it is raised before landing. **Measured on
+2026-12-24** (21 call flows, Chromium with fake media, 115 frames): the largest was 11,331 bytes,
+an offer; 65,536 is 5.8 times that. A frame of 65,536 bytes was accepted and one of 65,537 closed
+the socket with 1009. The flag goes in the
 production compose file, the local compose file and CI's e2e start command, so every call flow runs
 under it.
 

@@ -46,8 +46,10 @@ All inter-module calls enter here — no other module may import identity's mode
 | `set_child_password(parent_user_id, student_profile_id, password)` | Parent sets a child's login password |
 | `set_child_email(...)` / `set_child_preferences(...)` / `resend_child_verification(...)` | Parent manages a child's email (migrates legacy placeholder children + re-sends activation), preferences, or re-sends a pending activation |
 | `create_invite(parent_user_id)` / `accept_invite(student_user_id, code)` | Parent↔child self-linking |
+| `verify_email_address(request, confirmation)` | Confirm the address a verification key names; refused on `email` when another account holds it. See "Email addresses" |
+| `address_to_resend_verification(email)` | The unverified address row a resend should mail, or `None` |
 | `set_student_profile(...)` | Onboarding preferences |
-| `create_teacher_account(email, full_name)` | Staff-driven; unusable password, email pre-verified, `is_in_pool=False`. Refuses any address another account holds, as its email or an alias. The set-password email is the caller's job (`staff_create_teacher`, or the Django-admin break-glass action) |
+| `create_teacher_account(email, full_name)` | Staff-driven; unusable password, email pre-verified, `is_in_pool=False`. Refuses any address another account holds (its sign-in address, or one it has verified). The set-password email is the caller's job (`staff_create_teacher`, or the Django-admin break-glass action) |
 | `staff_list_teachers()` / `staff_create_teacher(full_name, email)` / `set_teacher_in_pool(user_id, *, in_pool)` / `staff_send_teacher_password_link(user_id)` | The staff teacher tools (adm-teacher-onboarding), below. Reads and writes return the `StaffTeacher` allow-list, never a model |
 | `add_email_address(user_id, email, current_password)` | Add a new **unverified** address (password re-auth, uniqueness + cap checks); alerts current primary |
 | `set_primary_email(user_id, email_id, current_password)` | Promote a **verified** address to primary (swaps `User.email`); alerts previous primary |
@@ -130,7 +132,7 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   switch), POSTs the credential in the request body, and strips it from the address bar.
   Decision: `docs/adr/0053-access-log-policy.md`.
 - **Resend verification** (`POST resend-verification/`, `{email}`): re-sends the
-  confirmation link if an unverified account exists. Always returns 200 (never reveals
+  confirmation link if an unverified address exists that no other account holds. Always returns 200 (never reveals
   whether an email is registered) and is throttled per-email (`EmailScopedThrottle`,
   5/hour) so it can't be used to email-bomb a recipient.
 - **Error codes and language** (ADR-0058). Messages follow `Accept-Language`; every error
@@ -265,7 +267,7 @@ address and is mutated only by allauth's `set_as_primary()`, never by a manual w
 Lifecycle — "change my email" is **add → verify → set-primary**:
 
 1. `POST /me/emails/` adds a new address **unverified** and non-primary. It requires the
-   current password (re-auth), rejects duplicates / addresses owned by another user, and
+   current password (re-auth), rejects duplicates / addresses another account holds, and
    is capped (`ACCOUNT_MAX_EMAIL_ADDRESSES`, default 5). Existing addresses are untouched,
    so login and the verification gate keep working off the old verified address.
 2. The new address is verified through the existing `verify-email/` confirm-by-key flow.
@@ -273,6 +275,21 @@ Lifecycle — "change my email" is **add → verify → set-primary**:
 3. `POST /me/emails/<id>/primary/` promotes a **verified** address to primary (password
    re-auth), swapping the login identity. The previous primary remains a verified
    secondary address that still authenticates.
+
+**Which account holds an address.** An address is taken when it is some account's sign-in
+address (`User.email`) or a verified address of some account. **An unverified extra address
+reserves nothing**: listing an address does not stop its owner from signing up, being added
+as a child or being created as a teacher. Sign-up, add-a-child, change-a-child's-address,
+create-a-teacher and add-an-address all apply this one rule, so two accounts can hold the
+same address as long as at most one of them holds it in the sense above. Consequences:
+
+- A later **verify**, **set primary** or **password set by link** for an address another
+  account holds answers 400 with `email`: "This email is already in use.", and changes
+  nothing. The same answer covers a race that only the database constraint catches.
+- **Resend** mails the account that signs in with the address before one that only lists it,
+  and sends nothing for an address another account holds. The answer is always 200.
+- The database constraints are unchanged: one sign-in address, one verified row per
+  address, one primary per account, one row per account and address.
 
 A **security alert** email goes to the current primary on add, and to the *previous*
 primary on promotion (so the real owner is warned of an unauthorised change). The primary

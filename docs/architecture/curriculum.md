@@ -226,7 +226,9 @@ before it is parsed; the honeypot and the per-email limit (3 a day) before any f
 every field error at once; the security check, verified with the provider before any file is
 read; then each file through `upload_user_file(owner=None, ...)`. One transaction: a refused
 file rolls every row back. The 201 body is empty and never depends on whether the address has
-an account. The receipt email is queued on commit, and only when delivery is set up.
+an account. The receipt email is queued on commit, and only when delivery is set up. It
+greets nobody by name and carries nothing that was typed into the form: the address may be
+anyone's. The decision email staff send after review does greet by name.
 
 **The security check** (`kaleem/platform/captcha.py`) is Cloudflare Turnstile. Not configured
 (either `DJANGO_TURNSTILE_SITE_KEY` or `DJANGO_TURNSTILE_SECRET_KEY` missing) is a supported

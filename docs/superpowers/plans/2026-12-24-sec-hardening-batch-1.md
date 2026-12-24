@@ -12,7 +12,7 @@ changed Dockerfile needs a new gate image.
 
 Each step: failing test, change, green, revert the change to see red, restore, commit.
 
-1. [ ] **Receipt.** `backend`, `fix(curriculum): greet the applicant without their name`
+1. [x] **Receipt.** `backend`, `fix(curriculum): greet the applicant without their name`
    - Tests first: in `test_application_submit.py`, the queued receipt's context is `{}`, and with
      marker text in every typed field the rendered subject, text and HTML (en, ar) contain none of it.
    - Existing tests that state the old greeting, in `test_application_arabic.py`: the receipt now
@@ -20,7 +20,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      which still prints the name, so that cover is kept.
    - Files: `applications.py`, `application_received.{html,txt}`, `locale/ar/.../django.po`.
 
-2. [ ] **Address rule.** `backend`, `fix(identity): only a sign-in or verified address is taken`
+2. [x] **Address rule.** `backend`, `fix(identity): only a sign-in or verified address is taken`
    - Tests first, new `identity/tests/test_address_reservation.py`:
      - account A holds X as an unverified extra; `register`, `create_child`, `set_child_email`,
        `create_teacher_account` and `add_email_address` each accept X for someone else (parametrized);
@@ -45,7 +45,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      `ResetPasswordPage`; the `current_password`, `token` and `new_password` errors behave as before.
      Files: `SetPrimaryDialog.tsx`, `ResetPasswordPage.tsx`. No new string.
 
-3. [ ] **Signaling, server.** `backend`, `feat(signaling): close a lesson socket when its token expires`
+3. [x] **Signaling, server.** `backend`, `feat(signaling): close a lesson socket when its token expires`
    - Tests first, `signaling/tests/test_app.py`: a seated socket closes with 4401 at expiry; its seat
      is free and the peer got `peer-left`; two peers with one expiry both get 4401; frames relay
      right up to expiry; a reconnect with the same token before expiry is seated; a peer that
@@ -55,7 +55,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      `join_window(session)[1]`, after the lesson's end. Reuse the test if one exists.
    - File: `signaling/app.py`.
 
-4. [ ] **Signaling, client.** `dashboard`, `fix(call): say the room is closed and release the camera`
+4. [x] **Signaling, client.** `dashboard`, `fix(call): say the room is closed and release the camera`
    - Tests first, `sessions.$sessionId.room.test.tsx`: after joining, an expiry whose new grant is
      refused with 409 shows the closed text and Back to schedule, and `localMedia.stop` was called; a
      409 before joining still shows "not open yet"; an expiry whose new grant succeeds returns to the
@@ -67,7 +67,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      slot, log every frame's size, record the largest in the spec. Apply the four-times rule. Send
      65,537 bytes and see 1009.
 
-5. [ ] **Unprivileged image.** `backend`, `feat(image): run as an unprivileged user`
+5. [x] **Unprivileged image.** `backend`, `feat(image): run as an unprivileged user`
    - Test first: meta `.github/scripts/check-backend-image.sh <image>` with
      `test-check-backend-image.sh`, whose fixture images each break one rule. It asserts uid 10001, `/app` not
      writable, `$HOME` and `/tmp` writable, `staticfiles/` not empty, an `ar` `.mo` present, and
@@ -84,7 +84,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      - no "permission denied" or "read-only" in any log, and `ps` shows uid 10001 throughout;
      - the same with `docker exec`, as `ship.sh` does it.
 
-6. [ ] **Pins.** One commit per repo, `chore(ci): pin actions by commit and base images by digest`
+6. [x] **Pins.** One commit per repo, `chore(ci): pin actions by commit and base images by digest`
    - Test first: `.github/scripts/test-pins.sh` on fixtures. `check` refuses a tag, a branch, a short
      commit, a missing version comment, a `FROM` without a digest or date; it accepts `scratch`, an
      earlier stage's name and a local `./` action. `due` lists a pin 31 days old and not one 30 days
@@ -99,7 +99,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      `check-nginx-access-log.sh` and `check-security-headers.sh`.
    - Build the gate image for the new Dockerfile (runbook section 7), then the full backend gate.
 
-7. [ ] **Request limit.** `infra`, `feat(proxy): limit the total size of a request`
+7. [x] **Request limit.** `infra`, `feat(proxy): limit the total size of a request`
    - Test first: meta `.github/scripts/check-request-limit.sh <compose-file>` with
      `test-check-request-limit.sh`, modelled on `check-client-address-chain.sh`: a real Traefik on an
      internal network, reading the Django service's own labels, in front of an echo container.
@@ -111,7 +111,7 @@ Each step: failing test, change, green, revert the change to see red, restore, c
      85 MiB, and one with it on `signaling`; each must fail.
    - File: `docker-compose.production.yml`.
 
-8. [ ] **Docs.** `docs/runbook/signaling.md` (4401 at the end of the window, 1009),
+8. [x] **Docs.** `docs/runbook/signaling.md` (4401 at the end of the window, 1009),
    `video-call.md` (what people see), `ci.md` (updating pins), `deploy.md` (the limit, the image's
    user), `docs/architecture/identity.md` (the address rule). Text for the conductor-only files: a
    journal line, and in the D3 table "the relay's frame limit is on in CI; expiry is unit-tested only".

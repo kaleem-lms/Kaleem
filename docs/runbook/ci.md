@@ -90,6 +90,12 @@ service is in `ship.sh`'s start lists), the tests for `deploy-outcome.sh`, and
 `check-staging-host-key.sh` (the pinned host-key file is one well-formed ed25519 entry under the
 alias). None of these needs Docker running, and none needs a secret.
 
+`check-request-limit.sh` does need Docker: it starts a real Traefik on a private network and
+sends requests either side of the proxy's size limit. The `image-scan` job also runs
+`check-backend-image.sh` on the built backend image (unprivileged user, read-only code, static
+files, compiled catalogs); its self-test, `test-check-backend-image.sh`, is run by hand when
+the check changes.
+
 What no PR run can prove, because `deploy-staging` runs only on a master push: the OpenSSH
 transport and the host-key pin, the buildx cache (the second deploy's log shows `CACHED` layers),
 and the retention step's real removals. They are verified on the first master runs after a change.
@@ -163,6 +169,41 @@ running it after another transactional test:
 ```sh
 pytest kaleem/platform/tests/test_events_publish.py::test_outside_atomic_raises <your test id>
 ```
+
+## Pinned actions and base images
+
+Third-party code is named by what it is, not by a tag that can be moved.
+
+```yaml
+- uses: actions/checkout@<40-hex commit> # v7.0.1
+```
+
+```dockerfile
+# pinned 2026-12-24
+FROM nginx:alpine@sha256:<index digest> AS production
+```
+
+`.github/scripts/pins.sh check` runs in the `security` job (offline, under a second) and
+fails on any `uses:` without a full commit and version comment, and on any `FROM` that takes
+an outside image without a digest and a date. It covers the workflows and the Dockerfiles of
+the submodules; third-party images in compose files are not pinned (changing one recreates
+Traefik, Postgres, Redis or coturn).
+
+**Updating an action.** Dependabot is configured weekly and rewrites both the commit and its
+comment. Its pull requests cannot run CI here, so copy the line to a normal branch. By hand:
+`git ls-remote --tags https://github.com/<owner>/<repo> 'refs/tags/vX*'`, and take the
+peeled commit (the `^{}` line) when the tag is annotated.
+
+**Updating a base image.** With the submodules checked out, `.github/scripts/pins.sh update`
+resolves each tag again (`docker buildx imagetools inspect`) and rewrites the digest and the
+date. Commit the Dockerfile changes in their own repositories. A new backend digest changes
+the signaling fingerprint, so that deploy recreates the relay. The daily dependency watch
+lists any image pin older than 30 days in its issue (`pins.sh due`); a due pin blocks
+nothing.
+
+**OS packages.** A pinned base never changes the inputs of the Dockerfiles' `upgrade`
+layers, so `deploy-staging` passes the ISO week as `OS_PATCH_WEEK`: the first deploy of a
+week runs the upgrade again, the rest reuse the cache. Pull-request builds use no cache.
 
 ## Reading the security scans (ADR-0030, amended by ADR-0047)
 
