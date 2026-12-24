@@ -433,7 +433,8 @@ Erasure still ends assignments by its own path, not through `end_assignment` (`I
 source request, status, `ended_at` and `ended_by` read-only, and `RecurringSlotAdmin` makes
 assignment, teacher, status and `ended_at` read-only, so the hand edit that stranded a slot is
 no longer possible. The add form stays editable: it is staff's manual-match path until
-`adm-manual-match`. An assignment cannot be deleted there (ADR-0083).
+`adm-manual-match`. An assignment cannot be deleted there (ADR-0083), so neither can a user
+who has one, active or ended: accounts end through the erasure path.
 
 ## Booking and quota
 

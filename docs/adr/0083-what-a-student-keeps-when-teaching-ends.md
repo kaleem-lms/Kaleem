@@ -71,4 +71,5 @@ copy with the live one, and a lesson's done date carries over.
   command. Rolling back after a link has ended hides the kept rows from the old code until roll
   forward; the rows stay.
 - Django admin can no longer delete a `TeacherAssignment`: deleting one would end the teaching
-  with nothing told.
+  with nothing told. So a user who has a teacher assignment, active or ended, can no longer be
+  deleted from Django admin either; accounts end through the erasure path.

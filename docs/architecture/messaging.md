@@ -147,7 +147,8 @@ Q0 to Q3 (2026-11-22):
   child's 18th birthday that parent reads nothing. A parent of an adult or of a removed member
   reads nothing.
 - A **removed member** (`left_at` set) loses the group entirely, history included; their past
-  messages stay in the thread under their name.
+  messages stay in the thread under their name. `remove_member` also clears any
+  `reads_up_to_message_id` the seat carries, such as one restored by the previous release.
 - A seat that **ended because the teaching did** (ADR-0083) is not a removal. The former member,
   and a linked parent while they are under 18, read up to the last message sent by then, on
   every path (history, polling, attachment, report), and never post. The list marks the chat

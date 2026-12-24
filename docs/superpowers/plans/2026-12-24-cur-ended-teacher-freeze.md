@@ -144,6 +144,7 @@ flow 1 red on the old text.
   changes nothing.
 - **Rollback** after a teaching link has ended: the old code does not read kept rows, so those
   students would not see those lessons until roll-forward. The rows stay. Prefer a forward fix.
+  Run `freeze_ended_teaching` again after rolling forward from any rollback past this release.
 - **A handler failure blocks a teacher change.** Intended. It surfaces as an error to staff and
   leaves everything as it was.
 - **Deadlock.** Order is assignment, course, resource, chat. Never take a course lock while holding

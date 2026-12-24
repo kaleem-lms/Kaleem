@@ -33,7 +33,7 @@ bash scripts/ship.sh $DEPLOY_SHA
 
 | Release | Command | What to expect |
 | --- | --- | --- |
-| `cur-ended-teacher-freeze` (ADR-0083) | `python manage.py freeze_ended_teaching`, in the running backend container, once the new colour serves; then run it again | The first run prints how many ended teaching links it checked and what it froze; the second reports zero frozen. It prints counts only. It also covers a link the previous colour ended during the switch |
+| `cur-ended-teacher-freeze` (ADR-0083) | `python manage.py freeze_ended_teaching`, in the running backend container, once the new colour serves; then run it again | The first run prints how many ended teaching links it checked and what it froze; the second reports zero frozen. It prints counts only. It also covers a link the previous colour ended during the switch. Run it again after rolling forward from any rollback past this release. |
 
 ## Rollback
 
