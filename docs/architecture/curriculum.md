@@ -83,7 +83,8 @@ erDiagram
   course (the cascade, so a deleted course disappears from every student who held it); erasing
   the student; erasing the teacher (their courses go, and the cascade takes the assignments).
   A lesson added to a unit later is **not** assigned automatically.
-- **A student keeps their lessons after a teacher change** (dec-cur-ownership, option 1).
+- **A student keeps their lessons after a teacher change** (dec-cur-ownership, option 1), as
+  they were when the teaching ended (ADR-0086, "Kept lessons" below).
   `get_student_curriculum` makes no teaching-link check. The teacher's side is the opposite:
   every teacher service checks the link *now*, so a former teacher cannot list, assign to or
   withdraw from that student.
@@ -269,6 +270,29 @@ deletes everything; the detail page shows everything held, for an export). See
 Cloudflare becomes a processor of the check's request metadata once the keys are set; the
 privacy notice owes a line for it (`ISSUES.md`).
 
+### Kept lessons (ADR-0086)
+
+```mermaid
+erDiagram
+    KeptLesson ||--o{ KeptLessonResource : carries
+    User ||--o{ KeptLesson : keeps
+```
+
+- **KeptLesson** (`student`, `teacher`; plain `lesson_id`, `course_id`, `unit_id`; `subject`
+  PROTECT; the course, unit and lesson words and positions; `assigned_at`, `completed_at`,
+  `kept_at`), unique on `(student, lesson_id)`. **KeptLessonResource** names content's copy by a
+  plain `copy_id` (ADR-0074). Not in the admin.
+- `freeze_assigned_lessons(teacher_id, student_id, *, ended_at)` runs from the teaching port. It
+  locks the teacher's courses (and takes the course-creation lock), turns each of the pair's
+  `LessonAssignment` rows into a kept row and deletes it, and asks `content.keep_resources` for
+  copies of what is on those lessons, removed resources included.
+- The student and parent read live and kept lessons in one list and one shape. Where one course
+  or unit holds both, the heading is the live one. Marking done, download and report try the live
+  row, then the kept one.
+- **Given again** (`assign_lessons`), the kept row is deleted, its done date carries over, and
+  copies no other kept lesson names are released.
+- The teacher's rosters read live rows only, so a kept lesson shows as not assigned.
+
 ## Public API
 
 Everything outside the module goes through `kaleem.curriculum.services`. Callers never touch
@@ -395,7 +419,11 @@ touch.
 
 ## Personal-data registry and e2e seed
 
-`kaleem/curriculum/personal_data.py` registers three hook sets from `CurriculumConfig.ready()`
+`curriculum.kept_lessons` (ADR-0086) exports, for a student, the kept lessons as the assignment
+export names them with the day kept, and for a teacher the copies of their material, text
+included, never who keeps them; erasing either side deletes the rows.
+
+`kaleem/curriculum/personal_data.py` registers three further hook sets from `CurriculumConfig.ready()`
 (ADR-0048), each with an export and an erase hook: `curriculum.courses`,
 `curriculum.lesson_assignments` and `curriculum.subjects`. The courses export is the teacher's
 course trees in the order they built them, with ISO dates and each lesson's resource ids in
