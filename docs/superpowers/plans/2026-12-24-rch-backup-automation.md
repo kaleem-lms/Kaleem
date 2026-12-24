@@ -32,6 +32,8 @@ stop and escalate. Contact no real host: every server in the tests is local.
    - `ok_is_sent_only_after_both_uploads_and_the_age_check`; `fail_names_the_step_only`
    - `no_setting_value_is_ever_printed` (sentinels absent from the output and from every argv)
    - `a_second_run_at_once_is_refused` (`flock`)
+   - added at review: `a_clock_far_ahead_deletes_nothing_and_fails`,
+     `a_copy_dated_in_the_future_fails_the_run`, `a_callers_rclone_variables_are_ignored`
 2. [x] **`backup.sh nightly` (green).** `set -euo pipefail`, `umask 077`. `backup.env` is parsed,
    never sourced; only `BACKUP_*` and `RCLONE_CONFIG_OFFSITE_*` names are read; `RCLONE_CONFIG` is
    `/dev/null` so no other remote is picked up. Dump with
@@ -115,8 +117,8 @@ stop and escalate. Contact no real host: every server in the tests is local.
       the full rebuild from "First-time VPS setup".
     - `docs/runbook/monitoring.md`: one table row and nothing else. `infra/CLAUDE.md`: one line.
     - ADR "Backup strategy" from the spec: public-key encryption on the host, 28 days, stop the
-      deploy on a failed dump, the tools rejected. The conductor allocates the number (0083 is
-      provisional; 0082 is in use on another branch).
+      deploy on a failed dump, the tools rejected. The conductor allocates the number at landing:
+      0083 is provisional, and unlanded branches also use 0083 and 0084.
     - To the conductor, not committed here: the D3 row ("by design", with what the round trip proves
       and what it does not), a journal line, the privacy-draft sentence from "Out of scope", and that
       the schedule row "Backups" stays "owed" until the first real copy.
@@ -148,7 +150,8 @@ stop and escalate. Contact no real host: every server in the tests is local.
 6. Send `backup-recipients.txt` to the host as `/etc/kaleem/backup-recipients.txt`.
 7. Delete the two `.key` files from the computer.
 
-**Restore after a bad migration:** stop both colours' `django`, `celery-worker` and `celery-beat`;
+**Restore after a bad migration:** stop the backup timer (start it again at the end, with one run
+by hand); stop both colours' `django`, `celery-worker` and `celery-beat`;
 rename the damaged database (do not drop it) and create an empty one; decrypt the pre-migration dump
 on the operator's computer and pipe it to `restore-db.sh`; list who was erased after the dump from
 the damaged database and run `erase_user` for each on the restored one; run `ship.sh <previous

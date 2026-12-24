@@ -103,9 +103,15 @@ run can be missed.
 - A missed night makes that 29. Any copy of 29 days or more left after the deletion fails the run,
   so the alarm comes before the promise is broken.
 - `BACKUP_KEEP_DAYS` accepts 1 to 28 and refuses more.
-- A deletion that would leave no copy at all deletes nothing and fails the run. That covers a wrong
-  clock and a month of failed dumps.
-- Deletion is by the date in the file name, and only names in our own format are touched.
+- A deletion that would leave no copy at all deletes nothing and fails the run. That covers a month
+  of failed dumps.
+- A run also deletes nothing, and fails, when the newest copy before its own is 29 days old or more.
+  A clock far ahead looks like that: its own copy carries the wrong date and passes for a newer one.
+  A real gap of that length is cleared by the next night's run.
+- Deletion is by the date in the file name, and only names in our own format are touched. It trusts
+  the host's clock: the guard above gives one red night's warning of a clock 28 days or more ahead.
+  The runbook has the operator check the clock before the next run.
+- A copy dated in the future fails the run and `check`, because it would outlive the limit.
 - **Second limit:** the store's own expiry rule at 28 days, where it has one. It still works if the
   server is gone. Object versioning stays off, or old versions expire after 1 day.
 - **`BACKUP_DELETE_OLD=no`** is for a store whose own rule deletes (then set to 27 days). The

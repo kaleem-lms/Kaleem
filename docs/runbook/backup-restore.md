@@ -124,8 +124,8 @@ page names the step; the reason is in `journalctl -u kaleem-backup --since -2d` 
 | `dump` | `docker ps`, `journalctl -t kaleem-postgres-1 --since -1d`, `df -h` |
 | `env-file` | `/opt/kaleem/.env.production` must be there and readable by root |
 | `upload-db`, `upload-env`, `list` | the store: is it up, is the key still valid, is it full |
-| `delete-old` | the key's permission to delete; or nothing newer than 28 days is there, which means the copies stopped some time ago |
-| `age` | a copy should be gone and is not: delete it by hand, then find out why |
+| `delete-old` | **the host's clock first** (`timedatectl`). If it is wrong, run `sudo systemctl stop kaleem-backup.timer` before the next 06:00: a second run on the same wrong date deletes the older copies. Then the key's permission to delete. Or the copies stopped a month ago or more: the next night's run then deletes by itself |
+| `age` | a copy should be gone and is not: delete it by hand, then find out why. Or a copy is dated in the future: the clock was wrong when it was made, or is now. Check `timedatectl`, make sure a rightly dated copy exists (run the service once), then delete that copy by hand |
 | no update received | `systemctl list-timers kaleem-backup.timer`; is the host check still sending |
 
 Then run the service once by hand (above). If a monitoring host exists before the backups are set
@@ -148,9 +148,11 @@ The log says in capitals that the dump was skipped. CI never sets it.
 Use the dump taken just before the migration. Everything written since is lost. Commands run on the
 host in `/opt/kaleem` unless a step says otherwise.
 
-1. Stop both colours' API, worker and scheduler. The site is down from here:
+1. Stop the backup timer, so that a night that falls in the middle cannot upload a half-restored
+   database. Then stop both colours' API, worker and scheduler. The site is down from here:
 
    ```bash
+   sudo systemctl stop kaleem-backup.timer
    docker ps --format '{{.Names}}' |
      grep -E '^kaleem-(django|celery-worker|celery-beat)-(blue|green)-1$' | xargs -r docker stop
    ```
@@ -201,8 +203,14 @@ host in `/opt/kaleem` unless a step says otherwise.
 
 6. `bash scripts/ship.sh <previous sha>` (the last lines of `.deploy-history`).
 7. Resend, from the payment provider's dashboard, the webhook events since the dump.
-8. Check the site. Then drop the damaged database. It holds the same personal data, so this must
-   happen within 28 days:
+8. Check the site. Start the timer again and take one copy by hand:
+
+   ```bash
+   sudo systemctl start kaleem-backup.timer
+   sudo systemctl start kaleem-backup.service; journalctl -u kaleem-backup -n 20 --no-pager
+   ```
+
+9. Drop the damaged database. It holds the same personal data, so this must happen within 28 days:
 
    ```bash
    docker exec kaleem-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "drop database damaged"'
