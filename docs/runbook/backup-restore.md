@@ -22,7 +22,8 @@ Copies are encrypted with `age` to **public** keys. The server can write a backu
 one. The private keys stay with the operator and never go to the server.
 
 Not backed up: uploaded files (`cur-media-backup`), Redis (queued tasks and counters; a restore
-starts with an empty one), the monitoring host (`monitoring.md`).
+starts with an empty one), the monitoring host (`monitoring.md`). That includes the error tracker's
+database, which is dumped by hand there ("The error tracker", "Backup").
 
 ## One-time key steps
 

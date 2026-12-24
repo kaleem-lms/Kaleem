@@ -34,6 +34,7 @@ and an empty row stays because other people's lessons, chats and reports point a
 | Login sessions | until they expire (Django's two-week default, not overridden); expired rows are deleted nightly | [D:lb-dec-retention] | `identity.tasks.apply_retention` [C:backend/kaleem/identity/retention.py] |
 | Admin action log | 30 days | [D:lb-dec-retention] | `ADMIN_LOG_RETENTION`, the same nightly job [C:backend/kaleem/identity/retention.py] |
 | Server and container logs | under 30 days (the journal keeps 28) | [D:lb-dec-retention] | journald and logrotate settings, with a check script [A:ADR-0068] [C:infra/scripts/host-log-retention.sh] |
+| Error reports (the self-hosted error tracker, once it is set up) | 30 days; the source maps used to read them, which hold no personal data, 90 days | [D:lb-dec-retention] | the tracker's retention settings [A:ADR-0006] [C:infra/monitoring/docker-compose.tracker.yml] |
 | Call diagnostics | 90 days | [D:lb-dec-retention] | `RETENTION` and a nightly purge [C:backend/kaleem/scheduling/diagnostics.py] |
 | Domain event log | 90 days | [A:ADR-0063] | `RETENTION` and a nightly purge [C:backend/kaleem/platform/events.py] |
 | Notification log (the in-app feed and its delivery records) | 90 days, read or not | [D:dec-retention-new-domains] | `purge_expired`, nightly [C:backend/kaleem/notifications/retention.py] |

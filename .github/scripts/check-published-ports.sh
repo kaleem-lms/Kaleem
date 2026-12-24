@@ -3,6 +3,8 @@
 #
 #   check-published-ports.sh <compose-file> [port ...]     default ports: 80 443
 #
+# A stack made of several files is given as "base.yml:added.yml", merged in that order.
+#
 # Resolves the compose file exactly as `docker compose` would on the VPS and fails unless
 # the set of HOST ports it publishes equals the allowed set: an extra port fails, and so
 # does a missing one (a gateway that stopped publishing 443 is as wrong as one that
@@ -22,11 +24,14 @@ if [ "$#" -lt 1 ]; then
 fi
 file="$1"
 shift
-[ -f "$file" ] || { echo "no such file: $file" >&2; exit 2; }
+IFS=: read -r -a files <<<"$file"
+for f in "${files[@]}"; do
+	[ -f "$f" ] || { echo "no such file: $f" >&2; exit 2; }
+done
 if [ "$#" -gt 0 ]; then allowed="$(printf '%s\n' "$@" | sort -n | paste -sd' ')"; else allowed="80 443"; fi
 
 # Dummy values for every required variable.
-vars="$({ grep -o '\${[A-Za-z_][A-Za-z_0-9]*:?' "$file" || true; } | sed 's/^\${//; s/:?$//' | sort -u)"
+vars="$({ grep -ho '\${[A-Za-z_][A-Za-z_0-9]*:?' "${files[@]}" || true; } | sed 's/^\${//; s/:?$//' | sort -u)"
 env_args=()
 for v in $vars; do env_args+=("$v=dummy"); done
 
@@ -34,10 +39,14 @@ for v in $vars; do env_args+=("$v=dummy"); done
 # in a checkout. Resolve a copy beside an empty one, in a scratch directory.
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-cp "$file" "$tmp/docker-compose.yml"
+args=()
+for i in "${!files[@]}"; do
+	cp "${files[$i]}" "$tmp/docker-compose.$i.yml"
+	args+=(-f "$tmp/docker-compose.$i.yml")
+done
 : >"$tmp/.env.production"
 
-json="$(env "${env_args[@]}" docker compose -f "$tmp/docker-compose.yml" config --format json 2>"$tmp/err")" || {
+json="$(env "${env_args[@]}" docker compose "${args[@]}" config --format json 2>"$tmp/err")" || {
 	echo "docker compose could not resolve $file:" >&2
 	cat "$tmp/err" >&2
 	exit 2
