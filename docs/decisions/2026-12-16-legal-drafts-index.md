@@ -178,7 +178,8 @@ These are facts the drafts cannot yet state as controls; most are already public
 `ISSUES.md` or are units owed in the programme, and none is a code change here (D10).
 
 - The upload purge and the offsite-copy expiry are owed by `cur-content-retention`.
-- The 30-day rolling backup is owed by the backup units (`dec-backup-policy`).
+- The nightly backup is built and not running: it waits on storage and the owner's keys
+  (`dec-backup-policy`, ADR-0083). Copies are deleted after 28 days, inside the 30 promised.
 - The staff-read log (ADR-0069) does not cover every staff view of personal data yet, and the
   separate admin site records changes, not reads. The drafts do not claim that every read is
   logged.
