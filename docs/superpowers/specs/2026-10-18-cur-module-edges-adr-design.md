@@ -2,9 +2,9 @@
 name: cur-module-edges-adr
 phase: v1 (wave 2, curriculum stream)
 modules: [content, curriculum, scheduling, platform]
-status: draft
+status: shipped
 created: 2026-10-18
-closed: null
+closed: 2026-10-18
 ---
 
 ## Goal

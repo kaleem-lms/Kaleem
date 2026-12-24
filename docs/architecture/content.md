@@ -1,15 +1,16 @@
 # content — architecture
 
 Durable, private storage for the files people upload, the checks every upload passes, a
-small Python API to use it, and two consumers of it: the teacher's profile photo
+small Python API to use it, and two consumers of its own: the teacher's profile photo
 (`/api/v1/content/profile-photo/`) and a teacher's resource library, which the teacher can
 share with the students they teach. The store is one table, the service functions, one
 storage alias, the upload policy, the personal-data hooks and one operator command. The
 library adds two tables, its services, its routes under `/api/v1/content/` and a
 **Resources** screen (see "Teacher resources" below); sharing adds one more table and
-five services (see "Assigning resources"); moderation adds two more, for a family's
-reports and staff takedowns (see "Rights, reports and takedown"). Every other consumer (`msg-attachments`) adds
-its own endpoint and its own access check.
+five services (see "Assigning resources"), and one for the copies a student keeps
+(ADR-0086); moderation adds two more, for a family's reports and staff takedowns (see
+"Rights, reports and takedown"). Consumers in other modules (teacher applications in
+`curriculum`, chat attachments in `messaging`) have their own endpoints and access checks.
 
 Spec: `docs/superpowers/specs/2026-10-25-cur-content-storage-design.md`,
 `docs/superpowers/specs/2026-11-22-cur-upload-safety-design.md` (the upload checks),
@@ -114,7 +115,8 @@ refusal.
   re-encode). Exactly reaching it is allowed. A held file (`hold_upload`) does not count
   against it: held files have an allowance of their own, also 1 GiB
   (`policy.HELD_ALLOWANCE_BYTES`), and only what goes over that counts, so storage per account
-  stays bounded. The one consumer today is an unsent message's file (messaging, 30 days).
+  stays bounded. Its users are an unsent message's file (messaging, 30 days) and a library
+  file that outlives its delete (an open report or a kept copy).
 - **Name** (`naming.py`). Only the last path segment, with control and direction-override
   characters removed, cut to 255 characters, and ending in the sniffed type's canonical
   extension (`.jpg .png .webp .pdf .mp3 .m4a`), so a PDF cannot be saved as `x.html`.
@@ -234,7 +236,8 @@ own routes (curriculum checks the student holds the lesson, then calls
 `resource_download_url` as the owner; content's routes stay owner only). And once the teacher
 shares it with a student they teach (see "Assigning resources"), that student and their
 linked parents can see and download it through content's student routes. Deleting a resource
-removes it from every lesson and every student at once. Staff see a resource only while it
+removes it from every live lesson and from every student it is shared with at once; a copy made
+when a teaching ended stays (ADR-0086). Staff see a resource only while it
 is reported or removed, through the audited review (see "Rights, reports and takedown").
 
 ```mermaid
@@ -269,7 +272,7 @@ The services (`content.services`) return frozen dataclasses, never models:
 | `create_link_resource(owner_id, title, url, ...)` | Validates and writes a link. The server never fetches the address. |
 | `update_resource(owner_id, id, ...)` | A partial update; `category=None` clears it; `url` is refused for a file. |
 | `get_resources(owner_id, ids)` | The owner's resources among `ids`, as `{id: ResourceInfo}`, in one query. An id that is absent, deleted or someone else's is simply missing, so the caller cannot tell the three apart. Used by `curriculum` to resolve a lesson's attachments. |
-| `delete_resource(owner_id, id)` | Deletes the row and its upload row in one transaction; the object goes on commit. With an open report, the row and file are kept for staff instead (below). |
+| `delete_resource(owner_id, id)` | Deletes the row and its upload row in one transaction; the object goes on commit. With an open report or a kept copy, the row and file stay, hidden (below). |
 | `resource_download_url(owner_id, id)` | The upload's signed URL. A link has none (404). |
 
 Every query filters on `owner_id`, so another teacher's id is the same `not_found` as an id
@@ -545,7 +548,8 @@ deploy and `--existing` after the colour flip to prove a file survives.
 ## Not here
 
 Any endpoint or permission check other than the profile photo's, the resource library's and
-assignment's (the other consumers, such as message attachments); the lesson-attachment
+assignment's and moderation's (other modules' consumers, such as message attachments, have
+their own); the lesson-attachment
 routes, which are curriculum's (`docs/architecture/curriculum.md`); replacing a file in
 place, folders, tags, search and pagination of resources; retention purges of uploads and the
 orphan sweep (`cur-content-retention`); the offsite copy and restore drill

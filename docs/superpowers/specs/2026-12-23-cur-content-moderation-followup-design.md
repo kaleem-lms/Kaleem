@@ -2,9 +2,9 @@
 name: cur-content-moderation-followup
 phase: v1 (wave 5, content stream)
 modules: [content]
-status: approved (retention rule confirmed by the owner 2026-12-23)
+status: shipped
 created: 2026-12-23
-closed: null
+closed: 2026-12-23
 ---
 
 ## Goal

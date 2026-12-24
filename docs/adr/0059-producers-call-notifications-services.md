@@ -1,7 +1,7 @@
 ---
 number: 0059
 title: Six modules may call notifications.services
-status: proposed
+status: accepted
 date: 2026-10-25
 ---
 

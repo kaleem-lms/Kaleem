@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-10-18-cur-module-edges-adr-design.md
-status: draft
+status: done
 ---
 
 Worktrees: meta `kaleem-worktrees/meta-cur-module-edges-adr`, and backend
