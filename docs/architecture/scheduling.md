@@ -138,9 +138,9 @@ scheduling's own tests (the close-out matrix reads the rows).
 
 ### Does not do
 
-- **Reminders and report notices.** Booking, matching, teacher-change, no-show and clock-change
-  notices are built (see "Notices" and `notifications.md`). Nothing reminds anyone before a
-  session or tells a family that a report was filed.
+- **Report notices.** Booking, matching, teacher-change, no-show, clock-change and session-reminder
+  notices are built (see "Notices", "Session reminders" and `notifications.md`). Nothing tells a
+  family that a report was filed.
 - **Trials.** Dropped in ADR-0046. The roadmap's old `TrialRequest` / `TrialSession` entry is stale.
 - **Group lessons.** A room holds exactly two participants (ADR-0034).
 - **Session reports and ratings.** `assessment`.
@@ -674,6 +674,39 @@ table of kinds, dedupe keys and parameters is in `notifications.md`.
   mail host, so it needs no suppression.
 - **e2e:** `booking-notices.spec.ts` (see the D3 table in `CLAUDE.md`).
 
+## Session reminders
+
+Files: `reminders.py`, the task in `tasks.py`, four email bodies under
+`templates/notifications/email/kinds/`. Spec `2026-12-24-ntf-reminders-design.md`, ADR-0085.
+
+Each session's parties (`notices.parties()`: teacher, student, every linked parent) are reminded
+24 hours and 1 hour before it, in the app and by email, in each person's language and zone.
+
+| Kind | Title | Due | `still_due` says no when |
+| --- | --- | --- | --- |
+| `scheduling.session_in_a_day` | A session starts within 24 hours | from 24 h before the start until 1 h before, only if booked at least 24 h ahead | cancelled, moved, gone, or inside the last hour |
+| `scheduling.session_in_an_hour` | A session starts within the hour | from 1 h before until the start | cancelled, moved, gone, or started |
+
+- **Booked** means when the person booked (`reminders._booked_at`): for a weekly session, when the
+  weekly time was claimed (`RecurringSlot.created_at`), because `generate_sessions` writes its row one
+  billing cycle at a time and, after a renewal, only hours ahead; for a rebooked session, when its row
+  was written.
+- Both use the default channels, are **not mandatory** (each person can switch them off), take
+  `session_id` and `starts_at`, link to `/schedule` and name nobody. The Arabic is a draft held for
+  `hg-arabic-review`.
+- **No table.** `send_session_reminders(now=None, *, student_id=None)` reads the scheduled sessions
+  starting within 24 hours, drops those `notified_keys` already has, and writes each of the rest in
+  its own transaction under `select_for_update(skip_locked=True)`, re-reading status, start and
+  clock. A database error on one session is logged with its id and the rest go on.
+- **Once.** The dedupe key is `session:{id}:{start, UTC, to the minute}`, so a second run, or one
+  from each blue-green colour, writes nothing, and a start edited in place is reminded again. A
+  rebook makes a new session, which gets its own reminders.
+- **Release order.** The task shipped with no beat entry. `scheduling-send-session-reminders`
+  (`crontab(minute="2-59/10")`) lands one release later.
+- **First run:** everyone with a session in the next 24 hours is reminded at once, which is correct.
+- While email is not configured the in-app reminder works and the email is recorded as
+  `channel_unconfigured`; it is not sent later.
+
 ## Teacher no-show
 
 Spec `2026-11-22-sched-teacher-no-show-design.md`, BR-05 and BR-13. A family reports a lesson
@@ -947,6 +980,8 @@ this module is a gettext call, with its Arabic in `kaleem/scheduling/locale/`.
 | `seed_e2e_assessment_lessons` | management command | Fixture for the assessment flows; see "E2E fixtures" below |
 | `seed_e2e_manual_match` | management command | Fixture for the staff manual-match flow; see "E2E fixtures" below |
 | `seed_e2e_booking_notices` | management command | Fixture for the booking-notices flow: one student, one teacher, a weekly time with four sessions |
+| `scheduling-send-session-reminders` | `tasks.send_session_reminders` -> `reminders.send_session_reminders` | Beat, `crontab(minute="2-59/10")`, one release after the task name. No autoretry: the next run makes up what this one missed. See "Session reminders" |
+| `seed_e2e_reminders` | management command | Fixture for the reminders flow; see "E2E fixtures" below |
 | `seed_e2e_absence` | management command | Fixture for the teacher no-show flows; see "E2E fixtures" below |
 | `seed_e2e_teacher_change` | management command | Fixture for the staff teacher-change flow: `e2e.change.student` with a Quran assignment to `e2e.change.teacher.old`, a claimed weekly time and four sessions, and an eligible `e2e.change.teacher.new`. Converges on re-run |
 | `seed_e2e_match_notices` | management command | Fixture for the matching-notices flows; see "E2E fixtures" below |
@@ -997,6 +1032,14 @@ and `absent` overlap on purpose: `GET sessions/` drops a lesson at its end and n
 ended ones, so two lessons still running 40 minutes after the seed are the only way both outcomes
 stay readable after a reload. Both parties are available Wednesday 21:00-23:00 UTC, a window no
 other seeded account uses. It converges on a re-run, including after a flow closed the lessons.
+
+`seed_e2e_reminders` (ntf-reminders) gives `e2e.reminder.teacher` one student (`e2e.reminder.student`,
+with a linked parent `e2e.reminder.parent`) and moves three of the cycle's four sessions onto
+offsets from the seed's run: 50 minutes, 10 hours (cancelled) and 20 hours. It then runs the sweep
+twice for that student alone, because CI runs no beat. The weekly time's `created_at` is set two days
+back, so the moved sessions count as booked more than a day ahead. Both parties are available Friday
+21:00-23:00 UTC, a window no other seeded account uses. The notices an earlier run wrote stay, so
+the flow's mail counts need a fresh database.
 
 `seed_e2e_match_notices` is the matching-notices flows' fixture: a parent on a family plan, the
 child it covers (a password, availability, a preference for a female teacher, and **no** subject
@@ -1121,8 +1164,9 @@ figure here: closing a lesson already writes the earning line on the server (ADR
 
 ## Deliberately not here
 
-- **Reminders before a session, and report notices.** The notices that are built are under
-  "Notices" and in `notifications.md`.
+- **Push** for any notice (no sender yet), and report notices, a report falling due included
+  (`asm-report-notices`). The notices that are built are under "Notices" and "Session reminders",
+  and in `notifications.md`.
 - **Trials** (ADR-0046) and **group lessons** (ADR-0034).
 - **Moving a single occurrence in place.** A cancelled session's refunded unit can be rebooked
   onto a one-off (see Booking and quota), but an occurrence is never moved: it is cancelled and

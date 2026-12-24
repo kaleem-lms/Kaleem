@@ -41,8 +41,9 @@ a unit that adds a channel, adds no migration here.
 
 | Function | Does |
 | --- | --- |
-| `register_kind(key, *, title, channels=DEFAULT_CHANNELS, mandatory=False, params=None)` | adds a kind. Called from the producer's `AppConfig.ready()`. An equal re-registration is a no-op; a conflicting one raises `ImproperlyConfigured` at startup |
+| `register_kind(key, *, title, channels=DEFAULT_CHANNELS, mandatory=False, params=None, still_due=None)` | adds a kind. Called from the producer's `AppConfig.ready()`. An equal re-registration is a no-op; a conflicting one raises `ImproperlyConfigured` at startup |
 | `list_kinds()`, `get_kind(key)` | the registry, as frozen `Kind` values |
+| `notified_keys(kind, keys, *, since) -> set[str]` | which dedupe keys this kind has used since `since`, in one query. Saves a sweep its work; the unique key is still the guarantee |
 | `notify(kind, *, recipient_ids, link, dedupe_key, params=None) -> int` | the one call a producer makes; returns how many new notifications were written |
 | `get_preferences(user_id)` | one `Preference` per registered kind and per channel the kind lists |
 | `set_preference(user_id, kind, channel, *, enabled)` | `ValidationError` on `kind`, `channel`, or (for a mandatory kind) `enabled` |
@@ -143,6 +144,11 @@ Every ending is a terminal row with an `error_code`:
 | `send_failed` | a transient error survived three retries |
 | `delivery_expired` | still pending after 24 hours; a day-old notice is never sent |
 | `unknown_kind` | the kind was retired after `notify()` wrote the delivery |
+| `no_longer_due` | the kind's `still_due` said no just before sending (session reminders) |
+
+**`still_due`.** A kind whose notice goes stale while it waits registers a module-level function of
+the decoded params. The email adapter asks it immediately before sending; a kind without one is
+sent as before. The in-app row is not affected. The push adapter must ask it too when it is built.
 
 `sweep_pending_email_deliveries()` re-enqueues email deliveries pending for more than 15
 minutes (500 per run, oldest first) and expires those older than 24 hours. Idempotent. It runs as
@@ -192,6 +198,16 @@ nothing. Ending a weekly time sends ONE `weekly_time_ended`: the cancellation no
 from `cancel_session`, not from `_apply_cancellation`, which `end_slot` calls once per future
 session. `weekly_at` is the slot's next occurrence, one instant that each recipient sees as a
 weekday and time in their own zone.
+
+**scheduling, session reminders** (`ntf-reminders`, ADR-0085). `kaleem/scheduling/reminders.py`, run
+by a ten-minute sweep and not by a booking. Both go to the teacher, the student and every linked
+parent, are switchable, link to `/schedule`, take `session_id` and `starts_at`, and share the
+dedupe key `session:{id}:{start to the minute}`. Details in `scheduling.md`.
+
+| Kind | When |
+| --- | --- |
+| `scheduling.session_in_a_day` | 24 hours before, if the session was booked at least that far ahead (for a weekly session, when its weekly time was claimed) |
+| `scheduling.session_in_an_hour` | 1 hour before |
 
 **curriculum** and **content** (`cur-assignment-notifications`).
 
@@ -366,7 +382,8 @@ table in `CLAUDE.md`); `ntf-core` itself has no user-facing behaviour.
 
 - The push sender (a follow-up unit; `ISSUES.md`). The email adapter is above, and the
   layout it renders through is platform's.
-- Reminder scheduling (`ntf-reminders`). Deleting, archiving or un-reading a notice, live
+- A stored reminder schedule (ADR-0085: what is due is worked out from the producer's own rows).
+  Deleting, archiving or un-reading a notice, live
   (websocket) updates, and a full-page `/notifications` route are not in v1.
 - A parent controlling a child's switches (`ntf-preferences` Q2, decided: not in v1), a
   public token-based unsubscribe page, digests and quiet hours, `mailto:` unsubscribe.
