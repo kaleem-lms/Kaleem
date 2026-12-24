@@ -272,6 +272,31 @@ Decision: `docs/adr/0080-rate-limiting.md`, which holds the table of limits.
   nothing and lets the attempt through. Releasing is best effort in both.
 - The first refusal in a window logs `rate_limited scope=<scope>`, with no ident.
 
+## API access tests
+
+Two files in `backend/tests/` hold the access rules for the whole API (ADR-0082).
+
+- `test_api_access_surface.py` walks the URLconf and needs no entry per route: signed out is
+  refused everywhere but a closed list of public views, a person without `is_staff` is refused
+  on every staff route, a signed-in write needs the CSRF token (the webhook and the one-click
+  unsubscribe apart, ADR-0025 and ADR-0075), and a signed-out write from an untrusted origin is
+  refused. A new public view goes on `PUBLIC` there with its reason.
+- `test_object_access_matrix.py` is role by route for every non-staff route that names an
+  object. **To add a route:** add a `Case` to the list of its module: the route pattern, the
+  method, the path built from the world, `allowed` (role to status), `refused` for everyone
+  else and `also` for the exceptions. Take the expected answers from the spec, not the code. A
+  refused role must read no string holding `ZZ` and change no row; mark a read with
+  `shows=True` so an allowed answer must hold the owners' text. A route with an id in its path
+  and no case fails `test_every_route_with_an_id_is_covered`.
+
+**Signed-out writes.** `platform.permissions.TrustedOrigin` applies the CSRF middleware's
+origin rule (this host or `CSRF_TRUSTED_ORIGINS`) to the views a signed-out person posts to,
+which carry no CSRF token. A request without `Origin` passes.
+
+**Request body limit.** `platform.middleware.RequestBodyLimitMiddleware` answers 413
+`{"error_code": "request_too_large"}` to a body over `DATA_UPLOAD_MAX_MEMORY_SIZE` that is not
+`multipart/form-data`, before any view reads it. Uploads keep their own size caps.
+
 ## Access-log policy
 
 Decision: `docs/adr/0053-access-log-policy.md`.

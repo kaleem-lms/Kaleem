@@ -179,7 +179,8 @@ start and sends nothing.
    timer run (within 5 minutes) resolves it, with a second mail.
 3. Run the install command again on each watched host.
 
-The watcher has two limits: GitHub can delay or drop a scheduled run, and it disables schedules
+The watcher has two limits: GitHub delays and drops scheduled runs (the hourly one
+ran twice in its first 17 hours, so a dead monitor is noticed within hours, not one), and it disables schedules
 after 60 days without activity in the repository.
 
 ## Rebuild after a loss
