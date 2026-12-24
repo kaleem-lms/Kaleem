@@ -1,6 +1,6 @@
 ---
 spec: 2026-12-24-sec-hardening-batch-1-design.md
-status: draft
+status: approved
 ---
 
 Worktrees: `backend-`, `dashboard-`, `marketing-`, `infra-` and `meta-sec-hardening-batch-1`, each on

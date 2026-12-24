@@ -2,7 +2,7 @@
 name: sec-hardening-batch-1
 phase: E
 modules: [curriculum, identity, signaling, scheduling, platform]
-status: draft
+status: approved
 created: 2026-12-24
 closed: null
 ---
