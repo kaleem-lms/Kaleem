@@ -84,7 +84,7 @@ erDiagram
   the student; erasing the teacher (their courses go, and the cascade takes the assignments).
   A lesson added to a unit later is **not** assigned automatically.
 - **A student keeps their lessons after a teacher change** (dec-cur-ownership, option 1), as
-  they were when the teaching ended (ADR-0083, "Kept lessons" below).
+  they were when the teaching ended (ADR-0086, "Kept lessons" below).
   `get_student_curriculum` makes no teaching-link check. The teacher's side is the opposite:
   every teacher service checks the link *now*, so a former teacher cannot list, assign to or
   withdraw from that student.
@@ -268,7 +268,7 @@ deletes everything; the detail page shows everything held, for an export). See
 Cloudflare becomes a processor of the check's request metadata once the keys are set; the
 privacy notice owes a line for it (`ISSUES.md`).
 
-### Kept lessons (ADR-0083)
+### Kept lessons (ADR-0086)
 
 ```mermaid
 erDiagram
@@ -417,7 +417,7 @@ touch.
 
 ## Personal-data registry and e2e seed
 
-`curriculum.kept_lessons` (ADR-0083) exports, for a student, the kept lessons as the assignment
+`curriculum.kept_lessons` (ADR-0086) exports, for a student, the kept lessons as the assignment
 export names them with the day kept, and for a teacher the copies of their material, text
 included, never who keeps them; erasing either side deletes the rows.
 

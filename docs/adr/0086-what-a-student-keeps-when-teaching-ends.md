@@ -1,5 +1,5 @@
 ---
-number: 0083
+number: 0086
 title: When teaching ends, the student keeps a copy taken at that moment
 status: accepted
 date: 2026-12-24

@@ -121,7 +121,7 @@ Steps 2 to 4 come before step 5, so nothing is announced until every handler exi
 
 ### Meta
 
-15. [ ] ADR (number from the conductor; 0083 when written): the freeze, the port's new call, why a
+15. [ ] ADR (number from the conductor; 0086): the freeze, the port's new call, why a
     copy in the transaction, the teacher-erasure rule; amends `dec-cur-ownership` and ADR-0072
     point 6, extends ADR-0049. Add "amended by" to 0072 and 0049.
 16. [ ] `docs/architecture/{curriculum,content,messaging,scheduling,platform}.md`; `CLAUDE.md` D3 row;

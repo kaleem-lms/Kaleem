@@ -367,7 +367,7 @@ Parents are not part of it (`identity.services.is_parent_of`). import-linter can
 runtime dependency, so `scheduling/tests/test_read_api.py` proves the real registration
 against the database. No caller exists yet.
 
-**The end of teaching** (ADR-0083). The same module announces it, to the modules that must act
+**The end of teaching** (ADR-0086). The same module announces it, to the modules that must act
 in the transaction that ends the link:
 
 - `register_link_ended(name, fn, *, order)` from a consumer's `ready()`;

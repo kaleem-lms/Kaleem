@@ -352,7 +352,7 @@ While the teaching lasts, a teacher's edit shows through (no snapshot). Deleting
 erasing its owner, removes every student's row through the `CASCADE`; a teacher change turns it
 into a copy (below).
 
-### Kept copies (ADR-0083)
+### Kept copies (ADR-0086)
 
 When the teaching ends, `freeze_assigned_resources` (the teaching port) turns each of the
 pair's rows into a **KeptResource**: `resource` (PROTECT; kind and file never change),

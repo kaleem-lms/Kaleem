@@ -16,7 +16,7 @@ child sees. Direct chats already turn read-only and do not change.
 
 Owner decision, 2026-12-24. It amends `dec-cur-ownership` (option 1: students keep what they were
 given) and ADR-0072 point 6 for one case: a seat that ends because the teaching ended. Recorded in
-a new ADR (0083 at the time of writing; the conductor allots the number).
+a new ADR (0086).
 
 ## When teaching ends
 
