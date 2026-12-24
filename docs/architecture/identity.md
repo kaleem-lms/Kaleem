@@ -121,9 +121,7 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   check the request's `Origin` instead (`platform.permissions.TrustedOrigin`): 403
   `permission_denied` from an origin that is not this host or in `CSRF_TRUSTED_ORIGINS`.
 - **Parent links.** An invite code makes one link: accepting locks the invite and the student's
-  row. An invite is not accepted from the parent who issued it or from a staff account, and
-  `children/<id>/set-password/`, `email/` and `resend-verification/` answer 404 for the
-  caller's own account and for staff. A changed child address gets a new `EmailAddress` row, so
+  row. A changed child address gets a new `EmailAddress` row, so
   an older confirmation key confirms nothing.
 - **Credential links.** Email links that carry a single-use credential put it in the URL
   fragment, never the query string: `{FRONTEND_URL}/verify-email#key=…` and

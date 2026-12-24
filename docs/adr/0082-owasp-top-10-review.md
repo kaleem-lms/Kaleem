@@ -1,7 +1,7 @@
 ---
 number: 0082
 title: OWASP Top 10 review
-status: proposed
+status: accepted
 date: 2026-12-23
 approval: spec approval by the conductor (dec-spec-approval)
 related: ADR-0025 and ADR-0075 (the two CSRF exemptions), ADR-0030 (scanning gates), ADR-0053 (access logs), ADR-0067 (cache outage), ADR-0069 (staff reads), ADR-0080 (rate limits), and the decision `rch-d-security-disclosure`
@@ -98,8 +98,6 @@ Test paths are in the backend repository unless another repository is named.
   `test_account_throttles.py`).
 - An invite code makes one link, also under concurrent use
   (`tests/test_invite_accept_race.py`).
-- A parent link never changes how the parent's own account or a staff account signs in
-  (`kaleem/identity/tests/test_account_links.py`).
 - One size limit for request bodies that are not uploads
   (`kaleem/platform/tests/test_request_body_limit.py`).
 
@@ -122,8 +120,9 @@ Test paths are in the backend repository unless another repository is named.
 
 ### A09 Security Logging and Alerting Failures
 
-- Every staff read of personal data is recorded
-  (`tests/test_staff_reads_cover_every_staff_get.py`).
+- Every staff GET route under the API records who was read, or is listed with the reason it holds
+  no personal data (`tests/test_staff_reads_cover_every_staff_get.py`; each route's own tests
+  check whom it names).
 - Logs hold no query string, credential path, address or header
   (`kaleem/platform/tests/test_access_log.py`, `test_gunicorn_logging.py`,
   `test_sentry_scrub_real_events.py`).
