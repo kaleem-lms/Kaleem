@@ -65,7 +65,9 @@ theirs.
 - `_child_email_in_use` becomes the rule, with an `other_than` user id. It keeps its name so the
   edit stays clear of `id-parent-sign-in-scope` and `id-staff-second-factor`. `create_child` and
   `create_teacher_account` already call it; `register_user`, `set_child_email` and
-  `add_email_address` use it too.
+  `add_email_address` use it too. The public sign-up (`sign_up`, from `id-signup-silent`, merged
+  during this build) keeps its own lookup, which holds the same rule, and answers the same
+  either way.
 - **Verify.** The view's allauth call moves into a service. It refuses with the field error when the
   address is taken by another account, when allauth declines, or when the database constraint
   fires. The endpoint answers 200 only if the address was verified.
@@ -214,8 +216,8 @@ None.
 
 No new endpoint. `POST identity/verify-email/`: 400 with `email` when the address belongs to another
 account. `POST identity/me/emails/<id>/primary/` and `POST identity/password/reset/confirm/`: the same
-field error. `POST identity/register/`: also 400 on `email` when the address is another account's
-verified address.
+field error. `POST identity/register/` is unchanged: since `id-signup-silent` it gives one answer
+for every address.
 
 ## Frontend
 

@@ -42,7 +42,8 @@ All inter-module calls enter here — no other module may import identity's mode
 
 | Function | Purpose |
 | --- | --- |
-| `register_user(full_name, email, password, account_type, birthdate=None, language="", timezone="UTC")` | Adult student/parent + initial profile; seeds the locale (the register view passes the request language reduced to its primary subtag, and the browser's zone) |
+| `sign_up(full_name, email, password, account_type, birthdate=None, language="", timezone="UTC")` | The public sign-up. Returns nothing: it tells its caller nothing about the address. See "Sign-up". The view passes the request language reduced to its primary subtag, and the browser's zone |
+| `register_user(...)` (same fields) | The direct form of the same checks and writes: returns the new adult student or parent with their first profile, and fails on a taken address. For code that needs the account back; no route calls it |
 | `create_child(parent_user_id, full_name, email, password=None, preferences=None, *, birthdate=None)` | Child User with a **real parent-provided email** + StudentProfile + link; sends an activation email (verification link if a password was set, else a set-password link that also verifies) |
 | `set_child_birthdate(parent_user_id, student_profile_id, birthdate)` | A linked parent records a child's birthdate **only while none is recorded** (one conditional update, so of two parents saving at once one gets `ConflictError`). Not the caller's child: `NotFoundError`. See "A child's birthdate" |
 | `get_sign_in_controls(parent_user_id, *, today=None)` | `{child_user_id: SignInControl}` (`parent`, `needs_birthdate` or `student`), the one rule behind both the refusal and the flag the dashboard reads. See "Who manages a child's sign-in" |
@@ -115,6 +116,7 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   | --- | --- | --- |
   | `login/`, and the Django admin's sign-in | `login`; `login-address` when address limits are on | email and client network; client network |
   | `register/` | `register-address`, when address limits are on | client network |
+  | `register/`, a valid form | `register-email` | email |
   | `me/password/`, `me/emails/`, `me/emails/<id>/primary/` | `password-check` | user |
   | `children/`, `children/<id>/email/`, `children/<id>/resend-verification/` | `family-mail` | user |
   | `invites/accept/` | `invite-accept` | user |
@@ -138,7 +140,9 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   switch), POSTs the credential in the request body, and strips it from the address bar.
   Decision: `docs/adr/0053-access-log-policy.md`.
 - **Resend verification** (`POST resend-verification/`, `{email}`): re-sends the
-  confirmation link if an unverified address exists that no other account holds. Always returns 200 (never reveals
+  confirmation link if an unverified address exists that no other account holds. When several
+  accounts list the address, the one that signs in with it comes first, then one that has it
+  as its primary address. Always returns 200 (never reveals
   whether an email is registered) and is throttled per-email (`EmailScopedThrottle`,
   5/hour) so it can't be used to email-bomb a recipient.
 - **Error codes and language** (ADR-0058). Messages follow `Accept-Language`; every error
@@ -259,6 +263,41 @@ log). There is no age gate: an adult child may be added, and the adult rules the
   no screen (the person finds it in their own data export; staff can edit it in the admin);
   never logged or emailed.
 
+## Sign-up (id-signup-silent)
+
+`POST register/` gives one answer for every address: 201 with `email`, `full_name` and
+`account_type`, all taken from the request. There is no account `id` in it. The dashboard then
+shows "Check your email", with links to sign in and to reset the password. What differs is the
+email that goes to the address.
+
+1. Every check that can refuse runs first, against an unsaved account made from the form: field
+   formats (an email is at most 254 characters, also in lower case), birthdate, time zone,
+   account type, password policy. The password is hashed here, once, whatever follows.
+2. The `register-email` count is taken for the typed email.
+3. The address is looked up without regard to case: verified `EmailAddress` rows first, then
+   `User.email`. An unverified alias holds nothing.
+
+| The address is | What happens |
+| --- | --- |
+| on no account | new account in lower case, verification email |
+| a verified primary or alias | "you already have an account" email, to the stored address |
+| the email of an account not yet verified, with a password | the verification email again |
+| the email of an account with no password yet (a child added by a parent, a teacher added by staff) | its set-password link again |
+| an unverified alias on another account | not held: new account, verification email |
+| the former address of an erased account | not held: new account |
+| the email of a deactivated account, or of one with no address record | "you already have an account" email |
+
+For a held address everything typed is dropped and nothing about the account changes. Two
+sign-ups for one free address at once are settled by the unique constraint on the lower-case
+address: the second is answered as held.
+
+Over `register-email` (3 a day) a held address is sent nothing and the answer is the same; a new
+account always gets its verification email. While the count cannot be kept, sign-up answers 503
+`rate_limit_unavailable` for every address (ADR-0067).
+
+Signed-in callers who add an address (a parent adding or changing a child, staff creating a
+teacher, a person adding an alias) are still told when it is in use.
+
 ## Language and time zone (ntf-recipient-locale-tz)
 
 `GET /me/` (and `login/`) return `language` and `timezone`; `PATCH /me/` accepts either,
@@ -292,9 +331,11 @@ guide (`docs/developer-guide/i18n.md`, "Validation messages") has the rules.
 
 ## Account mail
 
-Five kinds go out (spec `docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md`):
+Six kinds go out (spec `docs/superpowers/specs/2026-11-22-ntf-identity-emails-relayout-design.md`):
 the email verification, a set-password link (a child's activation, a teacher's onboarding),
-the password reset, and the security alert (eight actions: address added, primary changed,
+the password reset, the notice that an address already has an account (`account_exists`, sent
+by sign-up, with links to sign in and to reset the password, neither carrying a credential),
+and the security alert (eight actions: address added, primary changed,
 password changed or reset, data exported, account deleted, and a password or sign-in address
 changed by a parent). All are mandatory account mail,
 so there is no preference and no `List-Unsubscribe`, and none is a `notifications` kind
@@ -305,7 +346,8 @@ so there is no preference and no `List-Unsubscribe`, and none is a `notification
   (`identity/email/<name>`) and a JSON-safe context of plain strings, plus the recipient's
   language and zone. The worker renders `.subject.txt`, `.txt` and `.html` on the platform
   layout, so no request, site or active language reaches the copy. Each email has one action
-  link: on its own line in the text part, a 44px button in the HTML part.
+  link: on its own line in the text part, a 44px button in the HTML part. `account_exists` adds
+  a second, plain link in its body (the password reset), also on its own line in the text part.
 - **No one is named.** A body holds no address and no name (ADR-0023); the one address in
   the message is the support address in the layout's footer. The credential in a link rides
   the URL fragment (ADR-0053). The queued task's `argsrepr` and `kwargsrepr` are address-free
@@ -380,8 +422,9 @@ Lifecycle — "change my email" is **add → verify → set-primary**:
 **Which account holds an address.** An address is taken when it is some account's sign-in
 address (`User.email`) or a verified address of some account. **An unverified extra address
 reserves nothing**: listing an address does not stop its owner from signing up, being added
-as a child or being created as a teacher. Sign-up, add-a-child, change-a-child's-address,
-create-a-teacher and add-an-address all apply this one rule, so two accounts can hold the
+as a child or being created as a teacher. Sign-up (which answers the same either way, see
+"Sign-up"), add-a-child, change-a-child's-address, create-a-teacher and add-an-address all
+apply this one rule, so two accounts can hold the
 same address as long as at most one of them holds it in the sense above. Consequences:
 
 - A later **verify**, **set primary** or **password set by link** for an address another

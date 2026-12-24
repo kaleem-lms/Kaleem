@@ -73,6 +73,7 @@ from an unlisted peer.
 | `login` | unsuccessful sign-ins, API and Django admin together | email and client network | 10 in 5 minutes | keeps serving |
 | `login-address` | unsuccessful sign-ins | client network | 100 in 15 minutes | keeps serving |
 | `register-address` | sign-ups | client network | 30 an hour | 503 |
+| `register-email` | valid sign-ups | email | 3 a day | 503 |
 | `password-check` | change password, add an email, set the primary email, together | user | 10 an hour | 503 |
 | `family-mail` | add a child, change a child's email, resend an activation, together | user | 20 an hour | 503 |
 | `invite-accept` | entering a parent's invite code | user | 10 an hour | keeps serving |
@@ -81,6 +82,11 @@ from an unlisted peer.
 The last column follows ADR-0067: a limit that guards a password re-ask or an outbound email
 refuses during an outage. Sign-in does not, so a cache outage never means that nobody can sign
 in. The limits that already existed keep their rates and keys.
+
+**`register-email` limits the mail, not the request.** Over it, a sign-up for an address that
+already has an account sends nothing and is answered as before; a new account always gets its
+one verification email. It is counted after the form is checked and before the address is looked
+up, so the count, the answer and the 503 are the same for every address (`id-signup-silent`).
 
 **The two `*-address` limits are off until an operator turns them on.** Until the gateway trusts
 the right peers, many visitors can share one address. `DJANGO_ADDRESS_LIMITS_ENABLED` (default
