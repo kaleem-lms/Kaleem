@@ -34,11 +34,11 @@ expect() { # <name> <want rc> <needle> <image>
 	out="$("$check" "$image" 2>&1)" || rc=$?
 	if [ "$rc" -ne "$want" ]; then
 		echo "FAIL: $name -- want rc=$want, got rc=$rc"
-		echo "$out" | sed 's/^/    /'
+		echo "    ${out//$'\n'/$'\n'    }"
 		fail=1
 	elif ! grep -qF -- "$needle" <<<"$out"; then
 		echo "FAIL: $name -- output lacks: $needle"
-		echo "$out" | sed 's/^/    /'
+		echo "    ${out//$'\n'/$'\n'    }"
 		fail=1
 	else
 		echo "ok:   $name"
