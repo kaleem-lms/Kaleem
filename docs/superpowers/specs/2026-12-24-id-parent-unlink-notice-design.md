@@ -2,9 +2,9 @@
 name: id-parent-unlink-notice
 phase: v1 (wave 5, sec stream)
 modules: [identity]
-status: draft
+status: shipped
 created: 2026-12-24
-closed: null
+closed: 2026-12-24
 ---
 
 ## Goal

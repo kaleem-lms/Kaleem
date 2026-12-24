@@ -1,6 +1,6 @@
 ---
 spec: docs/superpowers/specs/2026-12-24-id-parent-unlink-notice-design.md
-status: draft
+status: done
 ---
 
 - Worktrees `backend-id-parent-unlink-notice` and `dashboard-id-parent-unlink-notice`, branch
@@ -13,7 +13,7 @@ status: draft
 
 ### Backend (`kaleem/identity`)
 
-1. [ ] **Tests first**, new `tests/test_parent_unlink_notice.py`, on
+1. [x] **Tests first**, new `tests/test_parent_unlink_notice.py`, on
    `django_capture_on_commit_callbacks(execute=True)` and `mailoutbox` (the pattern in
    `test_parent_change_alerts.py`). Give the student and the parent names and addresses that cannot
    appear in the copy by accident. See them red.
@@ -35,39 +35,39 @@ status: draft
    - Both parts: `{FRONTEND_URL}/family` alone on its line in the text and as the button's `href`, and
      no other URL; neither person's name, address or id anywhere, the subject included.
    - What is queued is JSON-safe, and its context holds only `action_url`.
-2. [ ] **`emails.py`:** `send_family_link_removed(*, to: str, locale: RecipientLocale)`, calling
+2. [x] **`emails.py`:** `send_family_link_removed(*, to: str, locale: RecipientLocale)`, calling
    `queue_email` with template `family_link_removed` and `action_url` `{FRONTEND_URL}/family`. Add the
    kind to the module docstring.
-3. [ ] **Templates** `templates/identity/email/family_link_removed.{subject.txt,txt,html}`, in the
+3. [x] **Templates** `templates/identity/email/family_link_removed.{subject.txt,txt,html}`, in the
    shape of `set_password.*`: the two sentences and the button from the spec, `context "email"`.
-4. [ ] **`services.remove_parent_link`:** add `select_related("parent__user")` (the lock is already
+4. [x] **`services.remove_parent_link`:** add `select_related("parent__user")` (the lock is already
    `of=("self",)`). After the refusals, delete the link; when the parent `is_active`, read
    `_current_primary_email` and `emails.mail_locale` and send with
    `transaction.on_commit(..., robust=True)`, as `delete_account` does. Update the docstring.
-5. [ ] **Arabic** `msgstr`s for the four strings in `locale/ar/LC_MESSAGES/django.po`, from the spec,
+5. [x] **Arabic** `msgstr`s for the four strings in `locale/ar/LC_MESSAGES/django.po`, from the spec,
    appended by hand (no `makemessages` rewrite). Commit no `.mo`.
-6. [ ] Full `_tools/backend-gate.sh`.
+6. [x] Full `_tools/backend-gate.sh`.
 
 ### Dashboard
 
-7. [ ] **Test first:** in `LinkedParentsCard.test.tsx`, "says what follows before removing", add
+7. [x] **Test first:** in `LinkedParentsCard.test.tsx`, "says what follows before removing", add
    `/we'll email Pat Parent that the link was removed/i` to the consequences. See it red.
-8. [ ] `removeLinkBody` in `src/locales/{en,ar}/family.json`: insert the sentence after "Their
+8. [x] `removeLinkBody` in `src/locales/{en,ar}/family.json`: insert the sentence after "Their
    subscription does not change."
-9. [ ] Full `_tools/dashboard-gate.sh`.
+9. [x] Full `_tools/dashboard-gate.sh`.
 
 ### Close-out (meta)
 
-10. [ ] `docs/architecture/identity.md`: the kind in "Account mail"; "An adult student ends a link"
+10. [x] `docs/architecture/identity.md`: the kind in "Account mail"; "An adult student ends a link"
     says who is told and when nobody is. If `id-signup-silent` has landed, count the kinds from the
     merged file.
-11. [ ] Text for the conductor: in the D3 row `identity`, who manages a child's sign-in, "the two
+11. [x] Text for the conductor: in the D3 row `identity`, who manages a child's sign-in, "the two
     student mails" becomes "the two student mails and the parent's link-removed mail"; a journal line;
     the four Arabic mail strings and the dialog sentence for `hg-arabic-review`.
-12. [ ] Merge `origin/main` in every repo, rerun both full gates,
+12. [x] Merge `origin/main` in every repo, rerun both full gates,
     `_tools/gitleaks-range.sh "${WT}" origin/main..HEAD` in each worktree, then
     `_tools/semgrep-unit.sh id-parent-unlink-notice` on the committed branches.
-13. [ ] Mark the spec shipped and this plan done.
+13. [x] Mark the spec shipped and this plan done.
 
 ## Migrations
 
