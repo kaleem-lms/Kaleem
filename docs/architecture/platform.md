@@ -367,6 +367,20 @@ Parents are not part of it (`identity.services.is_parent_of`). import-linter can
 runtime dependency, so `scheduling/tests/test_read_api.py` proves the real registration
 against the database. No caller exists yet.
 
+**The end of teaching** (ADR-0086). The same module announces it, to the modules that must act
+in the transaction that ends the link:
+
+- `register_link_ended(name, fn, *, order)` from a consumer's `ready()`;
+  `fn(teacher_id, student_id, *, ended_at) -> int` (how many things it froze).
+- `link_ended(teacher_id, student_id, *, ended_at)`: scheduling calls it when the pair's last
+  active assignment ends. It refuses to run outside a transaction, runs the handlers in `order`,
+  lets an exception reach the caller (so nothing ends), and returns each handler's count.
+- Registered: `curriculum.lessons` (100), `content.resources` (200), `messaging.groups` (300).
+  The order is also the lock order: courses, then resources, then chats.
+
+It is not the domain event bus, which delivers after the commit: a handler here keeps what a
+student holds as it is at that moment.
+
 ## The staff-queue count port
 
 `kaleem/platform/staff_queues.py` answers "how many of these wait for staff?" for `analytics`,
