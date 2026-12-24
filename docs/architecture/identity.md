@@ -129,9 +129,10 @@ Errors are typed (`platform.exceptions.ValidationError` / `NotFoundError`) — n
   confirmed (staff included) and a deactivated account are all 400
   `{"non_field_errors": [<message>], "error_code": "validation_error"}`: the email or password
   is wrong, or the email is not confirmed yet. `LoginSerializer.validate` refuses in one place.
-  The limits count each the same, and each costs the same password hashes: when a backend
-  accepts and the address is not confirmed, the backends after it are asked too. Sign-in sends
-  no mail. The dashboard offers to send the confirmation email after any refusal, to the address
+  The limits count each the same, and a refusal costs the same whether or not the password was
+  right: when no account has the typed address confirmed, the authentication backends are given
+  a password that matches nobody, and when another account has confirmed it, the backends after
+  the one that accepted are asked too. Sign-in sends no mail. The dashboard offers to send the confirmation email after any refusal, to the address
   in the field. The Django admin's sign-in form is not part of this.
 - Authenticated mutations require a
   CSRF token (403 without). The signed-out posts (`register/`, `resend-verification/`,
@@ -389,8 +390,10 @@ so there is no preference and no `List-Unsubscribe`, and none is a `notification
   the child's row, and the zone is always the user's own. A deleted account's locale is read
   before `erase_user`, which resets it.
 - **allauth sends nothing of its own.** `CeleryAccountAdapter.send_confirmation_mail` queues
-  `verify_email` (the signup, the resend, a new address and a child's all say the same, and
-  it reads nothing from `request`, which is `None` on the child path). `send_mail` refuses
+  `verify_email` (the signup, a new address, a child's and a resend that sends the
+  confirmation link all say the same, and it reads nothing from `request`, which is `None` on
+  the child path; "The next step of an unfinished account" says when a resend sends the
+  set-password link instead). `send_mail` refuses
   every other allauth template and logs ERROR naming the template, never the address. That
   closes the three templates that echo an address (`account_already_exists`,
   `unknown_account`, `email_changed`) and any template a later allauth release adds.

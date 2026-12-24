@@ -43,10 +43,12 @@ Grounded in backend `340c115`, dashboard `dec81e4`, meta `2d4d1ea`: the heads of
   into `LoginSerializer.validate`, so there is one line that refuses. No session is touched.
 - **Limits (ADR-0080):** an attempt is given back only when the sign-in is accepted: signed in, or
   passed on to the second step. Every row above counts, for `login` and `login-address` alike.
-- **Time:** the slow step is the password hash. The project has two authentication backends, and a
-  refusal by both costs two hashes. When a backend accepts the password and the address is not
-  confirmed, the backends after it are asked too and their answer is ignored, so every row costs the
-  same two. The backend list does not change: a session names its backend, so editing the list would
+- **Time:** the slow step is the password hash, and a refusal costs the same whether or not the
+  password was right. When no account has the typed address confirmed, nobody can sign in with it,
+  so the authentication backends are given a password that matches nobody. When another account has
+  confirmed it and a backend accepts, the backends after that one are asked too and their answer is
+  ignored. In the usual case, at most one account per address, every row costs two hashes, one per
+  backend. The backend list does not change: a session names its backend, so editing the list would
   sign everyone out. No artificial delay (ADR-0080 rejects one).
 - **Mail:** sign-in sends none.
 
@@ -148,8 +150,11 @@ Nothing new is stored, logged or shown.
   right password, a wrong one, and an unknown address, all answered alike; press the button, follow
   the email, choose a password, sign in with it. (2) In `identity.spec.ts`: a refused sign-in in
   Arabic at 320px, axe in both themes, no sideways scroll, button at least 24px.
-- **Existing e2e:** no flow covered an unconfirmed sign-in. Three assert the old sentence and change:
-  `login-throttle`, `account-delete`, `server-strings`.
+- **Existing e2e:** `identity.spec.ts` already has one flow on an unconfirmed sign-in ("refuses to
+  log in an unverified account", the seeded `e2e.unverified`); it asserts that an alert shows and
+  still passes. The new `inbox.spec.ts` flow adds that the status, body and message are identical to
+  the other refusals, and that the button finishes the account. Three flows assert the old sentence
+  and change: `login-throttle`, `account-delete`, `server-strings`.
 - **Not covered by e2e:** response time (measured once by hand), deactivated and staff rows, the
   child and alias emails (backend tests), the Arabic wording, delivery by a real provider.
 

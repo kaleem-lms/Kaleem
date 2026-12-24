@@ -23,8 +23,10 @@ describe the rule only. New tests go in new files where a file is shared with th
      `Retry-After` for each; `login-address` counts the unconfirmed case when it is on;
    - confirmed: a student signs in and staff get `second_step_required`, neither counted.
 2. [x] Implement in `api/serializers.py`: `LoginSerializer.validate` refuses an address
-   `email_is_verified` does not know, through the one existing `raise`, after asking the backends that
-   follow `user.backend`. Move `_email_is_verified` out of `views.py`. `LoginView`: drop the branch,
+   `email_is_verified` does not know, through the one existing `raise`. When no account has the
+   address confirmed, the backends are given a password that matches nobody; when another account
+   has, the backends that follow `user.backend` are asked too. Tests cover an address held by two
+   accounts, in both letter cases. Move `_email_is_verified` out of `views.py`. `LoginView`: drop the branch,
    update the `release()` comment and the 400 description. `throttling.py`: the docstring says an
    attempt is given back when the sign-in is accepted.
 3. [x] Replace the old expectations: `test_login_throttle.py`
@@ -48,6 +50,7 @@ describe the rule only. New tests go in new files where a file is shared with th
    for each of unknown, wrong and right-but-unconfirmed. Put the numbers in the hand-back, not in a
    commit. If they differ by more than 10 %, stop and report.
 8. [x] `_tools/backend-gate.sh` full run. Mutations: put the check back in the view with its own body;
+   pass the typed password through for an address nobody confirmed;
    skip the remaining backends; release before the address check; always send the confirmation link;
    ignore the parent rule. Each must turn a named test red.
 
