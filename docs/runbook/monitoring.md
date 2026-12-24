@@ -191,11 +191,46 @@ need it. Change the version **and** digest in `docker-compose.tracker.yml` by PR
 tracker tests against them), copy the files, `sudo ./up.sh`. Within 7 days for a security
 release. Rolling back is the previous pin, and the dump if the database had changed.
 
-**Backup.** One item, daily (the backup automation takes it over):
-`compose exec -T tracker-db pg_dump -U glitchtip -Fc glitchtip`. Restore into an empty database
-with `pg_restore -U glitchtip -d glitchtip`. Source maps are not backed up: the next release
-uploads its own. Without a dump, `up.sh` and `tracker-setup.sh` rebuild it; history is lost and
-the DSNs and token change.
+**Backup.** By hand for now (`ISSUES.md`): the nightly job of `backup-restore.md` runs on the
+application host and does not reach this database. Take a dump before each upgrade and at the
+monthly check, from the operator's computer, encrypted to the public keys of `backup-restore.md`
+("One-time key steps"). Keep a dump at most 28 days. `sudo` on the monitoring host must not ask for
+a password here (or log in as root).
+
+```bash
+ssh <monitor> 'cd /opt/kaleem-monitoring && sudo docker compose -f docker-compose.monitoring.yml \
+  -f docker-compose.tracker.yml exec -T tracker-db pg_dump -U glitchtip -Fc glitchtip' |
+  age -R backup-recipients.txt >glitchtip-<date>.dump.age
+```
+
+**Restore.** With the same `.env`, after `up.sh` (not `tracker-setup.sh`). On the monitoring host:
+
+```bash
+compose stop glitchtip
+compose exec -T tracker-db dropdb -U glitchtip glitchtip
+compose exec -T tracker-db createdb -U glitchtip glitchtip
+```
+
+On the operator's computer:
+
+```bash
+age -d -i kaleem-backup-1.key glitchtip-<date>.dump.age |
+  ssh <monitor> 'cd /opt/kaleem-monitoring && sudo docker compose -f docker-compose.monitoring.yml \
+    -f docker-compose.tracker.yml exec -T tracker-db pg_restore -U glitchtip -d glitchtip --exit-on-error'
+```
+
+Then `compose start glitchtip`. The DSNs and the CI token are the old ones.
+
+Source maps are not backed up. If the `tracker_uploads` volume was lost too, the database still
+lists the files, and the tracker does not store a file it already lists: clear the list, so that the
+next release uploads all of its maps.
+
+```bash
+compose exec -T glitchtip ./manage.py shell -c 'from apps.files.models import FileBlob; FileBlob.objects.all().delete()'
+```
+
+Without a dump, `up.sh` and `tracker-setup.sh` rebuild the tracker; history is lost and the DSNs
+and token change.
 
 **A lost or leaked CI token:** delete it
 (`compose exec glitchtip ./manage.py shell -c 'from apps.api_tokens.models import APIToken; APIToken.objects.filter(label="ci-source-maps").delete()'`),
@@ -254,8 +289,8 @@ start and sends nothing.
    `sudo /usr/local/lib/kaleem/heartbeat.sh staging_disk fail test`. The mail arrives; the next
    timer run (within 5 minutes) resolves it, with a second mail.
 3. Run the install command again on each watched host.
-4. With the error tracker: read its issue list, and look for newer GlitchTip and PostgreSQL
-   releases ("The error tracker", "Upgrade").
+4. With the error tracker: read its issue list, take a dump ("The error tracker", "Backup"), and
+   look for newer GlitchTip and PostgreSQL releases ("Upgrade").
 
 The watcher has two limits: GitHub delays and drops scheduled runs (the hourly one
 ran twice in its first 17 hours, so a dead monitor is noticed within hours, not one), and it disables schedules

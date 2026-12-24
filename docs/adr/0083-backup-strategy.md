@@ -55,4 +55,6 @@ an erased record leaves the backups within 30 days. No storage provider has been
 - The dump and restore are single-threaded from a pipe. At 15 MB both take under a second; the
   4-hour target is mostly the rebuild of the host, to be timed by `rch-restore-drill`.
 - Uploaded files are not covered (`cur-media-backup`), nor production's host settings
-  (`lb-prod-ops-apply`), nor the error tracker's database (`lb-error-tracking`).
+  (`lb-prod-ops-apply`), nor the error tracker's database on the monitoring host
+  (`lb-error-tracking`): it is dumped by hand (`monitoring.md`) until a job is scheduled there
+  (`ISSUES.md`).

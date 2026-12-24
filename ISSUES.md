@@ -203,6 +203,12 @@ Resolved entries are **deleted**, not struck through — git remembers them. Las
 
 ## Blocks a phase close
 
+- **The error tracker's database is dumped by hand only** (lb-error-tracking, 2026-12-24). The
+  nightly backup runs on the application host and does not reach the monitoring host. Owner: the
+  conductor. Trigger: the monitoring host is built (`hg-monitoring-host`). Schedule a daily
+  encrypted offsite dump there: the backup scripts need a name and paths for that host, and Gatus a
+  heartbeat for it. Until then: `docs/runbook/monitoring.md`, "The error tracker", "Backup".
+
 - ~~**`/availability` scrolls sideways at phone width — SC 1.4.10 Reflow.**~~ **FIXED
   2026-09-13** (dashboard #64), and the diagnosis in this entry was wrong twice over. It was
   not the availability editor, and it was not one page: measuring PER ELEMENT instead of per

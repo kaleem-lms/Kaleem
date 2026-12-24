@@ -90,8 +90,9 @@ escalate. Write each test first and see it red.
     `docs/runbook/monitoring.md` (values, setup, test event per surface, upgrade and rollback,
     monthly check, backup, acceptance), kept small because `ntf-beat-liveness` and
     `rch-backup-automation` edit it too; `docs/architecture/notifications.md` and the platform
-    document; the processors, ROPA and legal-index drafts; the D3 row; `ISSUES.md`: close the
-    scrubbing entry and answer the source-map one, add CSP reports, relays and marketing.
+    document; the processors, ROPA and legal-index drafts; the D3 row (its text goes to the
+    conductor in the hand-back); `ISSUES.md`: close the scrubbing entry and answer the source-map
+    one, add CSP reports, relays, marketing and the hand-taken dump.
 
 ## Risks
 

@@ -72,10 +72,12 @@ section 1.6. Operating it: `docs/runbook/monitoring.md`.
    personal data (error events), so its provider is then a hosting processor like staging's.
 4. **Backup and rebuild.** Nothing from the uptime stack is backed up: configuration is in git,
    history is disposable, and `.env` belongs in the operator's password manager. A later monitoring
-   service with state adds itself. GlitchTip adds one item: a daily `pg_dump` of its database, and
+   service with state adds itself. GlitchTip adds one item: a `pg_dump` of its database, and
    nothing else (source maps are uploaded again by the next release, `TRACKER_SECRET_KEY` is in
-   `.env`). Without a dump a rebuild is `up.sh` and `tracker-setup.sh`; only history and the DSNs
-   are lost. Rebuild: new host, DNS, the runbook.
+   `.env`). The nightly backup of ADR-0083 runs on the application host and does not reach it, so
+   the dump is taken by hand until a job is scheduled on the monitoring host (`ISSUES.md`). Without
+   a dump a rebuild is `up.sh` and `tracker-setup.sh`; only history and the DSNs are lost. Rebuild:
+   new host, DNS, the runbook.
 5. **Retention.** Gatus keeps 500 results and 50 events per check, with no personal data. Container
    logs: 28 days through `host-log-retention.sh`. Error events: **30 days**, the bound ADR-0068 sets
    for an error tracker. Source maps may stay 90, so the live release can still be read.

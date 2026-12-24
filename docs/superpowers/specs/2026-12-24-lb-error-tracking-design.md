@@ -53,6 +53,8 @@ removing known-bad fields from the SDK's. A field the SDK adds in an upgrade is 
 | a grouping fingerprint: type plus our own last frame (the message no longer separates issues) | any user identifier: no id either, it is not needed to fix a bug |
 
 - If building the event fails, the event is dropped, not sent.
+- The dashboard's SDK is told not to ask the server to record the sender's address, and sends no
+  referrer.
 - Tracing, profiling, sessions, metrics, logs and client reports are off on both surfaces; their
   environment knobs are removed (amendment point 8).
 - Second layer on the server: GlitchTip's own scrubbing on by default, and `TRUSTED_PROXIES` set so
@@ -132,7 +134,10 @@ and Traefik.**
    stage and upload it with `getsentry/sentry-cli:4.9.0@sha256:515b091acc4582709f6aefe649223b7fa9236e38a0999640adf543d9d22b53f0`
    (`--no-rewrite`, `SENTRY_CLI_NO_TELEMETRY=1`, `DO_NOT_TRACK=1`). It is skipped while the secrets
    `TRACKER_URL` and `TRACKER_UPLOAD_TOKEN` are unset, and a failure is a warning: a dead monitor
-   never blocks a deploy. `dashboard-build` also checks that `dist/` holds no map.
+   never blocks a deploy. A tracker that hangs is bounded too: the export has 5 minutes and the
+   upload 2 (`--init`, so the client can be stopped), each killed 10 s later, and the step has
+   `timeout-minutes: 8` and `continue-on-error`. `dashboard-build` also checks that `dist/` holds no
+   map.
 
 **Later, by hand:** `SENTRY_DSN` and `DASHBOARD_ERROR_DSN` go into `.env.production`, which **does**
 recreate signaling and postgres at the next deploy. Do it once, with the other setup values and no
@@ -160,9 +165,13 @@ and 30 days of real use.
 
 ## Backup
 
-`rch-backup-automation` takes one more item: a daily `pg_dump` of GlitchTip's database.
-`TRACKER_SECRET_KEY` sits in the password manager with the rest of `.env`. Source maps are not
-backed up: CI uploads the next release's. Without a dump, a rebuild is `up.sh` and
+This unit owns the tracker's database backup: `rch-backup-automation` landed first and left it out,
+since its job runs on the application host. The state is one item, a `pg_dump` of GlitchTip's
+database. It is **taken by hand** (before an upgrade and monthly, encrypted to the backup keys, kept
+at most 28 days; `docs/runbook/monitoring.md`). Scheduling it on the monitoring host needs changes
+to the backup scripts and a heartbeat of its own, so it is in `ISSUES.md`, due when that host is
+built. `TRACKER_SECRET_KEY` sits in the password manager with the rest of `.env`. Source maps are
+not backed up: CI uploads the next release's. Without a dump, a rebuild is `up.sh` and
 `tracker-setup.sh`; only history and the DSNs are lost.
 
 ## Module boundaries
@@ -201,7 +210,7 @@ needed: the ADR-0006 amendment covers the choice, and its size table is correcte
 
 ## Found while building (2026-12-24)
 
-The pinned images and SDKs differ from what the sections above assumed in five places.
+The pinned images and SDKs differ from what the sections above assumed in these places.
 
 - **`sentry-cli` 4.9.0** reads the server from `SENTRY_URL`, not `--url`; the command is
   `sourcemap upload`; and `--url-prefix` needs its trailing slash (`~/assets/`) or no map is found.
@@ -213,6 +222,12 @@ The pinned images and SDKs differ from what the sections above assumed in five p
   operator exists.
 - **The address:** the tracker stores only public addresses, so its test sends one through a test
   proxy that forwards it. With the committed settings none is stored.
+- **`sentry-cli` as a container's first process ignores SIGTERM**, so a time limit on `docker run`
+  alone does not hold: it needs `--init`.
+- **The browser SDK adds a setting after the event is built** that asks the server to record the
+  sender's address; `dataCollection: { userInfo: false }` turns it to "never".
+- **A restored database still lists source maps whose files are gone**, and the tracker then does
+  not store them again; the runbook's restore clears the list (tried on the pinned images).
 
 ## Open questions
 
