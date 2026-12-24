@@ -6,6 +6,7 @@ date: 2026-11-22
 decided: by the owner on 2026-11-22 (spec approval for msg-group-chats, answers Q0 to Q3)
 approval: approved by the owner on 2026-11-22
 amends: ADR-0046 section 3 (group chats only; group sessions stay deferred)
+amended_by: ADR-0086 (point 6: a seat that ends because the teaching ended)
 related: ADR-0034 (group sessions deferred), ADR-0050 (chat transport), ADR-0055 (messaging reads scheduling), ADR-0023 (personal data)
 ---
 
