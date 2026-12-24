@@ -5,6 +5,7 @@ name: Dependency watch
 # (2026-12-22 and 2026-12-23). This finds it in the morning instead, and opens one issue.
 #
 # Not a gate and not a second policy: it runs the same scripts and the same allowlists.
+# It also lists base image pins older than 30 days, which block nothing.
 # Not covered: the image scan (trivy), which needs the three production images built.
 on:
   schedule:
@@ -24,17 +25,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -63,13 +64,27 @@ jobs:
           echo "backend: $state"
           echo "backend=$state" >>"$GITHUB_OUTPUT"
 
+      - name: Image pins older than 30 days
+        id: pins
+        run: |
+          if .github/scripts/pins.sh due >/tmp/pins-due.txt; then
+            state=clean
+            [ ! -s /tmp/pins-due.txt ] || state=findings
+          else
+            state=error
+          fi
+          echo "image pins: $state"
+          echo "images=$state" >>"$GITHUB_OUTPUT"
+
       - name: Open, update or close the issue
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          DEPENDENCY_WATCH_PINS: /tmp/pins-due.txt
         run: |
           .github/scripts/dependency-watch.sh \
             "${{ steps.pnpm.outputs.dashboard || 'error' }}" \
             "${{ steps.pnpm.outputs.marketing || 'error' }}" \
-            "${{ steps.pip.outputs.backend || 'error' }}"
+            "${{ steps.pip.outputs.backend || 'error' }}" \
+            "${{ steps.pins.outputs.images || 'error' }}"

@@ -21,13 +21,14 @@ chmod +x "$work/bin/gh"
 day() { date -u -d "$(date -u +%F) $1" +%F; }
 lists() { printf '# comment\n%s\n' "$1" >"$work/lists/pip-audit-allowlist.txt"; printf '# none\n' >"$work/lists/pnpm-audit-allowlist.txt"; }
 
-# run <name> <want-rc> <open issue or ''> <dashboard> <marketing> <backend>
+# run <name> <want-rc> <open issue or ''> <dashboard> <marketing> <backend> [images]
 run() {
 	local name="$1" want="$2" rc=0
 	: >"$work/gh.txt"
 	: >"$work/body.md"
 	SHIM_OPEN="$3" PATH="$work/bin:$PATH" DEPENDENCY_WATCH_LISTS="$work/lists" DEPENDENCY_WATCH_BODY="$work/body.md" \
-		"$watch" "$4" "$5" "$6" >"$work/out.txt" 2>&1 || rc=$?
+		DEPENDENCY_WATCH_PINS="$work/pins.txt" \
+		"$watch" "$4" "$5" "$6" "${7:-clean}" >"$work/out.txt" 2>&1 || rc=$?
 	if [ "$rc" -eq "$want" ]; then echo "ok: $name"; else
 		echo "FAIL: $name -- want rc=$want, got rc=$rc"; sed 's/^/      | /' "$work/out.txt"; fail=1
 	fi
@@ -66,6 +67,26 @@ run "an exception that has ended warns" 1 '' clean clean clean
 lists ''
 run "an unknown state is an error" 2 '' clean maybe clean
 SHIM_GH_RC=1 run "a failing gh fails the run" 1 '' clean findings clean
+
+# A base image pin that is due blocks no merge, so it gets its own paragraph.
+lists ''
+printf 'backend/Dockerfile: python:3.13-slim pinned 2026-01-01\n' >"$work/pins.txt"
+run "a due image pin opens an issue" 1 '' clean clean clean findings
+has "one issue is created for it" gh.txt "issue create"
+has "it lists the pin" body.md "python:3.13-slim pinned 2026-01-01"
+has "it says merges go on" body.md "does not block merges"
+has "and how to update it" body.md "pins.sh update"
+hasnt "no vulnerability is claimed" body.md "published vulnerability"
+run "a finding and a due pin share one issue" 1 41 clean findings clean findings
+has "the finding is there" body.md "published vulnerability"
+has "and the pin" body.md "python:3.13-slim"
+run "the pins check that could not run fails the run" 1 '' clean clean clean error
+hasnt "and opens no issue" gh.txt "issue create"
+run "and does not close an open one" 1 41 clean clean clean error
+hasnt "the issue stays" gh.txt "issue close"
+rc=0
+PATH="$work/bin:$PATH" DEPENDENCY_WATCH_LISTS="$work/lists" "$watch" clean clean clean >"$work/out.txt" 2>&1 || rc=$?
+if [ "$rc" -eq 2 ]; then echo "ok: three states are not enough"; else echo "FAIL: three states -- want rc=2, got rc=$rc"; fail=1; fi
 
 [ "$fail" -eq 0 ] || { echo "dependency-watch self-test FAILED"; exit 1; }
 echo "dependency-watch self-test passed"

@@ -72,7 +72,7 @@ jobs:
       # names, and `git rev-parse HEAD^{tree}` reads the commit's tree object --
       # which already contains the submodule gitlinks whether or not they are
       # checked out.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -137,11 +137,11 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install dependencies
@@ -215,11 +215,11 @@ jobs:
       CELERY_BROKER_URL: redis://localhost:6379/0
       DJANGO_SETTINGS_MODULE: config.settings.test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install dependencies
@@ -263,7 +263,7 @@ jobs:
           --ran-file=ran-${{ matrix.shard }}.txt
           --cov=kaleem --cov=signaling --cov=inbox --cov-report= --cov-fail-under=0 -v
       # Test ids and line numbers, which this job's log already prints; no source.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-shard-${{ matrix.shard }}
           path: |
@@ -300,11 +300,11 @@ jobs:
         run: |
           echo "backend-test shards: ${{ needs.backend-test-shard.result }}"
           test "${{ needs.backend-test-shard.result }}" = success
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install dependencies
@@ -320,7 +320,7 @@ jobs:
         run: |
           pytest --collect-only -q >collected.txt || { cat collected.txt; exit 1; }
           sed -n '/^$/q;p' collected.txt >full.txt
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: backend-shard-*
           path: backend
@@ -362,14 +362,14 @@ jobs:
       run:
         working-directory: dashboard
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "pnpm"
@@ -430,14 +430,14 @@ jobs:
       run:
         working-directory: dashboard
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "pnpm"
@@ -604,7 +604,7 @@ jobs:
       DJANGO_TURN_SECRET: ci-test-turn-secret
       DJANGO_TURN_URLS: turn:127.0.0.1:3478
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
@@ -613,13 +613,13 @@ jobs:
         run: |
           echo "127.0.0.1 app.kaleem.localhost api.kaleem.localhost ws.kaleem.localhost" | sudo tee -a /etc/hosts
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "pnpm"
@@ -857,7 +857,7 @@ jobs:
         run: docker logs dash > /tmp/nginx.log 2>&1 || true
       - name: Upload the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.shard }}
           path: |
@@ -919,7 +919,7 @@ jobs:
       needs.triage.outputs.verified != 'true'
       && github.actor != 'dependabot[bot]'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
@@ -934,6 +934,13 @@ jobs:
         run: |
           .github/scripts/test-security-scripts.sh
           .github/scripts/test-dependency-watch.sh
+
+      # Actions are named by commit and base images by digest, with the version beside each
+      # (docs/runbook/ci.md). Offline and quick; the checker is tested first.
+      - name: Actions and base images are pinned
+        run: |
+          .github/scripts/test-pins.sh
+          .github/scripts/pins.sh check
 
       # ADR-0056. The production compose publishes exactly the ports the deploy runbook
       # lists, so a debug port added to the gateway fails here instead of being open on the
@@ -1010,10 +1017,10 @@ jobs:
       # tokens git dependency nor a token. Report-only until SCA_BLOCKING_FROM, then
       # blocking (sca-gate.sh). The log and step summary carry counts per severity only: the
       # audited repositories are private and this page is public.
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: pnpm audit — production dependencies of both frontends
@@ -1028,7 +1035,7 @@ jobs:
           done
           exit "$worst"
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -1052,8 +1059,9 @@ jobs:
   # Third-party images (traefik, postgres, redis, coturn) are NOT scanned here: their tags
   # float and are pulled on the VPS, so a scan in CI would not be the image that runs.
   #
-  # It builds the images a second time (deploy-staging builds them again on merge). A
-  # floating base tag could therefore differ between the two builds; that is accepted.
+  # It builds the images a second time (deploy-staging builds them again on merge). Both
+  # start from the same pinned base image; the OS upgrade layer can still differ, because
+  # this job builds without a cache and deploy-staging reuses that layer for a week.
   # The scanner is the digest-pinned image, never a marketplace action: an unpinned
   # scanner changes what "green" means without a commit.
   image-scan:
@@ -1066,7 +1074,7 @@ jobs:
       && needs.triage.outputs.verified != 'true'
       && github.actor != 'dependabot[bot]'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
@@ -1116,7 +1124,7 @@ jobs:
       - name: Date for the trivy DB cache key
         id: day
         run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/trivy
           key: trivy-db-${{ steps.day.outputs.day }}
@@ -1170,7 +1178,7 @@ jobs:
       && needs.triage.outputs.verified != 'true'
       && github.actor != 'dependabot[bot]'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
@@ -1246,7 +1254,7 @@ jobs:
       github.event_name == 'pull_request'
       && needs.triage.outputs.code == 'true'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Compute the tree this run proved
         id: tree
@@ -1256,7 +1264,7 @@ jobs:
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
           echo "::notice::recording verified tree $tree"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-tree-${{ steps.tree.outputs.tree }}
           path: verified-tree.txt
@@ -1289,14 +1297,14 @@ jobs:
       run:
         working-directory: marketing
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "pnpm"
@@ -1353,7 +1361,7 @@ jobs:
       # the same name.
       - name: Upload the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: marketing-playwright-report
           path: |
@@ -1404,7 +1412,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN }}
@@ -1428,11 +1436,18 @@ jobs:
       - name: Set up buildx
         run: docker buildx create --use --driver docker-container
 
+      # The base images are pinned, so nothing but this changes the inputs of the OS
+      # upgrade layer in the three Dockerfiles: the first deploy of an ISO week runs it
+      # again, the rest of the week reuses the cached layer.
+      - name: Name the week the OS packages are patched for
+        run: echo "OS_PATCH_WEEK=$(date -u +%G-W%V)" >>"$GITHUB_ENV"
+
       - name: Build and push backend image
         run: |
           docker buildx build --push --provenance=false \
             -f backend/Dockerfile \
             --target production \
+            --build-arg OS_PATCH_WEEK="${OS_PATCH_WEEK}" \
             -t ghcr.io/kaleem-lms/backend:${{ env.SHORT_SHA }} \
             -t ghcr.io/kaleem-lms/backend:latest \
             --cache-from type=registry,ref=ghcr.io/kaleem-lms/backend:buildcache \
@@ -1446,6 +1461,7 @@ jobs:
           docker buildx build --push --provenance=false \
             -f dashboard/Dockerfile \
             --target production \
+            --build-arg OS_PATCH_WEEK="${OS_PATCH_WEEK}" \
             --secret id=tokens_token,env=TOKENS_REPO_TOKEN \
             -t ghcr.io/kaleem-lms/dashboard:${{ env.SHORT_SHA }} \
             -t ghcr.io/kaleem-lms/dashboard:latest \
@@ -1460,6 +1476,7 @@ jobs:
           docker buildx build --push --provenance=false \
             -f marketing/Dockerfile \
             --target production \
+            --build-arg OS_PATCH_WEEK="${OS_PATCH_WEEK}" \
             --build-arg PUBLIC_SITE_URL=https://staging.kaleem.academy \
             --build-arg PUBLIC_APP_URL=https://app-staging.kaleem.academy \
             --build-arg PUBLIC_INDEXING=noindex \
@@ -1564,7 +1581,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check that master is on staging
         env:
