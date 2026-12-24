@@ -69,7 +69,8 @@ sends no alert.
 
 **Adult student, `/family`.** A "Linked parents" card lists each parent by name with **Remove
 link**. The confirm dialog says what follows (next section). After it, a toast confirms, the row
-goes and focus moves to the card's heading. A student under 18, or with no birthdate, sees the
+goes and focus moves to the card's heading. The invite code form below is offered again, also
+when the code was accepted earlier in the same visit. A student under 18, or with no birthdate, sees the
 names and "You can remove this link when you are 18."
 
 | Case | Result |
