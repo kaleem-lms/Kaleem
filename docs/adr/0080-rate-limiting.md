@@ -103,8 +103,10 @@ needs the password, so a count per network would add nothing. Replacing a device
 backup codes also count under `password-check`.
 
 **Only unsuccessful sign-ins count.** An attempt is counted before the password is checked and
-given back when the password was right, so attempts made at the same moment are counted
-correctly. A family or a class on one connection is not slowed by signing in correctly.
+given back when the sign-in is accepted (signed in, or passed on to the second step), so
+attempts made at the same moment are counted correctly. A family or a class on one connection is
+not slowed by signing in correctly. _Amended 2026-12-24 (`id-signin-silent`): an attempt on an
+address that is not confirmed is refused, and is counted like any other refusal._
 
 **The answer is the same for every address.** The key comes from the submitted email, normalised,
 never from a looked-up account, and the refusal comes before the password check. The key holds a

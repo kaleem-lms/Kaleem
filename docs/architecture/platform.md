@@ -363,8 +363,8 @@ Decision: `docs/adr/0058-api-text-contract.md`.
 | Language | `Accept-Language` through Django's `LocaleMiddleware` (`en`, `ar`; anything else is `en`). The dashboard sends its own locale |
 | Catalogs | One per app, `kaleem/<app>/locale/ar/LC_MESSAGES/django.po`, compiled at image build. `platform`'s holds only the four templates |
 
-Two identity bodies are written by hand and set their own code (`email_not_verified`,
-`invalid_verification_key`); the handler never overwrites a code already present.
+One identity body is written by hand and sets its own code (`invalid_verification_key`); the
+handler never overwrites a code already present.
 
 ## The registry pattern
 
