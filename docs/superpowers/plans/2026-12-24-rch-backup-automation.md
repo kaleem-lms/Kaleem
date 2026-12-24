@@ -13,7 +13,7 @@ stop and escalate. Contact no real host: every server in the tests is local.
 
 ## Steps
 
-1. [ ] **`backup.sh nightly`, test first (red).** `infra/backup/test-backup.sh`, in the style of
+1. [x] **`backup.sh nightly`, test first (red).** `infra/backup/test-backup.sh`, in the style of
    `scripts/test-deploy-lib.sh` (named cases, a table, non-zero exit if any fails). Real `age` and
    `rclone`; throwaway keys made in the test; `docker`, `heartbeat.sh` and the clock (`BACKUP_NOW`)
    stubbed; settings, folders and paths under a fixture `ROOT`.
@@ -32,7 +32,7 @@ stop and escalate. Contact no real host: every server in the tests is local.
    - `ok_is_sent_only_after_both_uploads_and_the_age_check`; `fail_names_the_step_only`
    - `no_setting_value_is_ever_printed` (sentinels absent from the output and from every argv)
    - `a_second_run_at_once_is_refused` (`flock`)
-2. [ ] **`backup.sh nightly` (green).** `set -euo pipefail`, `umask 077`. `backup.env` is parsed,
+2. [x] **`backup.sh nightly` (green).** `set -euo pipefail`, `umask 077`. `backup.env` is parsed,
    never sourced; only `BACKUP_*` and `RCLONE_CONFIG_OFFSITE_*` names are read; `RCLONE_CONFIG` is
    `/dev/null` so no other remote is picked up. Dump with
    `pg_dump -Fc --lock-wait-timeout=60s` through `docker exec` (container from
@@ -41,19 +41,19 @@ stop and escalate. Contact no real host: every server in the tests is local.
    `env-<UTC stamp>.age`. One date function serves both deletions. Also `check`: the same age check,
    read-only, plus the newest copy's age; exits 1 over 26 h.
    Commit `feat(backup): nightly encrypted offsite copy`.
-3. [ ] **The two kinds of storage, test first.** The same upload, list and delete over real
+3. [x] **The two kinds of storage, test first.** The same upload, list and delete over real
    protocols: `rclone serve s3` and `rclone serve sftp` from the `rclone/rclone` image pinned by
    version and digest, published on 127.0.0.1 only. The client is the host's `rclone`.
    - `works_over_s3`; `a_wrong_s3_secret_fails`
    - `works_over_sftp`; `sftp_with_another_server_key_fails`; `sftp_without_a_pinned_key_is_refused`
-4. [ ] **`backup.sh pre-migration <sha>`, test first.**
+4. [x] **`backup.sh pre-migration <sha>`, test first.**
    - `pre_migration_without_public_keys_says_so_and_exits_0`
    - `pre_migration_writes_one_encrypted_file` (mode 600, name holds the SHA, opens with a key)
    - `pre_migration_keeps_the_newest_five`; `nightly_removes_local_dumps_from_day_28` (with **no**
      storage configured)
    - `a_failed_pre_migration_dump_exits_1_and_leaves_no_partial_file`
    - `pre_migration_refuses_a_bad_sha`; it never reads `backup.env` (the deploy user cannot)
-5. [ ] **`ship.sh` step 6d, test first**, in `scripts/test-deploy-lib.sh`. `pre_migration_dump
+5. [x] **`ship.sh` step 6d, test first**, in `scripts/test-deploy-lib.sh`. `pre_migration_dump
    CONTAINER SHA` in `deploy-lib.sh`, docker and `backup.sh` stubbed.
    - `dump_not_installed_is_a_message_and_runs_nothing` (no docker call, status 0)
    - `no_pending_migration_takes_no_dump`
@@ -66,7 +66,7 @@ stop and escalate. Contact no real host: every server in the tests is local.
 
    Then the function and the step. The diff of `ship.sh` is that one block.
    Commit `feat(deploy): dump the database before a migration`.
-6. [ ] **`restore-db.sh` and the round trip, test first.** `infra/backup/test-roundtrip.sh
+6. [x] **`restore-db.sh` and the round trip, test first.** `infra/backup/test-roundtrip.sh
    <source postgres container>`: start an empty `postgres:18-alpine`, run the real `backup.sh
    nightly` against the source into a local folder, fetch the copy, decrypt it, pipe it to
    `restore-db.sh`.
@@ -79,7 +79,7 @@ stop and escalate. Contact no real host: every server in the tests is local.
    - Printed: size and time of the dump and of the restore
 
    Commit `feat(backup): restore into an empty database, tested by a round trip`.
-7. [ ] **`install.sh` and the systemd units, test first** (`ROOT=` fixture, `systemctl` stub, the
+7. [x] **`install.sh` and the systemd units, test first** (`ROOT=` fixture, `systemctl` stub, the
    pattern of `monitoring/host/install.sh`): installs both scripts and enables the timer; a second
    run changes nothing; names a missing `age` or `rclone` and installs nothing; refuses when not
    root; creates `/var/backups/kaleem/pre-migration` (700, owned by the owner of `/opt/kaleem`) and
@@ -87,11 +87,11 @@ stop and escalate. Contact no real host: every server in the tests is local.
    can read it. The timer is `*-*-* 06:00:00 UTC`, `Persistent=true`. `systemd-analyze verify` where
    it exists. Add `backup.env.example`, and a `no_host_or_address_is_committed` case for
    `infra/backup/`. Commit `feat(backup): host installer and nightly timer`.
-8. [ ] **Heartbeat block.** Append `backup` to `monitoring/gatus/staging.yaml` (26 h,
+8. [x] **Heartbeat block.** Append `backup` to `monitoring/gatus/staging.yaml` (26 h,
    `failure-threshold: 1`). In `monitoring/test-monitoring.sh` add one case,
    `a_failed_backup_push_alerts_at_once`. The existing cases must stay green unchanged.
    Commit `feat(monitoring): backup heartbeat`.
-9. [ ] **CI** (meta, `ci.yml`).
+9. [x] **CI** (meta, `ci.yml`).
    - `security` job, after "The monitoring stack and its scripts": install `age` and `rclone` with
      `apt-get`, then `infra/backup/test-backup.sh`. Keep it under a minute; the job's limit is 10.
    - `e2e-shard`, right after "Migrate and seed", `if: matrix.shard == 1`: install the two packages,
@@ -100,12 +100,12 @@ stop and escalate. Contact no real host: every server in the tests is local.
      writes in between. No new job, so no `needs:` list changes.
 
    Commit `ci: test the backup scripts and restore a real dump on every PR`.
-10. [ ] **Mutation checks.** Break, see the named case red, restore: drop `pipefail`; encrypt to one
+10. [x] **Mutation checks.** Break, see the named case red, restore: drop `pipefail`; encrypt to one
     key; upload the plain file; delete from day 29 instead of 28; remove the "last copy" guard; send
     `ok` before the age check; accept SFTP without the pinned key; make 6d ignore the dump's status;
     treat an unreadable migration state as "none"; drop the empty-database refusal; drop the sort in
     the comparison. Record each in the hand-back.
-11. [ ] **Docs** (meta).
+11. [x] **Docs** (meta).
     - `docs/runbook/backup-restore.md`, rewritten: the one-time key steps below; storage setup
       (private, EU, expiry rule, versioning off, a key limited to that bucket, agreement signed
       first); install; the settings; what a red `staging_backup` means and the first thing to do;
@@ -123,6 +123,16 @@ stop and escalate. Contact no real host: every server in the tests is local.
 12. [ ] **Hand-back** (runbook section 3): merge `origin/main` in infra and `origin/master` in meta,
     re-run the gates, `gitleaks-range.sh` on both, clean trees.
     `needs: infra/ship.sh (hg-shipsh-review); nothing on the host before the merge`.
+
+## As built
+
+- Test keys for the SFTP servers are RSA pairs made with `openssl`; the server runs with
+  `--no-auth`, so what is tested on that side is the pinned host key.
+- Steps 3 and 4 passed on their first run, because `backup.sh` was written whole in step 2. Their
+  proof is step 10.
+- The round trip's store is `rclone serve sftp` on the host's own rclone, over a temporary folder.
+- Two checks could not fail as first written and were changed: the cut-off dump now loses only its
+  last bytes, and a case with rows in another physical order was added.
 
 ## Text the runbook must contain
 

@@ -70,7 +70,7 @@ Installed by hand on the host, like the host check. The deploy does not carry th
 
 | File | Installed as | What it does |
 | --- | --- | --- |
-| `host/backup.sh` | `/usr/local/lib/kaleem/backup.sh` | `nightly`, `pre-migration <sha>`, `check` |
+| `host/backup.sh` | `/usr/local/lib/kaleem/backup.sh` | `nightly`, `pre-migration <sha>`, `check` (also exits 1 when nothing is configured) |
 | `host/restore-db.sh` | `/usr/local/lib/kaleem/restore-db.sh` | restores a dump from stdin into an **empty** database |
 | `host/kaleem-backup.service`, `.timer` | `/etc/systemd/system/` | nightly at 06:00 UTC, after the purge jobs (02:43 to 05:37); runs late if the host was off |
 | `host/install.sh` | not installed | puts the above in place, idempotent; names a missing `age` or `rclone` |
@@ -148,7 +148,9 @@ The dump does not include anything written between it and the end of the migrati
 
 None goes in `.env.production`: editing that file recreates `signaling` and `postgres`.
 
-`/etc/kaleem/backup.env` (root, 600), parsed and never sourced:
+`/etc/kaleem/backup.env` (root, 600), parsed and never sourced. A `NAME=` line with no value counts
+as missing. rclone's own messages are shown with every setting's value replaced by its name, and its
+retries are bounded, so that an unreachable store fails the run in seconds:
 
 | Variable | Value | If missing |
 | --- | --- | --- |
