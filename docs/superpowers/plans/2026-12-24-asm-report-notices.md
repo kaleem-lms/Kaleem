@@ -14,13 +14,13 @@ was written: branch from `feat/ntf-reminders` in each repo unless it has landed,
 
 ### Backend, release 1 (`feat/asm-report-notices`)
 
-1. [ ] **When a session was recorded** (`scheduling/services.py`).
+1. [x] **When a session was recorded** (`scheduling/services.py`).
    Test first, beside the other `SessionInfo` tests in scheduling:
    `test_session_info_says_when_the_outcome_was_recorded` (set after `complete_session`, `None` before).
    Then `outcome_recorded_at: dt.datetime | None = None`, last on `SessionInfo`, filled in
    `_session_info`. No serializer changes: none dumps the dataclass whole.
 
-2. [ ] **The kinds and the copy** (`assessment/notices.py`).
+2. [x] **The kinds and the copy** (`assessment/notices.py`).
    Tests first, new `assessment/tests/test_notices.py`: `test_kinds_registered` (default channels, not
    mandatory, the params in the spec, a check on the reminder only) and
    `test_registering_twice_changes_nothing`. New `test_notice_emails.py`, on the shape of scheduling's
@@ -35,7 +35,7 @@ was written: branch from `feat/ntf-reminders` in each repo unless it has landed,
    Titles use `pgettext_lazy("notification", ...)`. `still_due` is a module-level function, so that
    registering twice is not a conflict.
 
-3. [ ] **Report ready.** Tests first, in `test_notices.py`:
+3. [x] **Report ready.** Tests first, in `test_notices.py`:
    - `test_the_student_and_every_parent_are_told_once` (two parents; link and key as in the spec)
    - `test_editing_a_report_tells_nobody`, `test_a_staff_correction_tells_nobody`
    - `test_a_refused_save_tells_nobody` (not the teacher, window closed, invalid content)
@@ -47,7 +47,7 @@ was written: branch from `feat/ntf-reminders` in each repo unless it has landed,
    `transaction.atomic()` around the write and, when `update_or_create` says it created the row, the call.
    `notices.py` must not import `services.py`, which imports it.
 
-4. [ ] **The sweep** (`assessment/reminders.py`). Tests first, new `test_reminders.py`, always with a
+4. [x] **The sweep** (`assessment/reminders.py`). Tests first, new `test_reminders.py`, always with a
    fixed `now`. The `make_session` helper in `conftest.py` gains `recorded_at=None`.
    - `test_what_is_due`, parametrised: recorded 23 h 59 m and 24 h ago; started just inside 7 days and
      exactly 7 days ago; `student_absent`, `teacher_absent`, no outcome, scheduled, cancelled; reported
@@ -75,11 +75,11 @@ was written: branch from `feat/ntf-reminders` in each repo unless it has landed,
    `since` for `notified_keys` is `now - CLOSE_OUT_WINDOW`. Catch `DatabaseError` only, outside the
    session's own `atomic()`.
 
-5. [ ] **The task.** Test first, new `assessment/tests/test_tasks.py`:
+5. [x] **The task.** Test first, new `assessment/tests/test_tasks.py`:
    `test_send_report_reminders_calls_the_service`. Then the thin task in `tasks.py`, no autoretry; its
    docstring says the beat entry follows one release later.
 
-6. [ ] **The e2e seed.** Test first, in `test_seed_e2e_assessment.py`: after the seed the assessment
+6. [x] **The e2e seed.** Test first, in `test_seed_e2e_assessment.py`: after the seed the assessment
    teacher has one reminder, for `heldUnreported`; the student and the parent have one report-ready
    notice, for `heldReported`; no other teacher is reminded. Then, after `seed_e2e_assessment`'s
    transaction, call `send_report_reminders(now=<now + REMIND_AFTER>, teacher_id=teacher.id)`: the seed
@@ -88,7 +88,7 @@ was written: branch from `feat/ntf-reminders` in each repo unless it has landed,
 
 ### Backend, release 2 (`feat/asm-report-notices-beat`, branched from `feat/asm-report-notices`)
 
-7. [ ] **The beat entry**, one commit. Test first: add to `FOLLOWUPS` in
+7. [x] **The beat entry**, one commit. Test first: add to `FOLLOWUPS` in
    `tests/test_beat_schedule_followups.py`
    `"assessment-send-report-reminders": ("kaleem.assessment.tasks.send_report_reminders", "*", "19")`.
    Then the entry in `config/settings/base.py` and the task docstring. Run the collision test with
@@ -96,7 +96,7 @@ was written: branch from `feat/ntf-reminders` in each repo unless it has landed,
 
 ### Dashboard
 
-8. [ ] **The flow**, in `e2e/report-form.spec.ts` after "a filed report persists...", as the spec
+8. [x] **The flow**, in `e2e/report-form.spec.ts` after "a filed report persists...", as the spec
    describes. Rows are matched by title **and** by the session's link, never by the bell's total. The
    parent's click must show the text just saved. The teacher's reminder is for `heldUnreported`, which
    `report-panels.spec.ts` may already have filed, so expect a report page (`/session report$/`) and not
@@ -105,7 +105,7 @@ was written: branch from `feat/ntf-reminders` in each repo unless it has landed,
 
 ### Meta
 
-9. [ ] **Docs.** `docs/architecture/assessment.md`: a "Notices" section, "Boundaries" (it now calls
+9. [x] **Docs.** `docs/architecture/assessment.md`: a "Notices" section, "Boundaries" (it now calls
    `notifications.services`), "Not here yet", and the seed. `docs/architecture/notifications.md`: the
    producer rows and the list of callers. `docs/architecture/scheduling.md`: the new `SessionInfo` field,
    if it lists them. No ADR. Hand the conductor the D3 row and the journal line.
