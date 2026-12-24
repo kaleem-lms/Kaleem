@@ -20,9 +20,10 @@ run)
 	printf '%s' "${SENTRY_AUTH_TOKEN:-}" >"$STUB_DIR/token"
 	printf '%s' "${SENTRY_URL:-}" >"$STUB_DIR/url"
 	if [ -n "${STUB_RUN_HANGS:-}" ]; then
-		# A client that does not end when asked to.
+		# A client that does not end when asked to. One process, as docker's is: `exec`
+		# keeps the ignored signal, and some versions of timeout kill only their child.
 		trap '' TERM
-		sleep 60
+		exec sleep 60
 	fi
 	exit "${STUB_RUN_EXIT:-0}"
 	;;
