@@ -77,6 +77,7 @@ from an unlisted peer.
 | `password-check` | change password, add an email, set the primary email, together | user | 10 an hour | 503 |
 | `family-mail` | add a child, change a child's email, resend an activation, together | user | 20 an hour | 503 |
 | `invite-accept` | entering a parent's invite code | user | 10 an hour | keeps serving |
+| `second-step` | wrong second-step codes, app and backup, API and Django admin together | user | 5 in 15 minutes | 503 |
 
 The last column follows ADR-0067: a limit that guards a password re-ask or an outbound email
 refuses during an outage. Sign-in does not, so a cache outage never means that nobody can sign
@@ -96,6 +97,10 @@ nor refuse. Every other limit works without it.
 alone would let one person's attempts decide whether another can sign in. The wait is at most
 five minutes, runs from the first counted attempt and is not extended by refused ones. There is
 no lock state, nothing to unlock and no staff action.
+
+**The second step is counted per person and refuses during an outage** (ADR-0084). Reaching it
+needs the password, so a count per network would add nothing. Replacing a device and renewing
+backup codes also count under `password-check`.
 
 **Only unsuccessful sign-ins count.** An attempt is counted before the password is checked and
 given back when the password was right, so attempts made at the same moment are counted

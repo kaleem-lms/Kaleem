@@ -200,6 +200,47 @@ parent no longer reads the student's lessons, reports or progress, and a leaderb
 membership that rested on that parent's consent stops counting. There is no undo except a new
 invite code. `tests/test_parent_link_removal_effects.py` pins this.
 
+## The second step for staff (id-staff-second-factor, ADR-0084)
+
+A staff account (`is_staff` or `is_superuser`) is nobody until its session has passed a second
+step: a code from an authenticator app, or a one-time backup code. No other account is
+affected.
+
+| Piece | Does |
+| --- | --- |
+| `middleware.SecondStepMiddleware` | The one enforcement point, right after `AuthenticationMiddleware`: a staff session without a mark naming the person's current device is anonymous, for the API, the docs and the admin alike |
+| `second_step.py` | Everything about codes and devices; the only importer of allauth's `mfa` internals |
+| `mfa_adapter.py` | Encrypts device secrets and backup-code seeds (Fernet, key derived from `SECRET_KEY`, fallbacks read) |
+| `api/second_step_views.py` | The routes below |
+| `admin_login.py` | The admin's sign-in form has a third field, the code |
+| `manage.py staff_second_step` | `status`, `reset`, `prepare`, `enrol` (staging only); `docs/runbook/staff-second-step.md` |
+
+For staff, `POST login/` answers **403** `{detail, error_code: "second_step_required", step:
+"code" | "setup"}`, empties the browser's session and signs nobody in. The pending sign-in it
+stores lasts 15 minutes, is void on a password change or deactivation, and opens only the
+`second-step/` routes.
+
+| Route (under `/api/v1/identity/`) | Who | Does |
+| --- | --- | --- |
+| `GET second-step/` | pending | `{step}` |
+| `POST second-step/verify/` `{code}` | pending | Signs in; answers the `me/` payload |
+| `POST second-step/setup/` | pending | `{secret, otpauth_url, qr_svg}` for a first device, the same on a reload |
+| `POST second-step/setup/confirm/` `{code}` | pending | Signs in; `{me, backup_codes}`, the ten codes shown once; 409 if a device exists |
+| `GET me/second-step/` | staff | `{set_up_at, backup_codes_left}`; 404 for anyone else |
+| `POST me/second-step/replace/` `{current_password, code}` | staff | A new secret |
+| `POST me/second-step/replace/confirm/` `{code}` | staff | Swaps the device, new codes, other sessions stop working |
+| `POST me/second-step/backup-codes/` `{current_password, code}` | staff | New codes |
+
+The `second-step/` posts always check CSRF. Responses carrying a secret are `no-store`. Wrong
+codes are limited to 5 in 15 minutes per person (ADR-0080), 503 while the cache is away. There
+is no "turn off" and no trusted browser.
+
+**Records.** `StaffSecondStepEvent` (action, reason, operator id, time; no secret) for set up,
+replaced, codes renewed, backup code used, reset, enrolled and prepared. Kept 365 days
+(`apply_retention`), exported with the device's dates and the number of codes left, erased with
+the account. The primary address gets a security alert when a device is set up, replaced or
+reset, when codes are renewed and when a backup code is used.
+
 ## A child's birthdate (id-child-birthdate)
 
 `User.birthdate` (nullable) decides the under-18 rules: messaging, attachments and the
@@ -424,8 +465,9 @@ notification code should skip `is_active=False` recipients.
 ## Retention jobs (`identity/retention.py`, lb-gdpr-retention-jobs)
 
 `identity.tasks.apply_retention` (a thin wrapper over `services.apply_retention(*,
-now=None) -> {"sessions": n, "admin_log": n}`) runs nightly at **03:29** UTC (beat entry `identity-apply-retention`) and deletes two
-things, per lb-dec-retention ("logs 30 days"): expired session rows (the configured session
+now=None) -> {"sessions": n, "admin_log": n, "second_step_events": n}`) runs nightly at **03:29** UTC (beat entry `identity-apply-retention`) and deletes three
+things. Staff second-step events older than 365 days (the staff-read window); and, per
+lb-dec-retention ("logs 30 days"), expired session rows (the configured session
 engine's `clear_expired()`, what `clearsessions` runs, always judged against the real clock),
 and Django admin `LogEntry` rows whose `action_time` is more than 30 days old, in batches of
 1000. It never touches the anonymised `User` and profile rows: other people's lessons, chats
@@ -458,8 +500,12 @@ uses is refused on `email`, so a parent or student cannot be turned into a teach
 
 `seed_e2e` (dev/CI only, refuses with `DEBUG=False`) converges a fixed set of accounts on
 every run, including `is_staff`: it is set on each account every time, so a fixture that
-drifted to staff goes back. `e2e.staff@kaleem.test` is the one staff account. It holds no
-role profile, so its flow also covers a profile-less user reaching Home.
+drifted to staff goes back. There are three staff accounts and none holds a role profile.
+`e2e.staff@kaleem.test` is the one every staff flow signs in as; `e2e.staff.code` and
+`e2e.staff.new` belong to `staff-second-step.spec.ts`. The first two get a device with a fixed
+fixture key on every run (`STAFF_TOTP_SECRET`; `dashboard/e2e/support/totp.ts` computes the
+code), and `e2e.staff.new` has its device removed. `login(page, "staff")` signs in through the
+real form once per run and reuses that session, because a code works once.
 `e2e.locale@kaleem.test` is a parent owned by `account-locale.spec.ts`, which stores a
 language and a zone on it; every run converges every account's `language` back to `""` and
 this one's `timezone` to `UTC`, so a stored `ar` cannot reach a shared account.

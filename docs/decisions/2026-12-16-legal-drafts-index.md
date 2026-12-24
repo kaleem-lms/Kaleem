@@ -60,6 +60,9 @@ its tags resolve once the unit lands. Its follow-up, `cur-content-moderation-fol
 report is kept while its resource stays removed, and the purge runs nightly), changed the
 retention text against its own `backend` branch; those tags resolve once it lands.
 
+The error-report text added on 2026-12-24 by unit `lb-error-tracking` was written against that
+unit's `backend`, `dashboard` and `infra` branches; its tags resolve once the unit lands.
+
 ## Placeholders
 
 One token per unknown, defined once, here. The drafts use the token and never a guess. The
@@ -188,8 +191,9 @@ These are facts the drafts cannot yet state as controls; most are already public
 - A child a parent added before 2026-12-23 may have no birthdate. The parent is asked for it on
   each visit, and the account counts as under 18 until it is given.
   [C:backend/kaleem/identity/services.py]
-- The error tracker is not configured; scrubbing personal data before it is, is owed
-  (`ISSUES.md`).
+- The error tracker is not set up yet: it needs the monitoring host and its values. Until then
+  no error report leaves the applications. Once set up, a report is built from an allowlist and
+  holds no name, address, id or message text. [A:ADR-0006]
 
 ## Committing is not approving
 
